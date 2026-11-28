@@ -1741,18 +1741,22 @@ Mandapp.app = {
   h, $, toast, openSheet, closeSheet, STATE, Store, kv: idb, loadDict, lookup, bestEntry, cleanDefs, pinyinNode, pinyinText, speak, speakBtn, zhText, segment,
   hsk: () => HSK, profile: () => STATE.profile, saveProfile: p => Store.saveProfile(p), hasClaude: () => !!STATE.sample,
   claude: (prompt, opts) => { if (!STATE.sample) return Promise.reject({ code: "no_key" }); return STATE.sample.json(prompt, opts || {}); },
-  sampleMsg, explainIn, profileSummary, dayKey, fmtIvl, words: () => [...STATE.words.values()], SK: () => window.SK
+  sampleMsg, explainIn, profileSummary, dayKey, fmtIvl, words: () => [...STATE.words.values()], SK: () => window.SK,
+  addWord: (hanzi, extra) => addWord(hanzi, extra).then(w => { onWordsChanged(); return w; }), hasWord: hanzi => STATE.byHanzi.has(hanzi), refreshHome: () => renderHomeCards()
 };
 const skView = (id, title, extra) => Object.assign({ id, title, tab: "skugga" }, extra || {});
 MOD.register({ id: "skugga", tab: { label: "Shadow", icon: "声", order: 10 },
   views: [skView("skugga", "Shadow", { render: () => renderHomeCards() }), skView("ova", "Shadow", { focus: true }), skView("tonpar", "Tone pairs"), skView("bibliotek", "Library"), skView("lyssna", "Listen first"), skView("hor", "Ear training"), skView("stat", "Pronunciation")],
-  activities: [{ type: "shadow", label: "Shadow sentences", unit: "sentences" }, { type: "listen", label: "Listen first", unit: "clips" }, { type: "tonepairs", label: "Tone pairs", unit: "rounds" }] });
+  activities: [{ type: "shadow", label: "Shadow sentences", unit: "sentences", href: "#ova", perMin: 1.5, weight: 3, focus: ["speaking", "tones", "listening"] },
+    { type: "listen", label: "Listen first", unit: "clips", href: "#lyssna", perMin: 1.2, weight: 2, focus: ["listening"] },
+    { type: "tonepairs", label: "Tone pairs", unit: "rounds", href: "#tonpar", perMin: 2, weight: 0.5, focus: ["tones", "speaking"] }] });
 MOD.register({ id: "amne", tab: { label: "Topic", icon: "题", order: 20 },
   views: [{ id: "amne", title: "Topic", render: () => renderRecent() }],
-  activities: [{ type: "readText", label: "Read a text", unit: "texts" }] });
+  activities: [{ type: "readText", label: "Read a text", unit: "texts", href: "#amne", perMin: 0.1, weight: 1, focus: ["reading", "characters"] }] });
 MOD.register({ id: "repetera", tab: { label: "Review", icon: "复", order: 30, badgeId: "dueBadge" },
   views: [{ id: "repetera", title: "Review", render: () => { if (!RV.sessionStarted) renderReview(); } }],
-  activities: [{ type: "review", label: "Review cards", unit: "cards" }, { type: "newWord", label: "Learn new words", unit: "words" }] });
+  activities: [{ type: "review", label: "Review cards", unit: "cards", href: "#repetera", perMin: 4, weight: 2, focus: ["vocabulary", "characters"] },
+    { type: "newWord", label: "Learn new words", unit: "words", href: "#repetera", perDay: p => p.newPerDay == null ? 15 : p.newPerDay }] });
 MOD.register({ id: "ord", tab: { label: "Words", icon: "词", order: 40 },
   views: [{ id: "ord", title: "Words", render: () => renderWords() }, { id: "lagg-till", title: "Words", tab: "ord", render: () => { loadDict().catch(() => { }); } },
     { id: "statistik", title: "Words", tab: "ord", render: () => { (window.SK && SK.syncPron ? SK.syncPron().catch(() => { }) : Promise.resolve()).then(renderStats); } }] });
@@ -1797,5 +1801,8 @@ initStorage().then(async () => { await MOD.boot(Mandapp.app); route(); loadDict(
 </script>
 <!-- modules: one file per exercise, registered with Mandapp.modules (see docs/MODULES.md) -->
 <script src="modules/placement.js"></script>
+<script src="modules/week.js"></script>
+<script src="modules/teacher.js"></script>
+<script src="modules/idiom.js"></script>
 </body>
 </html>

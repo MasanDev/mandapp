@@ -23,7 +23,7 @@ end of the main script in `index.html`; new parts live in their own file.
       render(el, qs, ctx) { el.replaceChildren(ctx.h("p", null, "Hello")); }   // el = <section id="v-idiom">, created on first use
     }],
     home: { order: 20, render(el, ctx) { /* append a card to el, or return false to show nothing */ } },
-    activities: [{ type: "idiom", label: "Learn an idiom", unit: "idioms" }],   // counted per day, for weekly goals
+    activities: [{ type: "idiom", label: "Learn an idiom", unit: "idioms", href: "#idiom", perDay: () => 1 }],   // counted per day, for weekly goals
     init(ctx) { /* runs once when storage is ready */ }
   });
   I18N.add("zh", { "Idiom": "成语", "Idiom of the day": "每日成语", "Hello": "你好" });   // the module's own strings
@@ -56,7 +56,21 @@ end of the main script in `index.html`; new parts live in their own file.
 `Mandapp.activity.record(type, n = 1)` counts what the learner did today (stored in localStorage, kept 400 days).
 `Mandapp.activity.thisWeek()` returns `{ type: count }` for the current week (Monday–Sunday), `since(date)` for any period
 and `all()` the whole log. The built-in types are `shadow`, `listen`, `tonepairs`, `readText`, `review` and `newWord`.
-Weekly goals on the start screen (next step) are built from these counts.
+The built-in types are joined by `idiom`.
+
+## Weekly plan
+
+The "This week" card (`modules/week.js`) turns the learner's minutes per day, days per week and focus into weekly targets for
+every activity type that declares one of:
+
+- `perMin` + `weight`: items per minute and a share of the study time (doubled when one of its `focus` tags is in the learner's focus);
+- `perDay(profile)`: a fixed amount per study day (new words, the idiom).
+
+`href` is where the row links. The plan is fixed for the week once made; `Mandapp.week.reset()` rebuilds it (the placement test calls it).
+
+## Start screen order
+
+Home cards are sorted by `home.order`: teacher's comment 0, placement prompt 0.5, this week 1, idiom of the day 2, then today's session.
 
 ## Language
 
