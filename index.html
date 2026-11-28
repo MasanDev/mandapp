@@ -1750,7 +1750,8 @@ Mandapp.app = {
   claude: (prompt, opts) => { if (!STATE.sample) return Promise.reject({ code: "no_key" }); return STATE.sample.json(prompt, opts || {}); },
   sampleMsg, explainIn, profileSummary, dayKey, fmtIvl, models: MODELS,
   claudeCall: (body, tier) => { if (!STATE.sample) return Promise.reject({ code: "no_key" }); countCall(); return claudeCall(body, tier); }, words: () => [...STATE.words.values()], SK: () => window.SK,
-  addWord: (hanzi, extra) => addWord(hanzi, extra).then(w => { onWordsChanged(); return w; }), hasWord: hanzi => STATE.byHanzi.has(hanzi), refreshHome: () => renderHomeCards()
+  addWord: (hanzi, extra) => addWord(hanzi, extra).then(w => { onWordsChanged(); return w; }), hasWord: hanzi => STATE.byHanzi.has(hanzi),
+  wordByHanzi: hanzi => STATE.byHanzi.get(hanzi) || null, saveWord: w => Store.saveWord(w).then(() => onWordsChanged()), deleteWord: id => Store.deleteWord(id).then(() => onWordsChanged()), refreshHome: () => renderHomeCards()
 };
 const skView = (id, title, extra) => Object.assign({ id, title, tab: "skugga" }, extra || {});
 MOD.register({ id: "skugga", tab: { label: "Shadow", icon: "声", order: 10 },
@@ -1813,5 +1814,6 @@ initStorage().then(async () => { await MOD.boot(Mandapp.app); route(); loadDict(
 <script src="modules/teacher.js"></script>
 <script src="modules/teacher-chat.js"></script>
 <script src="modules/idiom.js"></script>
+<script src="modules/teacher-write.js"></script>
 </body>
 </html>

@@ -1,7 +1,10 @@
-/* Teacher tab: chat with Claude as your teacher. Claude can call read-only tools that look at your profile, activity,
-   word bank, the dictionary and the native sentences, so the answers are about you. Nothing is changed by the tools.
+/* Teacher tab: chat with Claude as your teacher. Claude calls tools that look at your profile, activity, word bank,
+   the dictionary and the native sentences, so the answers are about you.
+   Tools come from a registry (Mandapp.teacherTools.register): read tools run at once; tools marked write: true change
+   something and only run after you press Approve on a card in the chat (see modules/teacher-write.js).
    The conversation is stored in this browser (localStorage) and sent to Claude with each new question (prompt-cached).
-   Tool loop: send → if Claude asks for tools, run them here and send all results back in one message → repeat (max 8 rounds). */
+   Tool loop: send → if Claude asks for tools, run them (pausing for approval when needed) and send all results back in
+   one message → repeat (max 8 rounds). */
 (function () {
   "use strict";
   const t = (s, v) => window.t(s, v);
@@ -10,7 +13,8 @@
   let ctx = null, el = null, busy = false, status = "";
 
   const SYSTEM = `You are the learner's Chinese teacher inside Mandapp, a study app for Mandarin (simplified characters, pinyin with tone marks).
-You can look at the learner's data with tools: their profile and placement result, what they studied (activity log and this week's plan), their word bank (with review status and how often they forgot each word), the CC-CEDICT dictionary, and the app's native-speaker sentences. Use the tools whenever the answer depends on the learner; do not guess their level, words or progress. You cannot change anything in the app.
+You can look at the learner's data with tools: their profile and placement result, what they studied (activity log and this week's plan), their word bank (with review status and how often they forgot each word), the CC-CEDICT dictionary, and the app's native-speaker sentences. Use the tools whenever the answer depends on the learner; do not guess their level, words or progress.
+Some tools change things (add or mark words, adjust this week's targets or the profile). The learner must approve each change on a card in the app before it happens, and can undo it afterwards. Only propose a change when it clearly helps or the learner asks; keep each change small, say in one sentence why, and respect a decline. You cannot delete anything.
 How to teach:
 - Be concrete and brief: a few short paragraphs or a short list. Chinese examples always with pinyin (tone marks) and a translation.
 - Pitch Chinese at the learner's level; mostly words they know or are learning.
@@ -64,42 +68,85 @@ How to teach:
   };
   const TOOL_STATUS = { get_learner: "Looking at your profile…", get_activity: "Looking at what you studied…", search_words: "Looking in your word bank…", lookup_dictionary: "Checking the dictionary…", find_sentences: "Finding native sentences…" };
 
+  /* ---------- tool registry ---------- */
+  // { name, description, input_schema, run(input, ctx) → JSON-able, status? }  read tool
+  // { name, description, input_schema, write: true, describe(input, ctx) → text on the approval card,
+  //   apply(input, ctx) → { result, undo }, revert(undo, ctx) }                  write tool (runs only after Approve)
+  const REG = new Map();
+  TOOLS.forEach(x => REG.set(x.name, Object.assign({}, x, { run: RUN[x.name], status: TOOL_STATUS[x.name] })));
+  Mandapp.teacherTools = { register(tool) { if (tool && tool.name && !REG.has(tool.name)) REG.set(tool.name, tool); }, get: n => REG.get(n), list: () => [...REG.values()] };
+  const apiTools = () => [...REG.values()].map(x => ({ name: x.name, description: x.description, input_schema: x.input_schema }));
+
   /* ---------- conversation ---------- */
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || "null") || { messages: [] }; } catch { return { messages: [] }; } };
   const save = d => { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) { console.warn("teacher chat save", e); } };
 
+  const lastMsg = d => d.messages[d.messages.length - 1];
+  const pendingUses = d => { const m = lastMsg(d); return m && m.role === "assistant" ? (m.content || []).filter(b => b.type === "tool_use") : []; };
+  const writeUses = d => pendingUses(d).filter(u => (REG.get(u.name) || {}).write);
+  const undecided = d => writeUses(d).filter(u => !d.changes || !d.changes[u.id] || d.changes[u.id].status === "pending");
+
   async function ask(text) {
     if (busy || !text.trim()) return;
     if (!ctx.hasClaude()) { ctx.toast(ctx.sampleMsg({ code: "no_key" })); return; }
-    busy = true; const d = load();
+    const d = load(); if (undecided(d).length) { ctx.toast(t("Approve or decline the suggested change first")); return; }
     const lang = I18N.explainLang() === "zh" ? "simple Simplified Chinese at the learner's level" : "English";
-    d.messages.push({ role: "user", content: [{ type: "text", text: `[app: ${new Date().toDateString()}; reply in ${lang}]` }, { type: "text", text: text.trim() }] });
-    save(d); setStatus("Thinking…"); draw();
+    const undone = Object.values(d.changes || {}).filter(c => c.status === "undone" && !c.told).map(c => { c.told = true; return c.summary; });
+    d.messages.push({ role: "user", content: [{ type: "text", text: `[app: ${new Date().toDateString()}; reply in ${lang}${undone.length ? "; since the last message the learner undid: " + undone.join(" / ") : ""}]` }, { type: "text", text: text.trim() }] });
+    save(d); await loop(d, text);
+  }
+  // Runs rounds until Claude answers, or until a write tool waits for approval (the loop then pauses; decide() resumes it).
+  async function loop(d, draft) {
+    busy = true; setStatus("Thinking…"); draw();
     try {
       for (let round = 0; round < MAX_ROUNDS; round++) {
-        const j = await ctx.claudeCall({ model: ctx.models.default, max_tokens: 16000, system: SYSTEM, tools: TOOLS, messages: d.messages, output_config: { effort: "low" }, cache_control: { type: "ephemeral" } }, "default");
-        d.messages.push({ role: "assistant", content: j.content || [] }); save(d);
-        if (j.stop_reason === "refusal") { d.notice = "refused"; break; }
-        if (j.stop_reason !== "tool_use") break;
-        const uses = (j.content || []).filter(b => b.type === "tool_use");
-        setStatus(TOOL_STATUS[uses[0] && uses[0].name] || "Thinking…");
-        const results = await Promise.all(uses.map(async u => {
-          try { const out = await RUN[u.name](u.input || {}); return { type: "tool_result", tool_use_id: u.id, content: JSON.stringify(out) }; }
-          catch (e) { return { type: "tool_result", tool_use_id: u.id, content: "Error: " + (e && e.message || e), is_error: true }; }
-        }));
+        if (lastMsg(d).role === "user") {
+          const j = await ctx.claudeCall({ model: ctx.models.default, max_tokens: 16000, system: SYSTEM, tools: apiTools(), messages: d.messages, output_config: { effort: "low" }, cache_control: { type: "ephemeral" } }, "default");
+          d.messages.push({ role: "assistant", content: j.content || [] }); save(d);
+          if (j.stop_reason !== "tool_use") break;
+        }
+        const uses = pendingUses(d); if (!uses.length) break;
+        if (undecided(d).length) { d.changes = d.changes || {}; for (const u of undecided(d)) d.changes[u.id] = { status: "pending", summary: describe(u) }; save(d); busy = false; setStatus(""); draw(); return; }
+        setStatus((REG.get(uses[0].name) || {}).status || "Thinking…");
+        const results = [];
+        for (const u of uses) results.push(await runTool(d, u));   // in order, so write tools never race each other
         d.messages.push({ role: "user", content: results }); save(d);
       }
-      // a conversation must not end on tool results: if the round limit was hit, say so instead of leaving it open
-      const last = d.messages[d.messages.length - 1];
-      if (last.role === "user") { d.messages.push({ role: "assistant", content: [{ type: "text", text: t("I looked up a lot and ran out of steps. Ask again, a bit more narrowly.") }] }); save(d); }
+      if (lastMsg(d).role === "user") { d.messages.push({ role: "assistant", content: [{ type: "text", text: t("I looked up a lot and ran out of steps. Ask again, a bit more narrowly.") }] }); save(d); }
     } catch (e) {
-      // drop the unanswered turn so the history stays valid, and show the error
-      const dd = load(); const open = m => m.role === "user" || (m.content || []).some(b => b.type === "tool_use");
-      while (dd.messages.length && open(dd.messages[dd.messages.length - 1])) dd.messages.pop();
-      save(dd); ctx.toast(ctx.sampleMsg(e)); if (el) el.dataset.draft = text;
+      // drop the unanswered turn so the history stays valid, and show the error (applied changes stay, with Undo)
+      const open = m => m.role === "user" || (m.content || []).some(b => b.type === "tool_use");
+      while (d.messages.length && open(lastMsg(d))) d.messages.pop();
+      save(d); ctx.toast(ctx.sampleMsg(e)); if (el && draft) el.dataset.draft = draft;
     }
     busy = false; setStatus(""); draw();
   }
+  async function runTool(d, u) {
+    const tool = REG.get(u.name);
+    const res = (content, err) => Object.assign({ type: "tool_result", tool_use_id: u.id, content: typeof content === "string" ? content : JSON.stringify(content) }, err ? { is_error: true } : {});
+    if (!tool) return res("Unknown tool " + u.name, true);
+    if (!tool.write) { try { return res(await tool.run(u.input || {}, ctx)); } catch (e) { return res("Error: " + (e && e.message || e), true); } }
+    const c = d.changes[u.id];
+    if (c.status === "declined") return res("The learner declined this change. Nothing was changed.");
+    try { const out = await tool.apply(u.input || {}, ctx); c.status = "applied"; c.undo = out.undo || null; return res(out.result); }
+    catch (e) { c.status = "failed"; return res("Error: " + (e && e.message || e) + ". Nothing was changed.", true); }
+  }
+  // Approve/decline on a card. When every waiting change is decided, the tools run and the conversation continues.
+  function decide(id, ok) {
+    if (busy) return; const d = load(); if (!undecided(d).some(u => u.id === id)) return;
+    d.changes[id].status = ok ? "approved" : "declined"; save(d);
+    if (undecided(d).length) { draw(); return; }
+    loop(d);
+  }
+  async function undo(id) {
+    const d = load(); const c = d.changes && d.changes[id]; if (!c || c.status !== "applied") return;
+    const u = d.messages.flatMap(m => (m.content || []).filter(b => b.type === "tool_use")).find(b => b.id === id);
+    const tool = u && REG.get(u.name);
+    try { if (tool && tool.revert) await tool.revert(c.undo, ctx); c.status = "undone"; save(d); ctx.toast(t("Undone")); }
+    catch (e) { ctx.toast(t("Could not undo: {e}", { e: e && e.message || e })); }
+    draw();
+  }
+  function describe(u) { const tool = REG.get(u.name); try { return tool && tool.describe ? tool.describe(u.input || {}, ctx) : u.name; } catch { return u.name; } }
 
   /* ---------- UI ---------- */
   function setStatus(s) { status = s; const n = el && el.querySelector("#tcStatus"); if (n) { n.textContent = s ? t(s) : ""; n.hidden = !s; } }
@@ -122,12 +169,27 @@ How to teach:
   }
   function bubbles() {
     const h = ctx.h; const out = [];
-    for (const m of load().messages) {
+    const d = load();
+    for (const m of d.messages) {
       const texts = (m.content || []).filter(b => b.type === "text").map(b => b.text);
       if (m.role === "user") { if (texts.length > 1 || (texts[0] && !texts[0].startsWith("[app:"))) out.push(h("div", { class: "tcb me", "data-noi18n": "" }, texts.filter(x => !x.startsWith("[app:")).join("\n"))); }
-      else if (texts.join("").trim()) out.push(h("div", { class: "tcb" }, md(texts.join("\n\n"))));
+      else {
+        if (texts.join("").trim()) out.push(h("div", { class: "tcb" }, md(texts.join("\n\n"))));
+        for (const u of (m.content || []).filter(b => b.type === "tool_use" && (REG.get(b.name) || {}).write)) out.push(changeCard(u, d));
+      }
     }
     return out;
+  }
+  function changeCard(u, d) {
+    const h = ctx.h; const c = (d.changes || {})[u.id] || { status: "pending" };
+    const label = { pending: "Suggested change", approved: "Approved", applied: "Done", declined: "Declined", undone: "Undone", failed: "Could not be done" }[c.status] || "";
+    return h("div", { class: "card stack", style: "gap:6px;max-width:92%;border-left:4px solid var(--accent,#2346A8)" },
+      h("span", { class: "lbl" }, t(label)),
+      h("div", { "data-noi18n": "" }, c.summary || describe(u)),
+      c.status === "pending" ? h("div", { class: "row", style: "gap:6px" },
+        h("button", { class: "btn primary", type: "button", disabled: busy || null, onclick: () => decide(u.id, true) }, "Approve"),
+        h("button", { class: "btn", type: "button", disabled: busy || null, onclick: () => decide(u.id, false) }, "Decline")) : null,
+      c.status === "applied" && c.undo ? h("button", { class: "btn ghost", type: "button", style: "align-self:flex-start", onclick: () => undo(u.id) }, "Undo") : null);
   }
   const SUGGEST = ["What should I study today?", "Which of my words do I keep forgetting?", "Quiz me on my hard words", "Explain the difference between 了 and 过"];
   function draw() {
@@ -139,7 +201,7 @@ How to teach:
     el.replaceChildren(...[
       !ctx.hasClaude() ? h("div", { class: "card note" }, ctx.sampleMsg({ code: "no_key" })) : null,
       msgs.length ? null : h("div", { class: "card stack" }, h("b", null, t("Your teacher")),
-        h("div", { class: "note" }, "Ask anything about Chinese or your studies. The teacher can see your level, your words and what you have practised, but cannot change anything."),
+        h("div", { class: "note" }, "Ask anything about Chinese or your studies. The teacher can see your level, your words and what you have practised. Changes, like adding words, only happen when you approve them."),
         h("div", { class: "row", style: "flex-wrap:wrap;gap:6px" }, SUGGEST.map(s => h("button", { class: "chip", type: "button", onclick: () => ask(t(s)) }, s)))),
       h("div", { class: "stack", id: "tcList", style: "gap:8px" }, msgs),
       h("div", { class: "note thinking", id: "tcStatus", hidden: !status || null }, status ? t(status) : ""),
@@ -161,7 +223,9 @@ How to teach:
 
   I18N.add("zh", {
     "Teacher": "老师", "Your teacher": "你的老师", "Ask your teacher…": "问问老师…", "Send": "发送", "New conversation": "新对话", "Thinking…": "思考中…",
-    "Ask anything about Chinese or your studies. The teacher can see your level, your words and what you have practised, but cannot change anything.": "可以问任何关于中文或学习的问题。老师能看到你的水平、你的词和你练习过的内容，但不能修改任何东西。",
+    "Ask anything about Chinese or your studies. The teacher can see your level, your words and what you have practised. Changes, like adding words, only happen when you approve them.": "可以问任何关于中文或学习的问题。老师能看到你的水平、你的词和你练习过的内容。添加词语等修改只有在你同意后才会进行。",
+    "Suggested change": "建议的修改", "Approved": "已同意", "Done": "已完成", "Declined": "已拒绝", "Undone": "已撤销", "Could not be done": "无法完成", "Approve": "同意", "Decline": "拒绝", "Undo": "撤销",
+    "Approve or decline the suggested change first": "请先同意或拒绝建议的修改", "Could not undo: {e}": "无法撤销：{e}",
     "What should I study today?": "我今天应该学什么？", "Which of my words do I keep forgetting?": "我总是忘记哪些词？", "Quiz me on my hard words": "用我的难词考考我", "Explain the difference between 了 and 过": "解释一下“了”和“过”的区别",
     "Looking at your profile…": "正在查看你的资料…", "Looking at what you studied…": "正在查看你的学习记录…", "Looking in your word bank…": "正在查看你的词库…", "Checking the dictionary…": "正在查词典…", "Finding native sentences…": "正在查找母语句子…",
     "I looked up a lot and ran out of steps. Ask again, a bit more narrowly.": "我查了很多，步骤用完了。请把问题问得具体一点再试。"
