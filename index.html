@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="sv">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -14,8 +14,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Noto+Serif+SC:wght@600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap">
 <style>
-/* Layout: en kolumn för mobil (max 560px), fast flikrad med fyra flikar i botten, bottenark för paneler.
-   Färg: porslinsvit botten, kobolt för handlingar, sigillrött bara för inspelning. Tonfärgerna är desamma som tidigare. */
+/* Layout: one column for mobile (max 560px), fixed tab bar at the bottom built from the module registry, bottom sheets for panels.
+   Colour: porcelain white ground, cobalt for actions, seal red only for recording. Tone colours as before. */
 :root{
   --bg:#EDF0F4; --surface:#FFFFFF; --sunk:#E3E8EF; --fg:#172033; --muted:#5A6477; --line:#D3DAE4;
   --accent:#2346A8; --accent-soft:#DCE4F8; --on-accent:#FFFFFF;
@@ -303,33 +303,33 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 8px);background:var(--
 
 <div class="app">
   <header class="top">
-    <div><h1 id="pageTitle">Skugga</h1><div class="sub" id="subtitle">laddar…</div></div>
-    <button class="me" id="btnSettings" type="button" aria-label="Profil och inställningar">我</button>
+    <div><h1 id="pageTitle">Shadow</h1><div class="sub" id="subtitle">loading…</div></div>
+    <button class="me" id="btnSettings" type="button" aria-label="Profile and settings">我</button>
   </header>
   <div class="banner" id="banner" hidden></div>
 
-  <!-- SKUGGA: START -->
+  <!-- SHADOW: HOME -->
   <section class="view" id="v-skugga">
     <div id="passCard"></div>
     <div id="homeLists" class="stack"></div>
     <div class="tiles2">
-      <a class="tile2" href="#ova?fri=1"><i>说</i><b>Fri övning</b><small>Sök och välj bland alla meningar</small></a>
-      <a class="tile2" href="#lyssna"><i>懂</i><b>Lyssna först</b><small>Hör längre meningar, läs sen</small></a>
-      <a class="tile2" href="#tonpar"><i>调</i><b>Tonpar</b><small>Alla 20 par med riktiga röster</small></a>
-      <a class="tile2" href="#hor"><i>听</i><b>Hörträning</b><small>Toner och minimala par</small></a>
-      <a class="tile2" href="#bibliotek"><i>库</i><b>Bibliotek</b><small>Egna fraser och Tatoeba</small></a>
-      <a class="tile2" href="#stat"><i>统</i><b>Uttal</b><small>Inspelningar och hörträning</small></a>
+      <a class="tile2" href="#ova?fri=1"><i>说</i><b>Free practice</b><small>Search and pick from all sentences</small></a>
+      <a class="tile2" href="#lyssna"><i>懂</i><b>Listen first</b><small>Hear longer sentences, read later</small></a>
+      <a class="tile2" href="#tonpar"><i>调</i><b>Tone pairs</b><small>All 20 pairs with real voices</small></a>
+      <a class="tile2" href="#hor"><i>听</i><b>Ear training</b><small>Tones and minimal pairs</small></a>
+      <a class="tile2" href="#bibliotek"><i>库</i><b>Library</b><small>Your own phrases and Tatoeba</small></a>
+      <a class="tile2" href="#stat"><i>统</i><b>Pronunciation</b><small>Recordings and ear training</small></a>
     </div>
   </section>
 
-  <!-- SKUGGA: SPELAREN -->
+  <!-- SHADOW: PLAYER -->
   <section class="view" id="v-ova">
     <div class="ptop">
-      <a class="xbtn" href="#skugga" aria-label="Tillbaka till Skugga">✕</a>
+      <a class="xbtn" href="#skugga" aria-label="Back to Shadow">✕</a>
       <div class="dots" id="passDots"></div>
-      <button class="vpill" id="voiceBtn" type="button" aria-label="Välj röst"><span class="dot"></span><span id="voiceLbl">Röst</span> ▾</button>
+      <button class="vpill" id="voiceBtn" type="button" aria-label="Choose voice"><span class="dot"></span><span id="voiceLbl">Voice</span> ▾</button>
     </div>
-    <div class="modeseg" role="group" aria-label="Läge"><button type="button" id="modeMan" class="on">Manuell</button><button type="button" id="modeLoop">Loop</button></div>
+    <div class="modeseg" role="group" aria-label="Mode"><button type="button" id="modeMan" class="on">Manual</button><button type="button" id="modeLoop">Loop</button></div>
     <div class="sentcard">
       <div class="pzh" id="oZh"></div>
       <div class="pyl" id="oPy"></div>
@@ -337,117 +337,117 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 8px);background:var(--
       <div class="note" id="oVoice"></div>
     </div>
     <div class="curvebox" id="mimicCard">
-      <canvas id="live" data-ratio="0.42" aria-label="Tonkurvor för native och dig"></canvas>
-      <div class="leg"><span><span>━ native</span> &nbsp; <span style="color:var(--accent)">━ du</span> &nbsp; <span class="mono" id="takeInfo"></span></span>
-        <span><label id="sameLenLbl"><input type="checkbox" id="sameLen" checked> Samma längd</label> <label title="Delar upp kurvorna stavelse för stavelse med en modell som körs i webbläsaren (116 MB, laddas ner en gång). Ingen bedömning."><input type="checkbox" id="sylMode"> Stavelser</label></span></div>
+      <canvas id="live" data-ratio="0.42" aria-label="Pitch curves for native and you"></canvas>
+      <div class="leg"><span><span>━ native</span> &nbsp; <span style="color:var(--accent)">━ you</span> &nbsp; <span class="mono" id="takeInfo"></span></span>
+        <span><label id="sameLenLbl"><input type="checkbox" id="sameLen" checked> Same length</label> <label title="Splits the curves syllable by syllable with a model that runs in the browser (116 MB, downloaded once). No judgement."><input type="checkbox" id="sylMode"> Syllables</label></span></div>
       <div class="note" id="sylNote" hidden></div>
     </div>
-    <div class="segctl" id="speedChips" role="group" aria-label="Hastighet"><button type="button" class="chip" data-r="1">1×</button><button type="button" class="chip" data-r="0.75">0,75×</button><button type="button" class="chip" data-r="0.5">0,5×</button></div>
+    <div class="segctl" id="speedChips" role="group" aria-label="Speed"><button type="button" class="chip" data-r="1">1×</button><button type="button" class="chip" data-r="0.75">0.75×</button><button type="button" class="chip" data-r="0.5">0.5×</button></div>
     <div class="ctrl">
       <button type="button" class="cbtn nat" id="playNative"><span class="r">▶</span>Native</button>
-      <button type="button" class="recbtn" id="recBtn" aria-label="Spela in"><i></i></button>
-      <button type="button" class="cbtn" id="playMe" disabled><span class="r">▶</span>Jag</button>
+      <button type="button" class="recbtn" id="recBtn" aria-label="Record"><i></i></button>
+      <button type="button" class="cbtn" id="playMe" disabled><span class="r">▶</span>Me</button>
     </div>
     <div class="liveline" id="contNote" hidden></div>
     <div class="mini" id="playRow">
-      <button type="button" class="chip" id="playBoth" disabled>Båda samtidigt</button>
-      <button type="button" class="chip" id="playSeq" disabled>Native → jag</button>
+      <button type="button" class="chip" id="playBoth" disabled>Both at once</button>
+      <button type="button" class="chip" id="playSeq" disabled>Native → me</button>
     </div>
     <div class="takes" id="takesRow"></div>
     <div class="note center" id="recNote"></div>
-    <div class="rate" id="rateRow" role="group" aria-label="Hur gick det?">
-      <button type="button" class="h" data-g="1">Svår</button><button type="button" data-g="3">OK</button><button type="button" class="e" data-g="4">Lätt</button>
+    <div class="rate" id="rateRow" role="group" aria-label="How did it go?">
+      <button type="button" class="h" data-g="1">Hard</button><button type="button" data-g="3">OK</button><button type="button" class="e" data-g="4">Easy</button>
     </div>
     <div class="note center" id="missNote"></div>
     <details class="card" id="pickBox">
-      <summary>Byt mening</summary>
+      <summary>Change sentence</summary>
       <div class="stack" style="margin-top:10px">
         <div class="row">
-          <button class="btn" id="prevItem" type="button" aria-label="Föregående">‹</button>
+          <button class="btn" id="prevItem" type="button" aria-label="Previous">‹</button>
           <select id="itemSel" style="flex:1;min-width:0"></select>
-          <button class="btn" id="nextItem" type="button" aria-label="Nästa">›</button>
+          <button class="btn" id="nextItem" type="button" aria-label="Next">›</button>
         </div>
         <div class="row">
-          <input type="text" id="sentQ" placeholder="Hitta meningar med ett ord, t.ex. 银行" style="flex:1;min-width:0">
-          <button class="btn" id="randSent" type="button">Slumpa</button>
+          <input type="text" id="sentQ" placeholder="Find sentences with a word, e.g. 银行" style="flex:1;min-width:0">
+          <button class="btn" id="randSent" type="button">Random</button>
         </div>
         <div id="sentHits" class="stack"></div>
       </div>
     </details>
     <details class="card" id="testBox">
-      <summary>Testinspelning (för att mäta analysen)</summary>
+      <summary>Test recording (to measure the analysis)</summary>
       <div class="stack" style="margin-top:10px">
-        <div class="note">Spara inspelningar här, med eller utan medvetna fel. Sedan kan du eller en native-talare lyssna och rätta dem stavelse för stavelse, nu eller senare. Rättade inspelningar laddas upp till GitHub så att Claude kan mäta analysen mot dem.</div>
-        <div class="row"><button type="button" class="btn primary" id="testSave" disabled>Spara försöket för test</button></div>
+        <div class="note">Save recordings here, with or without deliberate mistakes. Then you or a native speaker can listen and mark them syllable by syllable, now or later. Marked recordings are uploaded to GitHub so that Claude can measure the analysis against them.</div>
+        <div class="row"><button type="button" class="btn primary" id="testSave" disabled>Save this take for testing</button></div>
         <div class="lbl" id="testCount"></div>
         <div id="testList" class="stack"></div>
         <details id="testUp">
-          <summary class="small">Uppladdning till GitHub</summary>
+          <summary class="small">Upload to GitHub</summary>
           <div class="stack" style="margin-top:8px">
-            <div class="note">Nyckeln sparas bara i den här webbläsaren. Skapa ett privat repo och en finkornig nyckel (fine-grained token) med skrivrätt till Contents i bara det repot.</div>
+            <div class="note">The token is only stored in this browser. Create a private repo and a fine-grained token with write access to Contents in that repo only.</div>
             <label class="small">Repo <input type="text" id="ghRepo" placeholder="MasanDev/mandapp-tester" autocomplete="off" spellcheck="false"></label>
-            <label class="small">Nyckel <input type="password" id="ghToken" placeholder="github_pat_…" autocomplete="off"></label>
+            <label class="small">Token <input type="password" id="ghToken" placeholder="github_pat_…" autocomplete="off"></label>
           </div>
         </details>
-        <div class="row small"><button type="button" class="btn" id="testUpload">Ladda upp rättade</button><button type="button" class="btn" id="testExport">Exportera som fil</button><span class="note" id="testUpNote"></span></div>
+        <div class="row small"><button type="button" class="btn" id="testUpload">Upload marked</button><button type="button" class="btn" id="testExport">Export as file</button><span class="note" id="testUpNote"></span></div>
       </div>
     </details>
     <details class="card" id="modelBox">
-      <summary>Fler inställningar</summary>
+      <summary>More settings</summary>
       <div class="stack" style="margin-top:10px">
-        <label class="row small"><input type="checkbox" id="withModel"> Hör native samtidigt när jag spelar in (hörlurar)</label>
-        <div class="lbl">Loop-läget</div>
-        <label class="row small"><input type="checkbox" id="contNative" checked> Native före varje försök</label>
-        <label class="row small">Sedan: <select id="contPlay"><option value="me">spela upp mig</option><option value="both">båda samtidigt</option><option value="seq">native → mig</option><option value="none">ingen uppspelning</option></select></label>
+        <label class="row small"><input type="checkbox" id="withModel"> Hear native while I record (headphones)</label>
+        <div class="lbl">Loop mode</div>
+        <label class="row small"><input type="checkbox" id="contNative" checked> Native before each try</label>
+        <label class="row small">Then: <select id="contPlay"><option value="me">play me</option><option value="both">both at once</option><option value="seq">native → me</option><option value="none">no playback</option></select></label>
         <button type="button" id="contBtn" hidden></button>
         <div class="lbl">Native</div>
         <div class="row" id="modelRow"></div>
         <div class="row small">
-          <select id="speed" hidden><option value="1">1×</option><option value="0.75">0,75×</option><option value="0.5">0,5×</option></select>
-          <span>Loopa en del:</span><button type="button" class="chip" id="setA">A</button><button type="button" class="chip" id="setB">B</button><button type="button" class="chip" id="loopBtn">⟲ Loop</button>
+          <select id="speed" hidden><option value="1">1×</option><option value="0.75">0.75×</option><option value="0.5">0.5×</option></select>
+          <span>Loop a part:</span><button type="button" class="chip" id="setA">A</button><button type="button" class="chip" id="setB">B</button><button type="button" class="chip" id="loopBtn">⟲ Loop</button>
           <span class="mono note" id="abInfo"></span>
         </div>
         <div class="note" id="modelNote"></div>
       </div>
     </details>
     <details class="card" id="breakdownBox">
-      <summary>Ljud för ljud: initial, final, ton</summary>
+      <summary>Sound by sound: initial, final, tone</summary>
       <div id="breakdown" style="margin-top:8px"></div>
     </details>
     <div id="related" class="stack"></div>
     <div id="result" class="stack"></div>
   </section>
 
-  <!-- SKUGGA: TONPAR -->
+  <!-- SHADOW: TONE PAIRS -->
   <section class="view" id="v-tonpar">
-    <div class="subhead"><a href="#skugga">‹ Skugga</a></div>
-    <div class="note">Alla 20 tonpar med riktiga inspelningar av vanliga ord. Tryck på ett par för att lyssna, skugga eller köra hörtest. Färgen visar hur säker du är (tal och hörsel).</div>
+    <div class="subhead"><a href="#skugga">‹ Shadow</a></div>
+    <div class="note">All 20 tone pairs with real recordings of common words. Tap a pair to listen, shadow or take a listening test. The colour shows how sure you are (speaking and hearing).</div>
     <div class="tpgrid" id="tpGrid"></div>
-    <div class="row"><button class="btn primary" id="tpMix" type="button">Hörtest: blandade tonpar</button></div>
+    <div class="row"><button class="btn primary" id="tpMix" type="button">Listening test: mixed tone pairs</button></div>
     <div id="tpArea" class="stack"></div>
-    <div class="note">Inspelningar: Yue Tan via <a href="https://github.com/hugolpz/audio-cmn" target="_blank" rel="noopener">audio-cmn</a>, CC BY-SA. Paren följer skriven ton; 3+3 uttalas som 2+3.</div>
+    <div class="note">Recordings: Yue Tan via <a href="https://github.com/hugolpz/audio-cmn" target="_blank" rel="noopener">audio-cmn</a>, CC BY-SA. Pairs follow the written tone; 3+3 is pronounced 2+3.</div>
   </section>
 
-  <!-- SKUGGA: BIBLIOTEK -->
+  <!-- SHADOW: LIBRARY -->
   <section class="view" id="v-bibliotek">
-    <div class="subhead"><a href="#skugga">‹ Skugga</a></div>
+    <div class="subhead"><a href="#skugga">‹ Shadow</a></div>
     <div class="card stack">
-      <label class="lbl">Från ordbanken</label>
-      <div class="note">Lägger till ord du markerat med Skugga eller ★ (annars de senaste 30) och deras exempelmeningar. De får native-ljud om det finns en riktig inspelning.</div>
-      <div class="row"><button class="btn primary" id="fromBank" type="button">Hämta från ordbanken</button><label class="btn">Välj fil<input type="file" id="impFile" accept=".json,application/json,text/plain" hidden></label><button class="btn" id="impPasteBtn" type="button">Klistra in</button></div>
-      <textarea id="impPaste" placeholder="Klistra in JSON" hidden></textarea>
+      <label class="lbl">From your word bank</label>
+      <div class="note">Adds words you marked with Shadow or ★ (otherwise the latest 30) and their example sentences. They get native audio if a real recording exists.</div>
+      <div class="row"><button class="btn primary" id="fromBank" type="button">Get from word bank</button><label class="btn">Choose file<input type="file" id="impFile" accept=".json,application/json,text/plain" hidden></label><button class="btn" id="impPasteBtn" type="button">Paste</button></div>
+      <textarea id="impPaste" placeholder="Paste JSON" hidden></textarea>
     </div>
     <div class="card stack">
-      <label class="lbl">Lägg till fras</label>
-      <input type="text" id="nZh" placeholder="Tecken, t.ex. 我想开一个账户">
-      <input type="text" id="nPy" placeholder="Pinyin, t.ex. wo3 xiang3 kai1 yi2 ge4 zhang4 hu4 eller wǒ xiǎng…">
-      <input type="text" id="nSv" placeholder="Svenska (valfritt)">
-      <label class="small">Native-ljud (ljudfil, valfritt) <input type="file" id="nAudio" accept="audio/*,video/*"></label>
-      <button class="btn primary" id="nAdd" type="button">Lägg till</button>
+      <label class="lbl">Add a phrase</label>
+      <input type="text" id="nZh" placeholder="Characters, e.g. 我想开一个账户">
+      <input type="text" id="nPy" placeholder="Pinyin, e.g. wo3 xiang3 kai1 yi2 ge4 zhang4 hu4 or wǒ xiǎng…">
+      <input type="text" id="nSv" placeholder="Meaning (optional)">
+      <label class="small">Native audio (audio file, optional) <input type="file" id="nAudio" accept="audio/*,video/*"></label>
+      <button class="btn primary" id="nAdd" type="button">Add</button>
     </div>
     <div class="card stack">
-      <label class="lbl">Meningar med ljud (Tatoeba)</label>
-      <div class="row"><input type="text" id="tqQ" placeholder="Sök ord, t.ex. 银行" style="flex:1;min-width:0"><button class="btn" id="tqBtn" type="button">Sök</button></div>
+      <label class="lbl">Sentences with audio (Tatoeba)</label>
+      <div class="row"><input type="text" id="tqQ" placeholder="Search a word, e.g. 银行" style="flex:1;min-width:0"><button class="btn" id="tqBtn" type="button">Search</button></div>
       <div class="note" id="tqNote"></div>
       <div class="stack" id="tqList"></div>
     </div>
@@ -455,81 +455,81 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 8px);background:var(--
     <div class="stack" id="libList"></div>
   </section>
 
-  <!-- SKUGGA: LYSSNA FÖRST, LÄS SEN -->
+  <!-- SHADOW: LISTEN FIRST, READ LATER -->
   <section class="view" id="v-lyssna">
-    <div class="subhead"><a href="#skugga">‹ Skugga</a></div>
+    <div class="subhead"><a href="#skugga">‹ Shadow</a></div>
     <div id="lsArea" class="stack"></div>
   </section>
 
-  <!-- SKUGGA: HÖR -->
+  <!-- SHADOW: EAR TRAINING -->
   <section class="view" id="v-hor">
-    <div class="subhead"><a href="#skugga">‹ Skugga</a></div>
-    <div class="row"><button class="chip on" id="hTones" type="button">Toner</button><button class="chip" id="hPairs" type="button">Minimala par</button></div>
+    <div class="subhead"><a href="#skugga">‹ Shadow</a></div>
+    <div class="row"><button class="chip on" id="hTones" type="button">Tones</button><button class="chip" id="hPairs" type="button">Minimal pairs</button></div>
     <div id="hNote" class="note"></div>
     <div id="hArea" class="stack"></div>
   </section>
 
-  <!-- SKUGGA: UTTALSSTATISTIK -->
+  <!-- SHADOW: PRONUNCIATION STATS -->
   <section class="view" id="v-stat">
-    <div class="subhead"><a href="#skugga">‹ Skugga</a></div>
+    <div class="subhead"><a href="#skugga">‹ Shadow</a></div>
     <div id="statArea" class="stack"></div>
   </section>
 
-  <!-- ÄMNE -->
+  <!-- TOPIC -->
   <section class="view" id="v-amne">
-    <label class="lbl" for="topicText">Vad ska du göra eller läsa om?</label>
-    <textarea id="topicText" placeholder="t.ex. gå till banken och öppna ett konto, och fråga om att föra över pengar till Sverige"></textarea>
-    <div class="lbl">Jag vill ha</div>
+    <label class="lbl" for="topicText">What will you do or read about?</label>
+    <textarea id="topicText" placeholder="e.g. go to the bank, open an account and ask about transferring money abroad"></textarea>
+    <div class="lbl">I want</div>
     <div class="row" id="wantChips">
-      <button type="button" class="chip on" data-k="words">Ord</button><button type="button" class="chip on" data-k="phrases">Fraser</button><button type="button" class="chip on" data-k="dialogue">Dialog</button><button type="button" class="chip" data-k="text">Text att läsa</button>
+      <button type="button" class="chip on" data-k="words">Words</button><button type="button" class="chip on" data-k="phrases">Phrases</button><button type="button" class="chip on" data-k="dialogue">Dialogue</button><button type="button" class="chip" data-k="text">A text to read</button>
     </div>
-    <div class="row" id="lenRow" hidden><label class="small" for="lasLen">Textens längd</label><select id="lasLen"><option value="150">Kort (~150 tecken)</option><option value="300" selected>Mellan (~300 tecken)</option><option value="500">Lång (~500 tecken)</option></select></div>
+    <div class="row" id="lenRow" hidden><label class="small" for="lasLen">Text length</label><select id="lasLen"><option value="150">Short (~150 characters)</option><option value="300" selected>Medium (~300 characters)</option><option value="500">Long (~500 characters)</option></select></div>
     <div class="stack" id="recentBox"></div>
-    <button class="btn primary block" id="btnGen" type="button">Generera</button>
+    <button class="btn primary block" id="btnGen" type="button">Generate</button>
     <div class="note" id="genNote"></div>
     <div id="genOut" class="stack"></div>
   </section>
 
-  <!-- REPETERA -->
+  <!-- REVIEW -->
   <section class="view" id="v-repetera">
     <div id="reviewArea"></div>
   </section>
 
-  <!-- ORD: ORDBANK -->
+  <!-- WORDS: WORD BANK -->
   <section class="view" id="v-ord">
-    <div class="subtabs"><a href="#ord" class="on">Ordbank</a><a href="#lagg-till">Lägg till</a><a href="#statistik">Utveckling</a></div>
+    <div class="subtabs"><a href="#ord" class="on">Word bank</a><a href="#lagg-till">Add</a><a href="#statistik">Progress</a></div>
     <div class="row">
-      <input type="search" id="wq" placeholder="Sök i din ordbank" style="flex:1;min-width:0">
+      <input type="search" id="wq" placeholder="Search your word bank" style="flex:1;min-width:0">
     </div>
     <div class="row" id="wfilters">
-      <button class="chip on" data-f="alla" type="button">Alla</button>
-      <button class="chip" data-f="ny" type="button">Nya</button>
-      <button class="chip" data-f="lar" type="button">Lär</button>
-      <button class="chip" data-f="mogen" type="button">Mogna</button>
-      <button class="chip" data-f="markerad" type="button">Markerade</button>
-      <button class="chip" data-f="igel" type="button">Iglar</button>
-      <button class="chip" data-f="pausad" type="button">Pausade</button>
+      <button class="chip on" data-f="alla" type="button">All</button>
+      <button class="chip" data-f="ny" type="button">New</button>
+      <button class="chip" data-f="lar" type="button">Learning</button>
+      <button class="chip" data-f="mogen" type="button">Mature</button>
+      <button class="chip" data-f="markerad" type="button">Marked</button>
+      <button class="chip" data-f="igel" type="button">Leeches</button>
+      <button class="chip" data-f="pausad" type="button">Paused</button>
     </div>
     <div class="note" id="wcount"></div>
     <div class="list" id="wlist"></div>
   </section>
 
-  <!-- ORD: LÄGG TILL -->
+  <!-- WORDS: ADD -->
   <section class="view" id="v-lagg-till">
-    <div class="subtabs"><a href="#ord">Ordbank</a><a href="#lagg-till" class="on">Lägg till</a><a href="#statistik">Utveckling</a></div>
+    <div class="subtabs"><a href="#ord">Word bank</a><a href="#lagg-till" class="on">Add</a><a href="#statistik">Progress</a></div>
     <div class="segtabs" role="tablist">
-      <button type="button" id="tabText" class="on">Skriv</button>
-      <button type="button" id="tabFoto">Foto</button>
+      <button type="button" id="tabText" class="on">Type</button>
+      <button type="button" id="tabFoto">Photo</button>
     </div>
     <div id="addText" class="stack">
-      <input type="search" id="q" placeholder="Tecken, pinyin (yinhang) eller engelska" autocomplete="off">
-      <div class="note" id="qNote">Ordboken (CC-CEDICT) laddas första gången och sparas sedan i telefonen.</div>
+      <input type="search" id="q" placeholder="Characters, pinyin (yinhang) or English" autocomplete="off">
+      <div class="note" id="qNote">The dictionary (CC-CEDICT) loads the first time and is then kept on the device.</div>
       <div class="list" id="results"></div>
     </div>
     <div id="addFoto" class="stack" hidden>
       <div class="card stack">
-        <div>Fota en meny, skylt eller textsida. Claude läser texten och plockar ut orden.</div>
-        <label class="btn primary block" style="text-align:center">Ta foto eller välj bild
+        <div>Take a photo of a menu, sign or page. Claude reads the text and picks out the words.</div>
+        <label class="btn primary block" style="text-align:center">Take a photo or choose an image
           <input type="file" id="photoInput" accept="image/*" capture="environment" hidden>
         </label>
         <div class="note" id="photoNote"></div>
@@ -538,20 +538,23 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 8px);background:var(--
     </div>
   </section>
 
-  <!-- ORD: UTVECKLING -->
+  <!-- WORDS: PROGRESS -->
   <section class="view" id="v-statistik">
-    <div class="subtabs"><a href="#ord">Ordbank</a><a href="#lagg-till">Lägg till</a><a href="#statistik" class="on">Utveckling</a></div>
+    <div class="subtabs"><a href="#ord">Word bank</a><a href="#lagg-till">Add</a><a href="#statistik" class="on">Progress</a></div>
     <div id="statsArea" class="stack"></div>
   </section>
 </div>
 
-<nav class="tabs" aria-label="Huvudmeny"><div class="in">
-  <a href="#skugga" data-v="skugga"><i>声</i>Skugga</a>
-  <a href="#amne" data-v="amne"><i>题</i>Ämne</a>
-  <a href="#repetera" data-v="repetera"><i>复</i>Repetera<span class="badge" id="dueBadge" hidden></span></a>
-  <a href="#ord" data-v="ord"><i>词</i>Ord</a>
+<nav class="tabs" aria-label="Main menu"><div class="in">
+  <a href="#skugga" data-v="skugga"><i>声</i>Shadow</a>
+  <a href="#amne" data-v="amne"><i>题</i>Topic</a>
+  <a href="#repetera" data-v="repetera"><i>复</i>Review<span class="badge" id="dueBadge" hidden></span></a>
+  <a href="#ord" data-v="ord"><i>词</i>Words</a>
 </div></nav>
 
+<script src="core/i18n.js"></script>
+<script src="lang/zh.js"></script>
+<script src="core/modules.js"></script>
 <script src="vendor/ts-fsrs-5.4.2.umd.js"></script>
 <script src="analysis.js"></script>
 <script src="align.js"></script>
@@ -573,16 +576,17 @@ function h(tag, attrs, ...kids) {
   return e;
 }
 const DAY = 86400000;
+const LOCALE = () => (I18N.lang() === "zh" ? "zh-CN" : "en-GB");
 const now = () => Date.now();
 function dayKey(t = now()) { const d = new Date(t); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
 function toast(msg, ms = 2200) { const t = h("div", { class: "toast", role: "status" }, msg); document.body.append(t); setTimeout(() => t.remove(), ms); }
 function fmtIvl(ms) {
   if (ms < 60000) return "<1 min";
-  const m = ms / 60000; if (m < 60) return Math.round(m) + " min";
-  const hr = m / 60; if (hr < 24) return Math.round(hr) + " h";
-  const d = hr / 24; if (d < 30) return Math.round(d) + " d";
-  const mo = d / 30.4; if (mo < 12) return (Math.round(mo * 10) / 10).toString().replace(".", ",") + " mån";
-  return (Math.round(d / 36.5) / 10).toString().replace(".", ",") + " år";
+  const m = ms / 60000; if (m < 60) return t("{n} min", { n: Math.round(m) });
+  const hr = m / 60; if (hr < 24) return t("{n} h", { n: Math.round(hr) });
+  const d = hr / 24; if (d < 30) return t("{n} d", { n: Math.round(d) });
+  const mo = d / 30.4; if (mo < 12) return t("{n} mo", { n: Math.round(mo * 10) / 10 });
+  return t("{n} yr", { n: Math.round(d / 36.5) / 10 });
 }
 const isCJK = c => /[\u3400-\u9fff\uf900-\ufaff]/.test(c);
 function uid36() { return "w" + now().toString(36) + Math.random().toString(36).slice(2, 7); }
@@ -670,7 +674,7 @@ function segment(text) {
 const STATE = { mode: "init", db: null, uid: null, sample: null, downloads: null, words: new Map(), byHanzi: new Map(), profile: {}, profileRef: null, wordsCol: null, logCol: null, logCache: new Map(), canImages: false };
 const PROFILE_DEFAULT = { level: "HSK 4–5", interests: "", goals: "", newPerDay: 15, todayHistory: [] };
 const LOCAL_KEY = "mandapp-local-v1";
-// All data ligger i webbläsarens IndexedDB (nyckel "data-v1"). LOCAL hålls i minnet och skrivs ner efter varje ändring.
+// All data lives in the browser's IndexedDB (key "data-v1"). LOCAL is kept in memory and written after every change.
 let LOCAL = {};
 let localTimer = null, localWrite = Promise.resolve();
 function localLoad() { return LOCAL; }
@@ -748,7 +752,7 @@ async function initStorage() {
   onWordsChanged();
   updateSubtitle();
 }
-function updateSubtitle() { $("#subtitle").textContent = STATE.words.size + " ord · " + (STATE.sample ? "Claude på" : "Claude av (ingen API-nyckel)"); }
+function updateSubtitle() { $("#subtitle").textContent = t.n("{n} word", "{n} words", STATE.words.size) + " · " + (STATE.sample ? t("Claude on") : t("Claude off (no API key)")); }
 function showBanner(t) { const b = $("#banner"); b.textContent = t; b.hidden = false; }
 function hideBanner() { $("#banner").hidden = true; }
 
@@ -766,8 +770,8 @@ function status(w) {
   if (c.state === 1 || c.state === 3) return "lar";
   return (c.stability || 0) >= 21 ? "mogen" : "ung";
 }
-const STATUS_LABEL = { ny: ["Ny", "new"], lar: ["Lär", "learn"], ung: ["Ung", "young"], mogen: ["Mogen", "mature"], igel: ["Igel", "leech"], pausad: ["Pausad", "susp"] };
-function statusPill(w) { const s = status(w); const [l, c] = STATUS_LABEL[s]; return h("span", { class: "pill " + c }, l); }
+const STATUS_LABEL = { ny: ["New", "new"], lar: ["Learning", "learn"], ung: ["Young", "young"], mogen: ["Mature", "mature"], igel: ["Leech", "leech"], pausad: ["Paused", "susp"] };
+function statusPill(w) { const s = status(w); const [l, c] = STATUS_LABEL[s]; return h("span", { class: "pill " + c }, t(l)); }
 
 /* ============ words ============ */
 function makeWord(hanzi, extra = {}) {
@@ -779,21 +783,21 @@ function makeWord(hanzi, extra = {}) {
   }, extra);
 }
 async function addWord(hanzi, extra) {
-  if (STATE.byHanzi.has(hanzi)) { toast(hanzi + " finns redan"); return STATE.byHanzi.get(hanzi); }
+  if (STATE.byHanzi.has(hanzi)) { toast(t("{w} is already there", { w: hanzi })); return STATE.byHanzi.get(hanzi); }
   await loadDict().catch(() => { });
   const w = makeWord(hanzi, extra);
   if (extra && extra.pinyinMarked && !w.pinyin) w.pinyinMarked = extra.pinyinMarked;
-  try { await Store.saveWord(w); toast("La till " + hanzi); } catch (e) { handleDbError(e); }
+  try { await Store.saveWord(w); toast(t("Added {w}", { w: hanzi })); } catch (e) { handleDbError(e); }
   return w;
 }
 function handleDbError(e) {
-  if (e && e.code === "quota_exceeded") showBanner("Databasen är full. Exportera och ta bort gamla ord.");
-  else toast("Kunde inte spara (" + (e && e.code || "fel") + ")");
+  if (e && e.code === "quota_exceeded") showBanner(t("The database is full. Export and remove old words."));
+  else toast(t("Could not save ({code})", { code: e && e.code || "error" }));
 }
 function wordPinyinNode(w, cls) { return w.pinyin ? pinyinNode(w.pinyin, cls) : h("span", { class: cls || "" }, w.pinyinMarked || ""); }
 
 /* ============ Claude ============ */
-// Anropar Claude direkt från webbläsaren med Mattias egen API-nyckel, som bara sparas i den här webbläsaren (localStorage).
+// Calls Claude straight from the browser with the learner's own API key, which is only stored in this browser (localStorage).
 const KEY_LS = "mandapp-api-key";
 const MODELS = { quick: "claude-haiku-5-5", default: "claude-sonnet-5-5", complex: "claude-opus-5-5" };
 function apiKey() { try { return (localStorage.getItem(KEY_LS) || "").trim(); } catch { return ""; } }
@@ -803,7 +807,7 @@ function setupClaude() {
 }
 function blobToBase64(b) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.onerror = () => rej(r.error); r.readAsDataURL(b); }); }
 async function imageBlock(file) {
-  // Skala ner till högst 1568 px (Claudes optimala storlek) och skicka som JPEG
+  // Scale down to at most 1568 px (Claude's optimal size) and send as JPEG
   try {
     const bmp = await createImageBitmap(file);
     const sc = Math.min(1, 1568 / Math.max(bmp.width, bmp.height));
@@ -833,7 +837,7 @@ async function claudeJson(prompt, opts) {
   content.push({ type: "text", text: prompt });
   const body = {
     model, max_tokens: 16000,
-    system: "Du är en del av en språkapp. Svara alltid med enbart giltig JSON enligt formen i uppgiften, utan förklaringar runt omkring och utan kodblock.",
+    system: "You are part of a Chinese learning app. Always answer with valid JSON only, in the exact shape the task gives, with no text around it and no code fences.",
     messages: [{ role: "user", content }],
     output_config: { effort: "low" }
   };
@@ -843,7 +847,7 @@ async function claudeJson(prompt, opts) {
     let j = null; try { j = await r.json(); } catch { }
     return { r, j };
   };
-  // Sonnet och Opus: låt servern byta till en reservmodell om säkerhetsfiltret avböjer. Om det inte accepteras, skicka igen utan.
+  // Sonnet and Opus: let the server switch to a fallback model if the safety filter declines. If that is not accepted, send again without it.
   let res;
   if (tier !== "quick" && !claudeJson.noFallback) {
     try { res = await send(Object.assign({}, body, { fallbacks: "default" }), Object.assign({}, headers, { "anthropic-beta": "server-side-fallback-2026-07-01" })); } catch { res = null; }
@@ -866,33 +870,37 @@ async function claudeJson(prompt, opts) {
   if (!text.trim()) throw { code: "empty_completion" };
   return parseJsonText(text);
 }
-const NEED_KEY = "Lägg in din Anthropic API-nyckel under Inställningar (我 uppe till höger) för att använda Claude här.";
+const NEED_KEY = "Add your Anthropic API key under Settings (我 at the top right) to use Claude here.";
 const SAMPLE_MSG = {
   not_granted: NEED_KEY, no_key: NEED_KEY,
-  bad_key: "API-nyckeln fungerar inte. Kontrollera den under Inställningar.",
-  permission: "API-nyckeln saknar behörighet för den här modellen.",
-  no_credit: "Det finns ingen kredit kvar på API-kontot. Fyll på i Anthropic Console.",
-  network: "Kunde inte nå Claude. Kontrollera nätet.",
-  bad_request: "Claude kunde inte ta emot frågan. Försök igen.",
-  rate_limited: "För många frågor till Claude just nu. Vänta en stund och försök igen.",
-  image_rejected: "Bilden gick inte att använda. Prova en annan bild (JPG eller PNG).",
-  images_unavailable: "Bilder kan inte skickas till Claude här.",
-  refused: "Claude ville inte svara på det här. Formulera om.",
-  invalid_json: "Svaret blev fel. Tryck igen.",
-  empty_completion: "Claude gav inget svar. Prova igen med kortare text.",
-  upstream_error: "Tillfälligt fel hos Claude. Försök igen."
+  bad_key: "The API key does not work. Check it under Settings.",
+  permission: "The API key has no access to this model.",
+  no_credit: "There is no credit left on the API account. Top up in the Anthropic Console.",
+  network: "Could not reach Claude. Check your connection.",
+  bad_request: "Claude could not accept the request. Try again.",
+  rate_limited: "Too many requests to Claude right now. Wait a moment and try again.",
+  image_rejected: "The image could not be used. Try another image (JPG or PNG).",
+  images_unavailable: "Images cannot be sent to Claude here.",
+  refused: "Claude would not answer this. Rephrase it.",
+  invalid_json: "The answer came back wrong. Tap again.",
+  empty_completion: "Claude gave no answer. Try again with a shorter text.",
+  upstream_error: "Temporary error at Claude. Try again."
 };
 function callStats() { try { return JSON.parse(localStorage.getItem("mandapp-calls") || "{}"); } catch { return {}; } }
 function countCall() { const c = callStats(); const k = dayKey(); c[k] = (c[k] || 0) + 1; for (const d of Object.keys(c)) if (now() - new Date(d).getTime() > 60 * DAY) delete c[d]; try { localStorage.setItem("mandapp-calls", JSON.stringify(c)); } catch { } }
-function sampleMsg(e) { return SAMPLE_MSG[e && e.code] || ("Något gick fel (" + (e && e.code || "okänt") + ")."); }
+function sampleMsg(e) { const m = SAMPLE_MSG[e && e.code]; return m ? t(m) : t("Something went wrong ({code}).", { code: e && e.code || "unknown" }); }
 function profileSummary() {
-  const p = STATE.profile; const parts = ["Nivå: " + (p.level || "HSK 4–5")];
-  if (p.interests) parts.push("Intressen: " + p.interests);
-  if (p.goals) parts.push("Mål: " + p.goals);
+  const p = STATE.profile; const parts = ["Level: " + (p.level || "HSK 4–5")];
+  if (p.placement && p.placement.summary) parts.push("Placement test: " + p.placement.summary);
+  if (p.interests) parts.push("Interests: " + p.interests);
+  if (p.goals) parts.push("Goals: " + p.goals + (p.goalDate ? " (by " + p.goalDate + ")" : ""));
+  if (p.focus && p.focus.length) parts.push("Focus: " + p.focus.join(", "));
   const hard = [...STATE.words.values()].filter(w => (w.card?.lapses || 0) >= 2).sort((a, b) => b.card.lapses - a.card.lapses).slice(0, 8).map(w => w.hanzi);
-  if (hard.length) parts.push("Ord eleven ofta glömmer: " + hard.join("、"));
+  if (hard.length) parts.push("Words the learner often forgets: " + hard.join("、"));
   return parts.join(". ");
 }
+// Which language Claude writes explanations in. Translations and short meanings are always English.
+function explainIn() { return I18N.explainLang() === "zh" ? "simple Simplified Chinese that the learner can read (use words at or below their level)" : "English"; }
 function knownSample(n) {
   const ws = [...STATE.words.values()].filter(w => w.card && w.card.state === 2 && !w.suspended).map(w => w.hanzi);
   return shuffle(ws).slice(0, n);
@@ -901,12 +909,12 @@ async function genSentences(w) {
   if (!STATE.sample) throw { code: "not_granted" };
   const known = knownSample(120);
   const prompt =
-`Du hjälper en svensk som lär sig kinesiska. ${profileSummary()}.
-Målord: ${w.hanzi} (${pinyinText(w.pinyin) || w.pinyinMarked || ""}; ${w.defs || w.sv}).
-Skriv 5 naturliga och varierade exempelmeningar på förenklad kinesiska som använder målordet i olika vanliga situationer. Varje mening 8–22 tecken. Använd i övrigt främst ord på HSK 1–4-nivå${known.length ? " och gärna några av dessa ord som eleven redan kan: " + known.join("、") : ""}. Anpassa gärna innehållet till elevens intressen.
-Ge också 2–4 vanliga kollokationer med målordet, en kort svensk betydelse av målordet och en kort anteckning på svenska (högst 2 meningar) om nyans, register eller vad det skiljer sig från ett närliggande ord.
-Svara endast med JSON i exakt denna form:
-{"sv":"kort svensk betydelse","sentences":[{"zh":"...","sv":"svensk översättning"}],"collocations":["..."],"note":"..."}`;
+`You are helping someone learn Mandarin Chinese. ${profileSummary()}.
+Target word: ${w.hanzi} (${pinyinText(w.pinyin) || w.pinyinMarked || ""}; ${w.defs || w.sv}).
+Write 5 natural, varied example sentences in Simplified Chinese that use the target word in different common situations. Each sentence 8–22 characters. Otherwise use mainly HSK 1–4 words${known.length ? ", and if possible some of these words the learner already knows: " + known.join("、") : ""}. Fit the content to the learner's interests where you can.
+Also give 2–4 common collocations with the target word, a short English meaning of the target word, and a short note in ${explainIn()} (at most 2 sentences) on nuance, register or how it differs from a similar word.
+Answer only with JSON in exactly this shape:
+{"gloss":"short English meaning","sentences":[{"zh":"...","sv":"English translation"}],"collocations":["..."],"note":"..."}`;
   const r = await STATE.sample.json(prompt, { modelTier: STATE.profile.tierSentences || "quick" });
   if (!r || !Array.isArray(r.sentences)) throw { code: "invalid_json" };
   return r;
@@ -918,12 +926,12 @@ function pickVoice() { try { const vs = speechSynthesis.getVoices(); zhVoice = v
 if ("speechSynthesis" in window) { pickVoice(); try { speechSynthesis.onvoiceschanged = pickVoice; } catch { } }
 function speak(text) {
   try {
-    if (!("speechSynthesis" in window)) { toast("Uppläsning stöds inte här"); return; }
+    if (!("speechSynthesis" in window)) { toast(t("Read-aloud is not supported here")); return; }
     const u = new SpeechSynthesisUtterance(text); u.lang = "zh-CN"; if (zhVoice) u.voice = zhVoice; u.rate = 0.85;
     speechSynthesis.cancel(); speechSynthesis.speak(u);
-  } catch { toast("Uppläsning fungerade inte"); }
+  } catch { toast(t("Read-aloud did not work")); }
 }
-const speakBtn = text => h("button", { class: "chip", type: "button", "aria-label": "Lyssna", onclick: ev => { ev.stopPropagation(); speak(text); } }, "▶");
+const speakBtn = text => h("button", { class: "chip", type: "button", "aria-label": "Listen", onclick: ev => { ev.stopPropagation(); speak(text); } }, "▶");
 
 /* ============ tappable text + sheets ============ */
 function zhText(text, target) {
@@ -956,24 +964,24 @@ function openWordSheet(word, sentence) {
   if (es.length) {
     const seen = new Set();
     es.slice(0, 4).forEach(e => { const k = e.p + e.e; if (seen.has(k)) return; seen.add(k); box.append(h("div", { class: "small" }, pinyinNode(e.p, "mono"), " ", cleanDefs(e.e))); });
-  } else box.append(h("div", { class: "muted small" }, "Finns inte i ordboken."));
-  if (inDeck) box.append(h("div", { class: "row" }, h("span", { class: "chip" }, "I din ordbank"), statusPill(inDeck), inDeck.sv ? h("span", { class: "small" }, inDeck.sv) : null));
+  } else box.append(h("div", { class: "muted small" }, "Not in the dictionary."));
+  if (inDeck) box.append(h("div", { class: "row" }, h("span", { class: "chip" }, "In your word bank"), statusPill(inDeck), inDeck.sv ? h("span", { class: "small" }, inDeck.sv) : null));
   if (best) box.append(pronBlock(best.p, word));
   { const sl = shadowLink(word); if (sl) box.append(sl); }
   // explain in sentence
   if (sentence && sentence !== word && STATE.sample) {
     const out = h("div", { class: "ctx" });
     const key = word + "|" + sentence;
-    const btn = h("button", { class: "btn", type: "button" }, "Förklara i meningen");
-    const render = r => { out.replaceChildren(h("div", { class: "lblrow" }, h("span", null, "I den här meningen"), h("span", null, "Claude")), h("div", { class: "small" }, r.explanation || "")); (r.examples || []).forEach(x => out.append(h("div", { style: "margin-top:6px" }, zhText(String(x.zh || "")), h("div", { class: "sv" }, String(x.sv || ""))))); };
+    const btn = h("button", { class: "btn", type: "button" }, "Explain in this sentence");
+    const render = r => { out.replaceChildren(h("div", { class: "lblrow" }, h("span", null, "In this sentence"), h("span", null, "Claude")), h("div", { class: "small" }, r.explanation || "")); (r.examples || []).forEach(x => out.append(h("div", { style: "margin-top:6px" }, zhText(String(x.zh || "")), h("div", { class: "sv" }, String(x.sv || ""))))); };
     btn.onclick = async () => {
-      btn.disabled = true; out.replaceChildren(h("span", { class: "thinking" }, "Claude tänker…")); box.append(out);
+      btn.disabled = true; out.replaceChildren(h("span", { class: "thinking" }, "Claude is thinking…")); box.append(out);
       try {
         const r = await STATE.sample.json(
-`Du hjälper en svensk som lär sig kinesiska. ${profileSummary()}.
-Mening: «${sentence}»
-Förklara kort på svenska (högst 70 ord) vad «${word}» betyder just här och varför det används, och jämför med 1–2 närliggande ord om det är relevant. Ge sedan 2 nya korta exempelmeningar med ordet.
-Svara endast med JSON: {"explanation":"...","examples":[{"zh":"...","sv":"..."}]}`, { modelTier: "default" });
+`You are helping someone learn Mandarin Chinese. ${profileSummary()}.
+Sentence: «${sentence}»
+Explain briefly in ${explainIn()} (at most 70 words) what «${word}» means here and why it is used, and compare with 1–2 similar words if relevant. Then give 2 new short example sentences with the word.
+Answer only with JSON: {"explanation":"...","examples":[{"zh":"...","sv":"English translation"}]}`, { modelTier: "default" });
         explainCache.set(key, r); render(r); btn.remove();
       } catch (e) { out.replaceChildren(h("span", { class: "note" }, sampleMsg(e))); btn.disabled = false; }
     };
@@ -983,29 +991,29 @@ Svara endast med JSON: {"explanation":"...","examples":[{"zh":"...","sv":"..."}]
   if (word.length > 1) {
     const chars = h("div", { class: "row" });
     [...word].forEach(c => { if (!isCJK(c)) return; const be = bestEntry(c); chars.append(h("button", { class: "chip", type: "button", onclick: () => openCharSheet(c) }, h("span", { class: "zh" }, c), " ", be ? cleanDefs(be.e).split(";")[0] : "")); });
-    box.append(h("label", { class: "lbl" }, "Tecken"), chars);
+    box.append(h("label", { class: "lbl" }, "Characters"), chars);
   }
   const actions = h("div", { class: "row" });
-  if (!inDeck) actions.append(h("button", { class: "btn primary", type: "button", onclick: async () => { await addWord(word, { source: sentence ? "uppslag: " + sentence : "uppslag" }); closeSheet(); } }, "Lägg till i ordbanken"));
-  else actions.append(h("button", { class: "btn", type: "button", onclick: async () => { inDeck.flagged = !inDeck.flagged; await Store.saveWord(inDeck).catch(handleDbError); toast(inDeck.flagged ? "Markerat för extra övning" : "Markering borttagen"); closeSheet(); } }, inDeck.flagged ? "Ta bort markering" : "Markera för extra övning"));
+  if (!inDeck) actions.append(h("button", { class: "btn primary", type: "button", onclick: async () => { await addWord(word, { source: sentence ? "uppslag: " + sentence : "uppslag" }); closeSheet(); } }, "Add to word bank"));
+  else actions.append(h("button", { class: "btn", type: "button", onclick: async () => { inDeck.flagged = !inDeck.flagged; await Store.saveWord(inDeck).catch(handleDbError); toast(t(inDeck.flagged ? "Marked for extra practice" : "Mark removed")); closeSheet(); } }, inDeck.flagged ? "Remove mark" : "Mark for extra practice"));
   box.append(actions);
   openSheet(box);
   logLookup(word);
 }
-// Uttalsvy: initial, final, ton och fällor per stavelse (delad kod med skuggningsstudion)
+// Pronunciation view: initial, final, tone and traps per syllable (shared code with the shadowing part)
 function pronBlock(pinyin, hanzi) {
-  const d = h("details", { class: "ctx" }, h("summary", { class: "small", style: "cursor:pointer;font-weight:600" }, "Uttal ljud för ljud"));
+  const d = h("details", { class: "ctx" }, h("summary", { class: "small", style: "cursor:pointer;font-weight:600" }, "Pronunciation sound by sound"));
   if (!window.MA) return d;
   const syls = MA.parsePinyin(pinyin); if (!syls.length) return d;
   const sd = MA.sandhi(syls, hanzi); const chars = [...hanzi].filter(isCJK);
   syls.forEach((s, i) => {
     const info = MA.sylInfo(s.syl, sd.tones[i]);
     d.append(h("div", { style: "margin-top:6px" },
-      h("div", { class: "small" }, h("span", { class: "zh" }, chars[i] || ""), " ", h("b", { class: "mono t" + s.tone }, MA.marked(s.syl, s.tone)), " · initial ", h("b", { class: "mono" }, info.ini || "–"), info.iniKind ? " (" + info.iniKind + ")" : "", " · final ", h("b", { class: "mono" }, info.fin.replace(/v/g, "ü")), " · ton ", h("b", { class: "t" + sd.tones[i] }, sd.tones[i] === 5 ? "neutral" : String(sd.tones[i])), sd.tones[i] !== s.tone ? " (skrivs " + s.tone + ")" : ""),
-      info.iniTip ? h("div", { class: "note" }, info.iniTip) : null,
-      info.traps.length ? h("div", { class: "row", style: "gap:4px;margin-top:2px" }, info.traps.map(t => h("span", { class: "pill flag" }, t))) : null));
+      h("div", { class: "small" }, h("span", { class: "zh" }, chars[i] || ""), " ", h("b", { class: "mono t" + s.tone }, MA.marked(s.syl, s.tone)), " · initial ", h("b", { class: "mono" }, info.ini || "–"), info.iniKind ? " (" + info.iniKind + ")" : "", " · final ", h("b", { class: "mono" }, info.fin.replace(/v/g, "ü")), " · " + t("tone") + " ", h("b", { class: "t" + sd.tones[i] }, sd.tones[i] === 5 ? t("neutral") : String(sd.tones[i])), sd.tones[i] !== s.tone ? " " + t("(written {n})", { n: s.tone }) : ""),
+      info.iniTip ? h("div", { class: "note" }, t(info.iniTip)) : null,
+      info.traps.length ? h("div", { class: "row", style: "gap:4px;margin-top:2px" }, info.traps.map(x => h("span", { class: "pill flag" }, t(x)))) : null));
   });
-  if (sd.notes.length) d.append(h("div", { class: "note", style: "margin-top:6px" }, sd.notes.join(". ") + "."));
+  if (sd.notes.length) d.append(h("div", { class: "note", style: "margin-top:6px" }, sd.notes.map(x => t(x)).join(". ") + "."));
   return d;
 }
 function openCharSheet(c) {
@@ -1014,10 +1022,10 @@ function openCharSheet(c) {
   box.append(h("div", { class: "row", style: "justify-content:space-between" }, h("div", null, h("span", { class: "hw" }, c), " ", es[0] ? pinyinNode(es[0].p, "mono") : ""), speakBtn(c)));
   es.slice(0, 4).forEach(e => box.append(h("div", { class: "small" }, pinyinNode(e.p, "mono"), " ", cleanDefs(e.e))));
   const mine = [...STATE.words.values()].filter(w => w.hanzi.includes(c) && w.hanzi !== c).slice(0, 20);
-  box.append(h("label", { class: "lbl" }, "Dina ord med " + c));
+  box.append(h("label", { class: "lbl" }, t("Your words with {c}", { c })));
   if (mine.length) { const r = h("div", { class: "row" }); mine.forEach(w => r.append(h("button", { class: "chip", type: "button", onclick: () => openWordSheet(w.hanzi) }, h("span", { class: "zh" }, w.hanzi)))); box.append(r); }
-  else box.append(h("div", { class: "note" }, "Inga ännu."));
-  if (!STATE.byHanzi.has(c)) box.append(h("button", { class: "btn", type: "button", onclick: async () => { await addWord(c, { source: "tecken" }); closeSheet(); } }, "Lägg till tecknet som ord"));
+  else box.append(h("div", { class: "note" }, "None yet."));
+  if (!STATE.byHanzi.has(c)) box.append(h("button", { class: "btn", type: "button", onclick: async () => { await addWord(c, { source: "tecken" }); closeSheet(); } }, "Add the character as a word"));
   openSheet(box);
 }
 const lookupCounts = new Map();
@@ -1062,7 +1070,7 @@ function ensureSentences(w, silent) {
     fresh.sentences = [...(fresh.sentences || []), ...r.sentences.filter(s => s && s.zh).map(s => ({ zh: String(s.zh), sv: String(s.sv || "") }))].slice(-15);
     if (r.collocations) fresh.collocations = r.collocations.map(String).slice(0, 5);
     if (r.note) fresh.note = String(r.note);
-    if (r.sv && !fresh.sv) fresh.sv = String(r.sv);
+    { const g = r.gloss || r.sv; if (g && !fresh.sv) fresh.sv = String(g); }
     await Store.saveWord(fresh).catch(handleDbError);
     return fresh;
   }).catch(e => { if (!silent) throw e; return null; }).finally(() => pendingSent.delete(w.id));
@@ -1074,47 +1082,47 @@ function renderReview() {
     const due = dueCountForBadge();
     const newAvail = [...STATE.words.values()].filter(w => !w.suspended && w.card && w.card.state === 0).length;
     if (!STATE.words.size) {
-      area.append(h("div", { class: "card empty" }, h("b", null, "Din ordbank är tom"), "Lägg till ord genom att skriva, fota eller använda Ämne.", h("div", { style: "margin-top:14px" }, h("a", { class: "btn primary", href: "#lagg-till", style: "text-decoration:none;display:inline-block" }, "Lägg till ord"))));
+      area.append(h("div", { class: "card empty" }, h("b", null, "Your word bank is empty"), "Add words by typing, taking a photo or using Topic.", h("div", { style: "margin-top:14px" }, h("a", { class: "btn primary", href: "#lagg-till", style: "text-decoration:none;display:inline-block" }, "Add words"))));
       return;
     }
     area.append(h("div", { class: "card stack" },
-      h("div", { class: "tiles" }, h("div", { class: "tile" }, h("b", null, due), "att repetera"), h("div", { class: "tile" }, h("b", null, Math.min(newAvail, +STATE.profile.newPerDay || 15)), "nya idag"), h("div", { class: "tile" }, h("b", null, STATE.words.size), "ord totalt")),
-      h("div", { class: "row" }, h("span", { class: "small muted" }, "Framsida:"),
-        ...[["tecken", "Tecken"], ["ljud", "Ljud"], ["blandat", "Blandat"]].map(([k, l]) => h("button", { class: "chip" + (RV.mode === k ? " on" : ""), type: "button", onclick: () => { RV.mode = k; try { localStorage.setItem("mandapp-mode", k); } catch { } renderReview(); } }, l))),
-      h("button", { class: "btn primary block", type: "button", onclick: startReview }, due || newAvail ? "Starta repetition" : "Inget att repetera just nu"),
-      h("div", { class: "note" }, "Regler för knapparna: Igen = kunde inte. Svårt = fick kämpa. Bra = kom på det inom cirka 3 sekunder. Lätt = används sparsamt.")));
+      h("div", { class: "tiles" }, h("div", { class: "tile" }, h("b", null, due), "to review"), h("div", { class: "tile" }, h("b", null, Math.min(newAvail, +STATE.profile.newPerDay || 15)), "new today"), h("div", { class: "tile" }, h("b", null, STATE.words.size), "words in total")),
+      h("div", { class: "row" }, h("span", { class: "small muted" }, "Front:"),
+        ...[["tecken", "Characters"], ["ljud", "Audio"], ["blandat", "Mixed"]].map(([k, l]) => h("button", { class: "chip" + (RV.mode === k ? " on" : ""), type: "button", onclick: () => { RV.mode = k; try { localStorage.setItem("mandapp-mode", k); } catch { } renderReview(); } }, l))),
+      h("button", { class: "btn primary block", type: "button", onclick: startReview }, due || newAvail ? "Start review" : "Nothing to review right now"),
+      h("div", { class: "note" }, "How to grade: Again = could not recall. Hard = had to struggle. Good = recalled within about 3 seconds. Easy = use sparingly.")));
     return;
   }
   const w = RV.cur;
   if (!w) {
     const upcoming = [...STATE.words.values()].filter(x => !x.suspended && x.card && x.card.state !== 0).sort((a, b) => a.card.due - b.card.due)[0];
-    area.append(h("div", { class: "card empty" }, h("b", null, "Klart för nu!"), RV.done ? "Du repeterade " + RV.done + " kort." : "", upcoming ? h("div", null, "Nästa kort om " + fmtIvl(upcoming.card.due - now()) + ".") : null,
-      h("div", { class: "row", style: "justify-content:center;margin-top:14px" }, h("a", { class: "btn", href: "#lagg-till", style: "text-decoration:none" }, "Lägg till ord"), h("button", { class: "btn", type: "button", onclick: () => { RV.sessionStarted = false; RV.done = 0; renderReview(); } }, "Tillbaka"))));
+    area.append(h("div", { class: "card empty" }, h("b", null, "Done for now!"), RV.done ? t.n("You reviewed {n} card.", "You reviewed {n} cards.", RV.done) : "", upcoming ? h("div", null, t("Next card in {t}.", { t: fmtIvl(upcoming.card.due - now()) })) : null,
+      h("div", { class: "row", style: "justify-content:center;margin-top:14px" }, h("a", { class: "btn", href: "#lagg-till", style: "text-decoration:none" }, "Add words"), h("button", { class: "btn", type: "button", onclick: () => { RV.sessionStarted = false; RV.done = 0; renderReview(); } }, "Back"))));
     return;
   }
   const total = RV.done + RV.queue.length;
-  area.append(h("div", { class: "progress" }, h("span", null, RV.queue.length + " kvar"), statusPill(w)));
+  area.append(h("div", { class: "progress" }, h("span", null, t("{n} left", { n: RV.queue.length })), statusPill(w)));
   area.append(h("div", { class: "bar" }, h("i", { style: "width:" + (total ? Math.round(RV.done / total * 100) : 0) + "%" })));
   const card = h("div", { class: "card rcard" });
   const audioFront = !RV.revealed && w.card.state !== 0 && (RV.mode === "ljud" || (RV.mode === "blandat" && RV.curAudio));
   if (audioFront) {
-    card.append(h("div", { style: "text-align:center;margin-top:20px" }, h("button", { class: "btn", type: "button", style: "font-size:2rem;padding:18px 28px", "aria-label": "Lyssna igen", onclick: () => speak(w.hanzi) }, "🔊")), h("div", { class: "note", style: "text-align:center" }, "Lyssna och försök förstå ordet."));
+    card.append(h("div", { style: "text-align:center;margin-top:20px" }, h("button", { class: "btn", type: "button", style: "font-size:2rem;padding:18px 28px", "aria-label": "Listen again", onclick: () => speak(w.hanzi) }, "🔊")), h("div", { class: "note", style: "text-align:center" }, "Listen and try to understand the word."));
     if (RV.spokenFor !== w.id) { RV.spokenFor = w.id; setTimeout(() => speak(w.hanzi), 150); }
   } else card.append(h("div", { class: "big" }, w.hanzi));
-  if ((w.card.lapses || 0) >= 6) card.append(h("div", { class: "note", style: "text-align:center" }, "Det här ordet är en igel. Prova en minnesbild, jämför med ord du blandar ihop det med, eller pausa det i ordlistan."));
+  if ((w.card.lapses || 0) >= 6) card.append(h("div", { class: "note", style: "text-align:center" }, "This word is a leech. Try a memory image, compare it with words you mix it up with, or pause it in the word list."));
   if (!RV.revealed) {
     card.append(h("div", { style: "flex:1" }));
-    card.append(h("button", { class: "btn primary block", type: "button", id: "btnReveal", onclick: reveal }, "Visa svar"));
+    card.append(h("button", { class: "btn primary block", type: "button", id: "btnReveal", onclick: reveal }, "Show answer"));
   } else {
     card.append(h("div", { class: "py" }, wordPinyinNode(w), " ", speakBtn(w.hanzi)));
     card.append(h("div", { class: "mean" }, w.sv ? h("div", null, w.sv) : null, h("span", { class: "en" }, w.defs), w.hsk ? h("span", { class: "chip", style: "margin-top:4px" }, "HSK " + w.hsk) : null));
     card.append(sentenceBox(w));
-    if (w.collocations && w.collocations.length) card.append(h("div", { class: "ctx" }, h("div", { class: "lblrow" }, h("span", null, "Vanliga kombinationer")), zhText(w.collocations.join(" · "), w.hanzi)));
+    if (w.collocations && w.collocations.length) card.append(h("div", { class: "ctx" }, h("div", { class: "lblrow" }, h("span", null, "Common combinations")), zhText(w.collocations.join(" · "), w.hanzi)));
     if (w.note) card.append(h("div", { class: "note" }, w.note));
     card.append(gradeButtons(w));
     card.append(h("div", { class: "row", style: "justify-content:center" },
-      h("button", { class: "chip", type: "button", onclick: async () => { w.flagged = !w.flagged; await Store.saveWord(w).catch(handleDbError); toast(w.flagged ? "Markerat för senare" : "Markering borttagen"); renderReview(); } }, w.flagged ? "★ Markerad" : "☆ Markera för senare"),
-      h("button", { class: "chip", type: "button", onclick: async () => { w.shadow = !w.shadow; await Store.saveWord(w).catch(handleDbError); toast(w.shadow ? "Hämtas till Skugga från Bibliotek" : "Borttaget från Skugga"); renderReview(); } }, w.shadow ? "Ska skuggas ✓" : "Skugga")));
+      h("button", { class: "chip", type: "button", onclick: async () => { w.flagged = !w.flagged; await Store.saveWord(w).catch(handleDbError); toast(t(w.flagged ? "Marked for later" : "Mark removed")); renderReview(); } }, w.flagged ? "★ Marked" : "☆ Mark for later"),
+      h("button", { class: "chip", type: "button", onclick: async () => { w.shadow = !w.shadow; await Store.saveWord(w).catch(handleDbError); toast(t(w.shadow ? "Will be added to Shadow from Library" : "Removed from Shadow")); renderReview(); } }, w.shadow ? "To shadow ✓" : "Shadow")));
     if (w.pinyin) card.append(pronBlock(w.pinyin, w.hanzi));
     { const sl = shadowLink(w.hanzi); if (sl) card.append(sl); }
   }
@@ -1124,17 +1132,17 @@ function reveal() { RV.revealed = true; RV.revealMs = now() - RV.shownAt; render
 function sentenceBox(w) {
   const box = h("div", { class: "ctx" });
   const list = w.sentences || [];
-  const lbl = h("div", { class: "lblrow" }, h("span", null, list.length ? "Exempelmening " + ((w.sentIdx || 0) % list.length + 1) + "/" + list.length : "Exempelmening"));
-  if (STATE.sample) lbl.append(h("button", { class: "chip", type: "button", onclick: async ev => { ev.target.disabled = true; ev.target.textContent = "…"; try { const f = await ensureSentences(w, false); if (f) { f.sentIdx = (f.sentences.length - 5); RV.cur = f; renderReview(); } } catch (e) { toast(sampleMsg(e)); ev.target.disabled = false; ev.target.textContent = "↻ Nya"; } } }, "↻ Nya"));
+  const lbl = h("div", { class: "lblrow" }, h("span", null, list.length ? t("Example sentence {i}/{n}", { i: (w.sentIdx || 0) % list.length + 1, n: list.length }) : t("Example sentence")));
+  if (STATE.sample) lbl.append(h("button", { class: "chip", type: "button", onclick: async ev => { ev.target.disabled = true; ev.target.textContent = "…"; try { const f = await ensureSentences(w, false); if (f) { f.sentIdx = (f.sentences.length - 5); RV.cur = f; renderReview(); } } catch (e) { toast(sampleMsg(e)); ev.target.disabled = false; ev.target.textContent = t("↻ New"); } } }, "↻ New"));
   box.append(lbl);
   if (list.length) { const s = list[(w.sentIdx || 0) % list.length]; box.append(zhText(s.zh, w.hanzi), h("div", { class: "sv" }, s.sv), h("div", { class: "row", style: "margin-top:4px" }, speakBtn(s.zh))); }
-  else box.append(h("div", { class: "thinking", id: "sentNote" }, STATE.sample ? (pendingSent.has(w.id) ? "Claude skriver meningar…" : "Claude skriver meningar…") : "Exempelmeningar kräver en API-nyckel (⚙ Inställningar)."));
+  else box.append(h("div", { class: "thinking", id: "sentNote" }, STATE.sample ? "Claude is writing sentences…" : "Example sentences need an API key (我 Settings)."));
   return box;
 }
 function gradeButtons(w) {
   const prev = F.repeat(dataToCard(w.card), new Date());
   const g = h("div", { class: "grades" });
-  const labels = [[R.Again, "Igen", "g1"], [R.Hard, "Svårt", "g2"], [R.Good, "Bra", "g3"], [R.Easy, "Lätt", "g4"]];
+  const labels = [[R.Again, "Again", "g1"], [R.Hard, "Hard", "g2"], [R.Good, "Good", "g3"], [R.Easy, "Easy", "g4"]];
   for (const [r, l, c] of labels) {
     const due = +new Date(prev[r].card.due);
     const b = h("button", { type: "button", class: c, onclick: () => grade(w, r) }, l, h("small", null, fmtIvl(due - now())));
@@ -1151,6 +1159,7 @@ async function grade(w, rating) {
   if (w.card.due - t < 20 * 60000) RV.queue.splice(Math.min(RV.queue.length, 3), 0, w.id);
   Store.saveWord(w).catch(handleDbError);
   Store.appendLog({ k: "rev", w: w.id, h: w.hanzi, r: rating, s: before, ms: RV.revealMs || 0, t });
+  Mandapp.activity.record("review"); if (before === 0) Mandapp.activity.record("newWord");
   nextCard();
 }
 document.addEventListener("keydown", e => {
@@ -1163,11 +1172,11 @@ document.addEventListener("keydown", e => {
 /* ============ ADD: text ============ */
 let qTimer = null;
 $("#q").addEventListener("input", () => { clearTimeout(qTimer); qTimer = setTimeout(runSearch, 220); });
-$("#q").addEventListener("focus", () => { loadDict().then(() => { $("#qNote").textContent = DICT.list.length.toLocaleString("sv") + " ord i ordboken."; }).catch(() => { $("#qNote").textContent = "Ordboken kunde inte laddas."; }); });
+$("#q").addEventListener("focus", () => { loadDict().then(() => { $("#qNote").textContent = t("{n} words in the dictionary.", { n: DICT.list.length.toLocaleString(I18N.lang() === "zh" ? "zh-CN" : "en") }); }).catch(() => { $("#qNote").textContent = t("The dictionary could not be loaded."); }); });
 async function runSearch() {
   const q = $("#q").value.trim(); const out = $("#results"); out.replaceChildren();
   if (!q) return;
-  if (!DICT.ready) { out.append(h("div", { class: "note" }, "Laddar ordboken…")); await loadDict().catch(() => { }); if ($("#q").value.trim() !== q) return; out.replaceChildren(); }
+  if (!DICT.ready) { out.append(h("div", { class: "note" }, "Loading the dictionary…")); await loadDict().catch(() => { }); if ($("#q").value.trim() !== q) return; out.replaceChildren(); }
   let res = [];
   if ([...q].some(isCJK)) {
     const exact = lookup(q); const seen = new Set();
@@ -1185,12 +1194,12 @@ async function runSearch() {
     ex.sort((a, b) => rank(a) - rank(b)); pre.sort((a, b) => rank(a) - rank(b)); en.sort((a, b) => rank(a) - rank(b));
     res = [...ex, ...pre, ...en].slice(0, 40);
   }
-  if (!res.length) { out.append(h("div", { class: "note" }, "Inga träffar."), [...q].some(isCJK) ? h("button", { class: "btn", type: "button", onclick: () => addWord(q, { source: "manuellt" }).then(runSearch) }, "Lägg till «" + q + "» ändå") : null); return; }
+  if (!res.length) { out.append(h("div", { class: "note" }, "No matches."), [...q].some(isCJK) ? h("button", { class: "btn", type: "button", onclick: () => addWord(q, { source: "manuellt" }).then(runSearch) }, t("Add «{w}» anyway", { w: q })) : null); return; }
   for (const e of res) out.append(resultRow(e));
 }
 function resultRow(e) {
   const has = STATE.byHanzi.has(e.s);
-  const btn = h("button", { class: "add" + (has ? " done" : ""), type: "button", "aria-label": has ? "Finns redan" : "Lägg till " + e.s }, has ? "✓" : "+");
+  const btn = h("button", { class: "add" + (has ? " done" : ""), type: "button", "aria-label": has ? t("Already there") : t("Add {w}", { w: e.s }) }, has ? "✓" : "+");
   if (!has) btn.onclick = async ev => { ev.stopPropagation(); btn.disabled = true; await addWord(e.s, { source: "sökning", pinyin: e.p, defs: cleanDefs(e.e) }); btn.textContent = "✓"; btn.classList.add("done"); };
   return h("div", { class: "item", role: "button", tabindex: "0", onclick: () => openWordSheet(e.s) },
     h("div", { class: "w" }, h("span", { class: "hz" }, e.s), e.t !== e.s ? h("span", { class: "muted small zh" }, " " + e.t) : null, pinyinNode(e.p, "pyi"), HSK[e.s] ? h("span", { class: "pill new", style: "margin-left:6px" }, "HSK " + HSK[e.s]) : null, h("span", { class: "def" }, cleanDefs(e.e))), btn);
@@ -1203,82 +1212,82 @@ $("#photoInput").addEventListener("change", async ev => {
   const file = ev.target.files && ev.target.files[0]; ev.target.value = "";
   const out = $("#photoOut"); const note = $("#photoNote"); out.replaceChildren();
   if (!file) return;
-  if (!STATE.sample) { note.textContent = NEED_KEY; return; }
-  if (!STATE.canImages) { note.textContent = SAMPLE_MSG.images_unavailable; return; }
+  if (!STATE.sample) { note.textContent = t(NEED_KEY); return; }
+  if (!STATE.canImages) { note.textContent = t(SAMPLE_MSG.images_unavailable); return; }
   const url = URL.createObjectURL(file);
-  out.append(h("img", { src: url, alt: "Ditt foto", style: "border-radius:12px;max-height:220px;object-fit:cover;width:100%" }));
-  note.textContent = "Claude läser bilden… (kan ta upp till en minut)";
+  out.append(h("img", { src: url, alt: "Your photo", style: "border-radius:12px;max-height:220px;object-fit:cover;width:100%" }));
+  note.textContent = t("Claude is reading the image… (can take up to a minute)");
   try {
     await loadDict().catch(() => { });
     const r = await STATE.sample.json(
-`Bilden innehåller kinesisk text, till exempel en meny, skylt eller boksida. ${profileSummary()}.
-Skriv av all läsbar kinesisk text. Lista sedan de ord och uttryck i texten som är användbara att lära sig, högst 25, i den ordning de förekommer. Dela upp i ord, inte enstaka tecken (om tecknet inte är ett eget ord). Hoppa över namn och siffror.
-Svara endast med JSON: {"text":"all text","words":[{"hanzi":"...","pinyin":"med tonmärken","sv":"kort svensk betydelse"}]}`, { images: file, modelTier: "default" });
+`The image contains Chinese text, for example a menu, a sign or a book page. ${profileSummary()}.
+Transcribe all readable Chinese text. Then list the words and expressions in the text that are useful to learn, at most 25, in the order they appear. Split into words, not single characters (unless the character is a word of its own). Skip names and numbers.
+Answer only with JSON: {"text":"all text","words":[{"hanzi":"...","pinyin":"with tone marks","sv":"short English meaning"}]}`, { images: file, modelTier: "default" });
     note.textContent = "";
     const words = (r && Array.isArray(r.words) ? r.words : []).filter(x => x && x.hanzi).map(x => ({ hanzi: String(x.hanzi).trim(), pinyin: String(x.pinyin || ""), sv: String(x.sv || "") }));
-    if (r && r.text) out.append(h("div", { class: "ctx" }, h("div", { class: "lblrow" }, h("span", null, "Text i bilden · tryck på ett ord")), zhText(String(r.text))));
-    if (!words.length) { out.append(h("div", { class: "note" }, "Hittade inga ord.")); return; }
+    if (r && r.text) out.append(h("div", { class: "ctx" }, h("div", { class: "lblrow" }, h("span", null, "Text in the image · tap a word")), zhText(String(r.text))));
+    if (!words.length) { out.append(h("div", { class: "note" }, "Found no words.")); return; }
     renderPickList(out, words, "foto");
   } catch (e) { note.textContent = sampleMsg(e); }
 });
 function renderPickList(out, words, source) {
   const known = words.filter(w => STATE.byHanzi.has(w.hanzi)).length;
-  out.append(h("div", { class: "note" }, "Hittade " + words.length + " ord. " + (known ? known + " finns redan i din ordbank." : "")));
+  out.append(h("div", { class: "note" }, t.n("Found {n} word.", "Found {n} words.", words.length) + " " + (known ? t.n("{n} is already in your word bank.", "{n} are already in your word bank.", known) : "")));
   const list = h("div", { class: "list" }); const checks = [];
   for (const w of words) {
     const has = STATE.byHanzi.has(w.hanzi); const lvl = HSK[w.hanzi];
-    const cb = h("input", { type: "checkbox", class: "check", "aria-label": "Välj " + w.hanzi });
+    const cb = h("input", { type: "checkbox", class: "check", "aria-label": t("Choose {w}", { w: w.hanzi }) });
     cb.checked = !has && !(lvl && lvl <= 3); cb.disabled = has;
     checks.push([cb, w]);
     const be = bestEntry(w.hanzi);
     list.append(h("label", { class: "item" }, cb,
       h("div", { class: "w" }, h("span", { class: "hz zh" }, w.hanzi), be ? pinyinNode(be.p, "pyi") : h("span", { class: "pyi" }, w.pinyin), lvl ? h("span", { class: "pill new", style: "margin-left:6px" }, "HSK " + lvl) : null, h("span", { class: "def" }, w.sv || (be ? cleanDefs(be.e) : ""))),
-      has ? h("span", { class: "pill young" }, "Har") : null));
+      has ? h("span", { class: "pill young" }, "Have") : null));
   }
   out.append(list);
-  const btn = h("button", { class: "btn primary block", type: "button" }, "Lägg till valda ord");
-  btn.onclick = async () => { btn.disabled = true; let n = 0; for (const [cb, w] of checks) if (cb.checked && !cb.disabled) { await addWord(w.hanzi, { sv: w.sv, source, pinyinMarked: w.pinyin }); cb.disabled = true; n++; } toast(n ? "La till " + n + " ord" : "Inga ord valda"); btn.disabled = false; };
+  const btn = h("button", { class: "btn primary block", type: "button" }, "Add selected words");
+  btn.onclick = async () => { btn.disabled = true; let n = 0; for (const [cb, w] of checks) if (cb.checked && !cb.disabled) { await addWord(w.hanzi, { sv: w.sv, source, pinyinMarked: w.pinyin }); cb.disabled = true; n++; } toast(n ? t.n("Added {n} word", "Added {n} words", n) : t("No words selected")); btn.disabled = false; };
   out.append(btn);
 }
 
-/* ============ ÄMNE (Idag ska jag + Läs en text) ============ */
-// Ett fält för både "Idag ska jag…" och "Läs en text". Varje ord, fras och replik kan genereras om en i taget (↻).
+/* ============ TOPIC (Today I will + Read a text) ============ */
+// One field for both "Today I will…" and "Read a text". Every word, phrase and line can be regenerated one at a time (↻).
 const AM = { want: new Set(["words", "phrases", "dialogue"]), topic: "", words: [], phrases: [], dialogue: [], text: null, rejected: new Set(), tab: "words" };
 $("#wantChips").addEventListener("click", e => { const b = e.target.closest("[data-k]"); if (!b) return; const k = b.dataset.k; if (AM.want.has(k)) AM.want.delete(k); else AM.want.add(k); b.classList.toggle("on", AM.want.has(k)); $("#lenRow").hidden = !AM.want.has("text"); });
 function renderRecent() {
   const box = $("#recentBox"); box.replaceChildren(); const hist = (STATE.profile.todayHistory || []).slice(0, 6); if (!hist.length) return;
-  box.append(h("div", { class: "lbl" }, "Senaste ämnen"), h("div", { class: "row" }, hist.map(x => h("button", { class: "chip", type: "button", onclick: () => { $("#topicText").value = x.text; } }, x.text.length > 30 ? x.text.slice(0, 29) + "…" : x.text))));
+  box.append(h("div", { class: "lbl" }, "Recent topics"), h("div", { class: "row" }, hist.map(x => h("button", { class: "chip", type: "button", onclick: () => { $("#topicText").value = x.text; } }, x.text.length > 30 ? x.text.slice(0, 29) + "…" : x.text))));
 }
 const bankList = n => [...STATE.words.values()].map(w => w.hanzi).slice(0, n);
-const cleanWord = x => ({ hanzi: String(x.hanzi || "").trim(), pinyin: String(x.pinyin || ""), sv: String(x.sv || ""), note: String(x.note || "") });
+const cleanWord = x => ({ hanzi: String(x.hanzi || "").trim(), pinyin: String(x.pinyin || ""), sv: String(x.gloss || x.sv || ""), note: String(x.note || "") });
 const avoidList = () => [...new Set([...AM.words.map(w => w.hanzi), ...AM.rejected, ...bankList(400)])].filter(Boolean);
 function genIdag(text, parts) {
   const mine = bankList(400); const asks = [], form = [];
-  if (parts.includes("words")) { asks.push("Ge de 12 mest användbara orden och uttrycken för situationen som eleven troligen inte kan än. Hoppa över grundord på HSK 1–3" + (mine.length ? " och dessa ord eleven redan har: " + mine.join("、") : "") + "."); form.push('"words":[{"hanzi":"...","pinyin":"med tonmärken","sv":"svensk betydelse","note":"kort tips eller tom"}]'); }
-  if (parts.includes("phrases")) { asks.push("Ge 4 fraser eleven kan säga."); form.push('"phrases":[{"zh":"...","sv":"..."}]'); }
-  if (parts.includes("dialogue")) { asks.push("Ge en kort realistisk dialog med 6 repliker (A = eleven, B = den andra personen)."); form.push('"dialogue":[{"who":"A","zh":"...","sv":"..."}]'); }
+  if (parts.includes("words")) { asks.push("Give the 12 most useful words and expressions for the situation that the learner probably does not know yet. Skip basic HSK 1–3 words" + (mine.length ? " and these words the learner already has: " + mine.join("、") : "") + "."); form.push('"words":[{"hanzi":"...","pinyin":"with tone marks","gloss":"short English meaning","note":"short tip in ' + explainIn() + ', or empty"}]'); }
+  if (parts.includes("phrases")) { asks.push("Give 4 phrases the learner can say."); form.push('"phrases":[{"zh":"...","sv":"English translation"}]'); }
+  if (parts.includes("dialogue")) { asks.push("Give a short realistic dialogue with 6 lines (A = the learner, B = the other person)."); form.push('"dialogue":[{"who":"A","zh":"...","sv":"English translation"}]'); }
   return STATE.sample.json(
-`En svensk som lär sig kinesiska skriver vad hen ska göra idag eller vill kunna prata om: «${text}». ${profileSummary()}.
+`Someone learning Mandarin Chinese writes what they will do today or want to be able to talk about: «${text}». ${profileSummary()}.
 ${asks.join("\n")}
-Svara endast med JSON: {${form.join(",")}}`, { modelTier: "default" });
+Answer only with JSON: {${form.join(",")}}`, { modelTier: "default" });
 }
 function genText(topic, len) {
   const known = knownSample(250);
   const learning = [...STATE.words.values()].filter(w => !w.suspended && w.card && (w.card.state === 1 || w.card.state === 3 || (w.card.state === 2 && w.card.due <= now() + DAY))).slice(0, 12).map(w => w.hanzi);
   return STATE.sample.json(
-`Skriv en sammanhängande, intressant text på förenklad kinesiska för en svensk som lär sig kinesiska. ${profileSummary()}.
-Ämne: ${topic}. Längd: cirka ${len} tecken.
-Viktigt (Hacking Chinese: läs texter där 95–98 % av orden är kända): använd i första hand ord på HSK 1–4-nivå${known.length ? " och ord eleven redan kan, till exempel: " + known.join("、") : ""}.${learning.length ? " Väv in så många som möjligt av dessa ord som eleven håller på att lära sig: " + learning.join("、") + "." : ""} Undvik ovanliga ord.
-Ge också en svensk översättning och 3 förståelsefrågor på kinesiska med korta svar.
-Svara endast med JSON: {"title":"kinesisk titel","text":"...","sv":"svensk översättning","questions":[{"q":"...","a":"..."}]}`, { modelTier: "default" }).then(r => Object.assign(r || {}, { learning }));
+`Write a coherent, interesting text in Simplified Chinese for someone learning Mandarin. ${profileSummary()}.
+Topic: ${topic}. Length: about ${len} characters.
+Important (Hacking Chinese: read texts where 95–98 % of the words are known): use mainly words at the learner's level${known.length ? " and words the learner already knows, for example: " + known.join("、") : ""}.${learning.length ? " Weave in as many as possible of these words the learner is learning: " + learning.join("、") + "." : ""} Avoid rare words.
+Also give an English translation and 3 comprehension questions in Chinese with short answers.
+Answer only with JSON: {"title":"Chinese title","text":"...","sv":"English translation","questions":[{"q":"...","a":"..."}]}`, { modelTier: "default" }).then(r => Object.assign(r || {}, { learning }));
 }
 $("#btnGen").onclick = async () => {
   const text = $("#topicText").value.trim(); const note = $("#genNote");
-  if (!text) { note.textContent = "Skriv vad du ska göra eller läsa om först."; return; }
-  if (!STATE.sample) { note.textContent = NEED_KEY; return; }
-  if (!AM.want.size) { note.textContent = "Välj minst en sak att få tillbaka."; return; }
+  if (!text) { note.textContent = t("Write what you will do or read about first."); return; }
+  if (!STATE.sample) { note.textContent = t(NEED_KEY); return; }
+  if (!AM.want.size) { note.textContent = t("Choose at least one thing to get back."); return; }
   Object.assign(AM, { topic: text, words: [], phrases: [], dialogue: [], text: null, rejected: new Set() });
-  $("#btnGen").disabled = true; note.textContent = "Claude tänker… (kan ta upp till en minut)"; $("#genOut").replaceChildren();
+  $("#btnGen").disabled = true; note.textContent = t("Claude is thinking… (can take up to a minute)"); $("#genOut").replaceChildren();
   await loadDict().catch(() => { });
   const jobs = []; const parts = ["words", "phrases", "dialogue"].filter(k => AM.want.has(k));
   if (parts.length) jobs.push(genIdag(text, parts).then(r => {
@@ -1286,7 +1295,7 @@ $("#btnGen").onclick = async () => {
     AM.phrases = (Array.isArray(r.phrases) ? r.phrases : []).filter(x => x && x.zh).map(x => ({ zh: String(x.zh), sv: String(x.sv || "") }));
     AM.dialogue = (Array.isArray(r.dialogue) ? r.dialogue : []).filter(x => x && x.zh).map(x => ({ who: x.who === "B" ? "B" : "A", zh: String(x.zh), sv: String(x.sv || "") }));
   }));
-  if (AM.want.has("text")) jobs.push(genText(text, +$("#lasLen").value).then(r => { AM.text = r; Store.appendLog({ k: "read", h: String(r.title || ""), n: String(r.text || "").length, t: now() }); }));
+  if (AM.want.has("text")) jobs.push(genText(text, +$("#lasLen").value).then(r => { AM.text = r; Store.appendLog({ k: "read", h: String(r.title || ""), n: String(r.text || "").length, t: now() }); Mandapp.activity.record("readText"); }));
   const res = await Promise.allSettled(jobs); const err = res.find(r => r.status === "rejected");
   note.textContent = err ? sampleMsg(err.reason) : "";
   AM.tab = AM.words.length ? "words" : AM.phrases.length ? "phrases" : AM.dialogue.length ? "dialogue" : "text";
@@ -1300,13 +1309,13 @@ function saveTopicWords() {
 }
 async function regenWord(i) {
   const old = AM.words[i]; if (!old || old.loading) return;
-  if (!STATE.sample) { toast(NEED_KEY); return; }
+  if (!STATE.sample) { toast(t(NEED_KEY)); return; }
   AM.rejected.add(old.hanzi); AM.words[i] = { loading: true, hanzi: old.hanzi }; renderGen();
   try {
     const r = await STATE.sample.json(
-`En svensk som lär sig kinesiska förbereder sig för: «${AM.topic}». ${profileSummary()}.
-Ge 1 nytt användbart ord eller uttryck för situationen som eleven troligen inte kan än. Det får inte vara något av dessa: ${avoidList().join("、")}. Hoppa över grundord på HSK 1–3.
-Svara endast med JSON: {"hanzi":"...","pinyin":"med tonmärken","sv":"svensk betydelse","note":"kort tips eller tom"}`, { modelTier: "quick" });
+`Someone learning Mandarin Chinese is preparing for: «${AM.topic}». ${profileSummary()}.
+Give 1 new useful word or expression for the situation that the learner probably does not know yet. It must not be any of these: ${avoidList().join("、")}. Skip basic HSK 1–3 words.
+Answer only with JSON: {"hanzi":"...","pinyin":"with tone marks","gloss":"short English meaning","note":"short tip in ${explainIn()}, or empty"}`, { modelTier: "quick" });
     const w = cleanWord(r && r.hanzi ? r : (r && Array.isArray(r.words) && r.words[0]) || {});
     if (!w.hanzi) throw { code: "invalid_json" };
     AM.words[i] = w; saveTopicWords();
@@ -1314,13 +1323,13 @@ Svara endast med JSON: {"hanzi":"...","pinyin":"med tonmärken","sv":"svensk bet
   renderGen();
 }
 async function moreWords(n) {
-  if (!STATE.sample) { toast(NEED_KEY); return; }
+  if (!STATE.sample) { toast(t(NEED_KEY)); return; }
   const start = AM.words.length; for (let k = 0; k < n; k++) AM.words.push({ loading: true, hanzi: "" }); renderGen();
   try {
     const r = await STATE.sample.json(
-`En svensk som lär sig kinesiska förbereder sig för: «${AM.topic}». ${profileSummary()}.
-Ge ${n} nya användbara ord eller uttryck för situationen som eleven troligen inte kan än. Inga av dessa: ${avoidList().join("、")}. Hoppa över grundord på HSK 1–3.
-Svara endast med JSON: {"words":[{"hanzi":"...","pinyin":"med tonmärken","sv":"svensk betydelse","note":"kort tips eller tom"}]}`, { modelTier: "quick" });
+`Someone learning Mandarin Chinese is preparing for: «${AM.topic}». ${profileSummary()}.
+Give ${n} new useful words or expressions for the situation that the learner probably does not know yet. None of these: ${avoidList().join("、")}. Skip basic HSK 1–3 words.
+Answer only with JSON: {"words":[{"hanzi":"...","pinyin":"with tone marks","gloss":"short English meaning","note":"short tip in ${explainIn()}, or empty"}]}`, { modelTier: "quick" });
     const got = (r && Array.isArray(r.words) ? r.words : []).filter(x => x && x.hanzi).map(cleanWord).filter(w => !AM.words.some(x => x.hanzi === w.hanzi));
     AM.words.splice(start, n, ...got); saveTopicWords();
   } catch (e) { AM.words.splice(start, n); toast(sampleMsg(e)); }
@@ -1328,18 +1337,18 @@ Svara endast med JSON: {"words":[{"hanzi":"...","pinyin":"med tonmärken","sv":"
 }
 async function regenLine(kind, i) {
   const arr = AM[kind]; const old = arr[i]; if (!old || old.loading) return;
-  if (!STATE.sample) { toast(NEED_KEY); return; }
+  if (!STATE.sample) { toast(t(NEED_KEY)); return; }
   arr[i] = Object.assign({}, old, { loading: true }); renderGen();
   const prompt = kind === "phrases"
-    ? `En svensk som lär sig kinesiska förbereder sig för: «${AM.topic}». ${profileSummary()}.
-Nuvarande fraser: ${AM.phrases.map(p => p.zh).join(" / ")}.
-Ge 1 ny fras eleven kan säga i situationen, som inte liknar någon av dem.
-Svara endast med JSON: {"zh":"...","sv":"svensk översättning"}`
-    : `En svensk som lär sig kinesiska förbereder sig för: «${AM.topic}». ${profileSummary()}.
-Dialog (A = eleven, B = den andra personen):
+    ? `Someone learning Mandarin Chinese is preparing for: «${AM.topic}». ${profileSummary()}.
+Current phrases: ${AM.phrases.map(p => p.zh).join(" / ")}.
+Give 1 new phrase the learner can say in the situation, unlike any of them.
+Answer only with JSON: {"zh":"...","sv":"English translation"}`
+    : `Someone learning Mandarin Chinese is preparing for: «${AM.topic}». ${profileSummary()}.
+Dialogue (A = the learner, B = the other person):
 ${AM.dialogue.map((d, k) => (k + 1) + ". " + d.who + ": " + d.zh).join("\n")}
-Skriv om replik ${i + 1} (${old.who}) så att den säger något annat men fortfarande passar mellan replikerna före och efter.
-Svara endast med JSON: {"zh":"...","sv":"svensk översättning"}`;
+Rewrite line ${i + 1} (${old.who}) so that it says something different but still fits between the lines before and after.
+Answer only with JSON: {"zh":"...","sv":"English translation"}`;
   try {
     const r = await STATE.sample.json(prompt, { modelTier: "quick" });
     if (!r || !r.zh) throw { code: "invalid_json" };
@@ -1348,52 +1357,52 @@ Svara endast med JSON: {"zh":"...","sv":"svensk översättning"}`;
   renderGen();
 }
 function wordRow(w, i) {
-  if (w.loading) return h("div", { class: "wrow" }, h("div", { class: "shim", "aria-label": "Hämtar nytt ord" }), h("span", { class: "ib" }, "+"), h("span", { class: "ib" }, "↻"));
+  if (w.loading) return h("div", { class: "wrow" }, h("div", { class: "shim", "aria-label": "Getting a new word" }), h("span", { class: "ib" }, "+"), h("span", { class: "ib" }, "↻"));
   const be = bestEntry(w.hanzi); const has = STATE.byHanzi.has(w.hanzi); const c = window.SK ? SK.countWith(w.hanzi) : 0;
-  const add = h("button", { class: "ib" + (has ? " done" : ""), type: "button", "aria-label": has ? w.hanzi + " finns i ordbanken" : "Lägg till " + w.hanzi + " i ordbanken", disabled: has, onclick: async () => { await addWord(w.hanzi, { sv: w.sv, source: "ämne: " + AM.topic, pinyinMarked: w.pinyin }); renderGen(); } }, has ? "✓" : "+");
-  const re = h("button", { class: "ib", type: "button", "aria-label": "Byt ut " + w.hanzi + " mot ett annat ord", onclick: () => regenWord(i) }, "↻");
+  const add = h("button", { class: "ib" + (has ? " done" : ""), type: "button", "aria-label": has ? t("{w} is in the word bank", { w: w.hanzi }) : t("Add {w} to the word bank", { w: w.hanzi }), disabled: has, onclick: async () => { await addWord(w.hanzi, { sv: w.sv, source: "ämne: " + AM.topic, pinyinMarked: w.pinyin }); renderGen(); } }, has ? "✓" : "+");
+  const re = h("button", { class: "ib", type: "button", "aria-label": t("Replace {w} with another word", { w: w.hanzi }), onclick: () => regenWord(i) }, "↻");
   return h("div", { class: "wrow" },
     h("div", { style: "min-width:0" },
       h("div", { class: "w" }, h("span", { class: "hz", role: "button", tabindex: "0", onclick: () => openWordSheet(w.hanzi) }, w.hanzi), be ? pinyinNode(be.p, "p") : h("span", { class: "p" }, w.pinyin),
-        c ? h("a", { class: "cnt", href: "#ova?q=" + encodeURIComponent(w.hanzi), title: "Native-meningar med ordet" }, c + " ljud") : h("span", { class: "cnt z" }, "0 ljud")),
+        c ? h("a", { class: "cnt", href: "#ova?q=" + encodeURIComponent(w.hanzi), title: "Native sentences with the word" }, t("{n} audio", { n: c })) : h("span", { class: "cnt z" }, t("{n} audio", { n: 0 }))),
       h("small", null, w.sv + (w.note ? " · " + w.note : ""))),
     add, re);
 }
 function lineRow(kind, x, i) {
   if (x.loading) return h("div", { class: "wrow" }, h("div", { class: "shim" }), h("span", { class: "ib" }, "▶"), h("span", { class: "ib" }, "↻"));
   return h("div", { class: "wrow" },
-    h("div", { style: "min-width:0" }, kind === "dialogue" ? h("div", { class: "lbl" }, x.who === "A" ? "Du" : "Den andra") : null, zhText(x.zh), h("small", null, x.sv)),
-    h("button", { class: "ib", type: "button", "aria-label": "Läs upp", onclick: () => speak(x.zh) }, "▶"),
-    h("button", { class: "ib", type: "button", "aria-label": "Byt ut raden", onclick: () => regenLine(kind, i) }, "↻"));
+    h("div", { style: "min-width:0" }, kind === "dialogue" ? h("div", { class: "lbl" }, x.who === "A" ? "You" : "The other person") : null, zhText(x.zh), h("small", null, x.sv)),
+    h("button", { class: "ib", type: "button", "aria-label": "Read aloud", onclick: () => speak(x.zh) }, "▶"),
+    h("button", { class: "ib", type: "button", "aria-label": "Replace the line", onclick: () => regenLine(kind, i) }, "↻"));
 }
 function renderGen() {
   const out = $("#genOut"); out.replaceChildren();
-  const tabs = [["words", "Ord", AM.words.length], ["phrases", "Fraser", AM.phrases.length], ["dialogue", "Dialog", AM.dialogue.length], ["text", "Text", AM.text ? 1 : 0]].filter(t => t[2]);
+  const tabs = [["words", "Words", AM.words.length], ["phrases", "Phrases", AM.phrases.length], ["dialogue", "Dialogue", AM.dialogue.length], ["text", "Text", AM.text ? 1 : 0]].filter(x => x[2]);
   if (!tabs.length) return;
-  if (!tabs.some(t => t[0] === AM.tab)) AM.tab = tabs[0][0];
+  if (!tabs.some(x => x[0] === AM.tab)) AM.tab = tabs[0][0];
   out.append(h("div", { class: "row", style: "justify-content:space-between" }, h("b", null, AM.topic.length > 40 ? AM.topic.slice(0, 39) + "…" : AM.topic)));
-  out.append(h("div", { class: "gtabs", role: "tablist" }, tabs.map(([k, l, n]) => h("button", { type: "button", role: "tab", class: AM.tab === k ? "on" : "", onclick: () => { AM.tab = k; renderGen(); } }, l + (k === "words" || k === "phrases" ? " " + n : "")))));
+  out.append(h("div", { class: "gtabs", role: "tablist" }, tabs.map(([k, l, n]) => h("button", { type: "button", role: "tab", class: AM.tab === k ? "on" : "", onclick: () => { AM.tab = k; renderGen(); } }, t(l) + (k === "words" || k === "phrases" ? " " + n : "")))));
   const body = h("div", { class: "card", style: "padding:4px 14px" });
   if (AM.tab === "words") {
     AM.words.forEach((w, i) => body.append(wordRow(w, i))); out.append(body);
-    out.append(h("button", { class: "more", type: "button", onclick: () => moreWords(6) }, "+ Generera 6 till"));
+    out.append(h("button", { class: "more", type: "button", onclick: () => moreWords(6) }, "+ Generate 6 more"));
     const ready = AM.words.filter(w => !w.loading);
-    out.append(h("button", { class: "btn block", type: "button", onclick: () => cram(ready) }, "Plugga orden nu (10 min)"));
+    out.append(h("button", { class: "btn block", type: "button", onclick: () => cram(ready) }, "Study the words now (10 min)"));
     const ws = ready.map(w => w.hanzi); const n = window.SK ? SK.topicCount(ws) : 0;
-    out.append(h("div", { class: "stickybar" }, h("button", { class: "btn block", type: "button", disabled: !n, onclick: () => SK.startTopic(ws, AM.topic) }, "Skugga ämnet"), h("small", null, n ? n + " native-meningar innehåller orden" : "Inga native-meningar innehåller orden än")));
+    out.append(h("div", { class: "stickybar" }, h("button", { class: "btn block", type: "button", disabled: !n, onclick: () => SK.startTopic(ws, AM.topic) }, "Shadow the topic"), h("small", null, n ? t.n("{n} native sentence contains the words", "{n} native sentences contain the words", n) : t("No native sentences contain the words yet"))));
   } else if (AM.tab === "phrases" || AM.tab === "dialogue") {
     AM[AM.tab].forEach((x, i) => body.append(lineRow(AM.tab, x, i))); out.append(body);
-    out.append(h("div", { class: "note" }, "▶ läser upp med telefonens röst. I Skugga används bara riktiga inspelningar."));
+    out.append(h("div", { class: "note" }, "▶ reads aloud with the device voice. Shadow only uses real recordings."));
   } else if (AM.tab === "text") {
     const r = AM.text; const text = String(r.text || ""); const used = (r.learning || []).filter(wd => text.includes(wd));
     out.append(h("div", { class: "card stack" },
-      h("div", { class: "row", style: "justify-content:space-between" }, h("b", { class: "zh", style: "font-size:1.15rem" }, String(r.title || "")), h("button", { class: "chip", type: "button", onclick: () => speak(text) }, "▶ Läs upp")),
+      h("div", { class: "row", style: "justify-content:space-between" }, h("b", { class: "zh", style: "font-size:1.15rem" }, String(r.title || "")), h("button", { class: "chip", type: "button", onclick: () => speak(text) }, "▶ Read aloud")),
       h("div", { style: "font-size:1.15rem;line-height:2" }, zhText(text)),
-      used.length ? h("div", { class: "note" }, "Ord från din ordbank i texten: ", h("span", { class: "zh" }, used.join("、"))) : null,
-      (() => { const d = h("details", null, h("summary", { class: "small" }, "Visa översättning")); d.append(h("div", { class: "small muted", style: "margin-top:6px" }, String(r.sv || ""))); return d; })()));
-    out.append(h("div", { class: "note" }, "Tryck på ord du inte kan. Ord du slår upp ofta syns under Ord → Utveckling."));
+      used.length ? h("div", { class: "note" }, t("Words from your word bank in the text:") + " ", h("span", { class: "zh" }, used.join("、"))) : null,
+      (() => { const d = h("details", null, h("summary", { class: "small" }, "Show translation")); d.append(h("div", { class: "small muted", style: "margin-top:6px" }, String(r.sv || ""))); return d; })()));
+    out.append(h("div", { class: "note" }, "Tap words you do not know. Words you look up often appear under Words → Progress."));
     if (Array.isArray(r.questions) && r.questions.length) {
-      out.append(h("h2", null, "Frågor"));
+      out.append(h("h2", null, "Questions"));
       r.questions.forEach(q => { const d = h("details", { class: "ctx" }, h("summary", null, zhText(String(q.q || "")))); d.append(h("div", { class: "small", style: "margin-top:4px" }, zhText(String(q.a || "")))); out.append(d); });
     }
   }
@@ -1403,30 +1412,30 @@ function cram(words) {
   const box = h("div", { class: "stack" });
   const draw = () => {
     box.replaceChildren();
-    if (!q.length) { box.append(h("div", { class: "empty" }, h("b", null, "Alla ord klara!"), "Lägg till de ord du vill behålla i ordbanken.")); box.append(h("button", { class: "btn block", type: "button", onclick: closeSheet }, "Stäng")); return; }
+    if (!q.length) { box.append(h("div", { class: "empty" }, h("b", null, "All words done!"), "Add the words you want to keep to your word bank.")); box.append(h("button", { class: "btn block", type: "button", onclick: closeSheet }, "Close")); return; }
     const w = q[0]; const be = bestEntry(w.hanzi);
-    box.append(h("div", { class: "progress" }, h("span", null, "Intensivplugg"), h("span", null, q.length + " kvar")));
+    box.append(h("div", { class: "progress" }, h("span", null, "Cram"), h("span", null, t("{n} left", { n: q.length }))));
     box.append(h("div", { class: "big" }, w.hanzi));
-    if (!shown) box.append(h("button", { class: "btn primary block", type: "button", onclick: () => { shown = true; draw(); } }, "Visa"));
+    if (!shown) box.append(h("button", { class: "btn primary block", type: "button", onclick: () => { shown = true; draw(); } }, "Show"));
     else {
       box.append(h("div", { class: "py" }, be ? pinyinNode(be.p) : w.pinyin, " ", speakBtn(w.hanzi)), h("div", { class: "mean" }, w.sv, w.note ? h("span", { class: "en" }, w.note) : null));
       box.append(h("div", { class: "grades", style: "grid-template-columns:1fr 1fr" },
-        h("button", { class: "g1", type: "button", onclick: () => { q.push(q.shift()); shown = false; draw(); } }, "Igen"),
-        h("button", { class: "g3", type: "button", onclick: () => { q.shift(); shown = false; draw(); } }, "Kunde")));
+        h("button", { class: "g1", type: "button", onclick: () => { q.push(q.shift()); shown = false; draw(); } }, "Again"),
+        h("button", { class: "g3", type: "button", onclick: () => { q.shift(); shown = false; draw(); } }, "Knew it")));
     }
   };
   draw(); openSheet(box);
 }
 
-/* ============ SKUGGNING (export/import) ============ */
+/* ============ SHADOWING (export/import) ============ */
 const STUDIO_URL = "";
-// Meningar med native-ljud som finns i skuggningsstudion (bara texten), för länkar från glosorna
+// Sentences with native audio in the shadowing part (text only), for links from the word cards
 let SHADOW_SENT = [];
 fetch("skuggmeningar.json").then(r => r.ok ? r.json() : []).then(a => { SHADOW_SENT = Array.isArray(a) ? a : []; }).catch(() => { });
 function shadowLink(word) {
   if (!word || !SHADOW_SENT.length) return null;
   const n = SHADOW_SENT.filter(z => z.includes(word) && z !== word).length; if (!n) return null;
-  return h("a", { class: "btn", href: STUDIO_URL + "#ova?q=" + encodeURIComponent(word), style: "text-decoration:none;text-align:center", onclick: ev => ev.stopPropagation() }, "Skugga " + n + (n === 1 ? " mening" : " meningar") + " med " + word);
+  return h("a", { class: "btn", href: STUDIO_URL + "#ova?q=" + encodeURIComponent(word), style: "text-decoration:none;text-align:center", onclick: ev => ev.stopPropagation() }, t.n("Shadow {n} sentence with {w}", "Shadow {n} sentences with {w}", n, { w: word }));
 }
 function sentencePinyin(zh) {
   const parts = []; for (const s of segment(zh)) { if (!s.w) { if ([...s.t].some(isCJK)) return null; continue; } const e = bestEntry(s.t); if (!e) return null; const ps = e.p.split(/\s+/); if (ps.length !== [...s.t].length) return null; parts.push(...ps.map(p => p.toLowerCase())); }
@@ -1445,15 +1454,15 @@ async function exportToStudio() {
   const data = JSON.stringify({ app: "mandapp-studio-import", version: 1, exported: new Date().toISOString(), items });
   if (window.SK) { await SK.importText(data); location.hash = "bibliotek"; return; }
   const ta = h("textarea", { style: "min-height:160px", readonly: true }); ta.value = data;
-  openSheet(h("div", { class: "stack" }, h("div", null, "Kopiera och klistra in under Skugga → Bibliotek:"), ta, h("button", { class: "btn", type: "button", onclick: async () => { try { await navigator.clipboard.writeText(data); toast("Kopierat"); } catch { ta.select(); } } }, "Kopiera")));
+  openSheet(h("div", { class: "stack" }, h("div", null, "Copy and paste under Shadow → Library:"), ta, h("button", { class: "btn", type: "button", onclick: async () => { try { await navigator.clipboard.writeText(data); toast(t("Copied")); } catch { ta.select(); } } }, "Copy")));
 }
 async function importPron(o, silent) {
   const p = Object.assign({}, STATE.profile);
   p.pron = { imported: now(), listen: o.listen || {}, attempts: (o.attempts || []).slice(-150).map(a => ({ t: a.t })) };
-  await Store.saveProfile(p); if (!silent) toast("Uttalsstatistik uppdaterad");
+  await Store.saveProfile(p); if (!silent) toast(t("Pronunciation stats updated"));
 }
 
-/* ============ ORD ============ */
+/* ============ WORDS ============ */
 let wFilter = "alla";
 $("#wfilters").addEventListener("click", e => { const b = e.target.closest("[data-f]"); if (!b) return; wFilter = b.dataset.f; [...$("#wfilters").children].forEach(c => c.classList.toggle("on", c === b)); renderWords(); });
 $("#wq").addEventListener("input", () => renderWords());
@@ -1465,38 +1474,38 @@ function renderWords() {
   else if (wFilter !== "alla") ws = ws.filter(w => status(w) === wFilter);
   if (q) ws = ws.filter(w => w.hanzi.includes(q) || (nq && normPy(w.pinyin || w.pinyinMarked || "").includes(nq)) || (w.sv || "").toLowerCase().includes(q) || (w.defs || "").toLowerCase().includes(q));
   ws.sort((a, b) => b.added - a.added);
-  $("#wcount").textContent = ws.length + " ord";
+  $("#wcount").textContent = t.n("{n} word", "{n} words", ws.length);
   const list = $("#wlist"); list.replaceChildren();
   ws.slice(0, 300).forEach(w => list.append(h("button", { class: "item", type: "button", onclick: () => openWordDetail(w.id) },
     h("div", { class: "w" }, h("span", { class: "hz" }, w.hanzi), wordPinyinNode(w, "pyi"), h("span", { class: "def" }, w.sv || w.defs)),
     h("div", { class: "row", style: "flex:none" }, w.flagged ? h("span", { class: "pill flag" }, "★") : null, statusPill(w)))));
-  if (ws.length > 300) list.append(h("div", { class: "note" }, "Visar de 300 senaste. Sök för att hitta fler."));
+  if (ws.length > 300) list.append(h("div", { class: "note" }, "Showing the latest 300. Search to find more."));
 }
 function openWordDetail(id) {
   const w = STATE.words.get(id); if (!w) return;
   const box = h("div", { class: "stack" });
   box.append(h("div", { class: "row", style: "justify-content:space-between" }, h("div", null, h("span", { class: "hw" }, w.hanzi), " ", wordPinyinNode(w, "mono")), h("div", { class: "row" }, speakBtn(w.hanzi), statusPill(w))));
   box.append(h("div", { class: "small muted" }, w.defs));
-  const sv = h("input", { type: "text", id: "svEdit", value: w.sv || "", placeholder: "Svensk betydelse" });
-  box.append(h("label", { class: "lbl", for: "svEdit" }, "Svensk betydelse"), sv);
+  const sv = h("input", { type: "text", id: "svEdit", value: w.sv || "", placeholder: "Your meaning or note" });
+  box.append(h("label", { class: "lbl", for: "svEdit" }, "Meaning"), sv);
   const c = w.card || {};
   box.append(h("div", { class: "small muted" },
-    "Tillagd " + new Date(w.added).toLocaleDateString("sv") + (w.source ? " · " + w.source : "") + " · repetitioner " + (c.reps || 0) + " · missar " + (c.lapses || 0) + (c.state ? " · nästa " + (c.due > now() ? "om " + fmtIvl(c.due - now()) : "nu") : "")));
+    t("Added {d}", { d: new Date(w.added).toLocaleDateString(LOCALE()) }) + (w.source ? " · " + w.source : "") + " · " + t("reviews {n}", { n: c.reps || 0 }) + " · " + t("lapses {n}", { n: c.lapses || 0 }) + (c.state ? " · " + (c.due > now() ? t("next in {t}", { t: fmtIvl(c.due - now()) }) : t("next now")) : "")));
   if (w.sentences && w.sentences.length) { const s = w.sentences[(w.sentIdx || 0) % w.sentences.length]; box.append(h("div", { class: "ctx" }, zhText(s.zh, w.hanzi), h("div", { class: "sv" }, s.sv))); }
-  const del = h("button", { class: "btn danger", type: "button" }, "Ta bort");
-  del.onclick = async () => { if (del.dataset.arm) { await Store.deleteWord(w.id).catch(handleDbError); closeSheet(); toast("Borttaget"); } else { del.dataset.arm = "1"; del.textContent = "Tryck igen för att ta bort"; } };
+  const del = h("button", { class: "btn danger", type: "button" }, "Delete");
+  del.onclick = async () => { if (del.dataset.arm) { await Store.deleteWord(w.id).catch(handleDbError); closeSheet(); toast(t("Deleted")); } else { del.dataset.arm = "1"; del.textContent = t("Tap again to delete"); } };
   box.append(h("div", { class: "row" },
-    h("button", { class: "btn primary", type: "button", onclick: async () => { w.sv = sv.value.trim(); await Store.saveWord(w).catch(handleDbError); closeSheet(); toast("Sparat"); } }, "Spara"),
-    h("button", { class: "btn", type: "button", onclick: async () => { w.suspended = !w.suspended; await Store.saveWord(w).catch(handleDbError); closeSheet(); } }, w.suspended ? "Återuppta" : "Pausa"),
-    h("button", { class: "btn", type: "button", onclick: async () => { w.flagged = !w.flagged; await Store.saveWord(w).catch(handleDbError); closeSheet(); } }, w.flagged ? "Ta bort markering" : "Markera"),
-    h("button", { class: "btn ghost", type: "button", onclick: async () => { w.card = newCardData(); await Store.saveWord(w).catch(handleDbError); closeSheet(); toast("Kortet börjar om"); } }, "Börja om"),
+    h("button", { class: "btn primary", type: "button", onclick: async () => { w.sv = sv.value.trim(); await Store.saveWord(w).catch(handleDbError); closeSheet(); toast(t("Saved")); } }, "Save"),
+    h("button", { class: "btn", type: "button", onclick: async () => { w.suspended = !w.suspended; await Store.saveWord(w).catch(handleDbError); closeSheet(); } }, w.suspended ? "Resume" : "Pause"),
+    h("button", { class: "btn", type: "button", onclick: async () => { w.flagged = !w.flagged; await Store.saveWord(w).catch(handleDbError); closeSheet(); } }, w.flagged ? "Remove mark" : "Mark"),
+    h("button", { class: "btn ghost", type: "button", onclick: async () => { w.card = newCardData(); await Store.saveWord(w).catch(handleDbError); closeSheet(); toast(t("The card starts over")); } }, "Start over"),
     del));
   openSheet(box);
 }
 
-/* ============ STATISTIK ============ */
+/* ============ PROGRESS ============ */
 async function renderStats() {
-  const area = $("#statsArea"); area.replaceChildren(h("div", { class: "note" }, "Räknar…"));
+  const area = $("#statsArea"); area.replaceChildren(h("div", { class: "note" }, "Counting…"));
   let logs = {}; try { logs = await Store.allLogs(); } catch { }
   const ws = [...STATE.words.values()];
   const counts = { ny: 0, lar: 0, ung: 0, mogen: 0, igel: 0, pausad: 0 }; ws.forEach(w => counts[status(w)]++);
@@ -1513,78 +1522,78 @@ async function renderStats() {
   const today = revByDay[dayKey()] || 0;
   area.replaceChildren();
   area.append(h("div", { class: "tiles" },
-    h("div", { class: "tile" }, h("b", null, counts.mogen), "mogna ord"),
-    h("div", { class: "tile" }, h("b", null, mature ? Math.round(matureOk / mature * 100) + " %" : "–"), "minne (30 d)"),
-    h("div", { class: "tile" }, h("b", null, streak + " d"), "svit")));
+    h("div", { class: "tile" }, h("b", null, counts.mogen), "mature words"),
+    h("div", { class: "tile" }, h("b", null, mature ? Math.round(matureOk / mature * 100) + " %" : "–"), "retention (30 d)"),
+    h("div", { class: "tile" }, h("b", null, t("{n} d", { n: streak })), "streak")));
   area.append(h("div", { class: "tiles" },
-    h("div", { class: "tile" }, h("b", null, ws.length), "ord totalt"),
-    h("div", { class: "tile" }, h("b", null, today), "repetitioner idag"),
-    h("div", { class: "tile" }, h("b", null, msN ? (msSum / msN / 1000).toFixed(1).replace(".", ",") + " s" : "–"), "svarstid")));
+    h("div", { class: "tile" }, h("b", null, ws.length), "words in total"),
+    h("div", { class: "tile" }, h("b", null, today), "reviews today"),
+    h("div", { class: "tile" }, h("b", null, msN ? (msSum / msN / 1000).toFixed(1) + " s" : "–"), "answer time")));
   // words over time (cumulative added)
-  area.append(h("h2", null, "Ordbanken över tid"));
-  area.append(chartBox(cumulativeAdded(ws), "ord"));
-  area.append(h("h2", null, "Repetitioner per dag (30 d)"));
+  area.append(h("h2", null, "Word bank over time"));
+  area.append(chartBox(cumulativeAdded(ws), "words"));
+  area.append(h("h2", null, "Reviews per day (30 d)"));
   area.append(barChart(revByDay));
   area.append(h("h2", null, "Status"));
-  area.append(distBlock([["Nya", counts.ny, "var(--muted)"], ["Lär", counts.lar, "var(--warn)"], ["Unga", counts.ung, "var(--accent)"], ["Mogna", counts.mogen, "var(--accent)"], ["Iglar", counts.igel, "var(--bad)"], ["Pausade", counts.pausad, "var(--muted)"]], ws.length));
+  area.append(distBlock([["New", counts.ny, "var(--muted)"], ["Learning", counts.lar, "var(--warn)"], ["Young", counts.ung, "var(--accent)"], ["Mature", counts.mogen, "var(--accent)"], ["Leeches", counts.igel, "var(--bad)"], ["Paused", counts.pausad, "var(--muted)"]], ws.length));
   const tot = btn[1] + btn[2] + btn[3] + btn[4];
-  area.append(h("h2", null, "Knappar (30 d)"));
-  area.append(distBlock([["Igen", btn[1], "var(--bad)"], ["Svårt", btn[2], "var(--warn)"], ["Bra", btn[3], "var(--accent)"], ["Lätt", btn[4], "var(--blue)"]], tot, true));
-  area.append(h("div", { class: "note" }, "Sikta på runt 90 % minne på mogna kort. Mycket högre kan betyda att du är för snäll mot dig själv, mycket lägre att du är för sträng eller lägger till för många nya ord."));
+  area.append(h("h2", null, "Buttons (30 d)"));
+  area.append(distBlock([["Again", btn[1], "var(--bad)"], ["Hard", btn[2], "var(--warn)"], ["Good", btn[3], "var(--accent)"], ["Easy", btn[4], "var(--blue)"]], tot, true));
+  area.append(h("div", { class: "note" }, "Aim for about 90 % retention on mature cards. Much higher can mean you are too kind to yourself, much lower that you are too strict or add too many new words."));
   // forecast
   const fc = []; for (let i = 0; i < 7; i++) { const end = new Date(); end.setHours(23, 59, 59, 999); const lim = +end + i * DAY; const start = i ? +end + (i - 1) * DAY : 0; fc.push(ws.filter(w => !w.suspended && w.card && w.card.state !== 0 && w.card.due > start && w.card.due <= lim).length); }
-  area.append(h("h2", null, "Prognos kommande 7 dagar"));
-  area.append(h("div", { class: "row" }, ...fc.map((n, i) => h("span", { class: "chip" }, (i ? new Date(now() + i * DAY).toLocaleDateString("sv", { weekday: "short" }) : "idag") + " " + n))));
+  area.append(h("h2", null, "Forecast for the next 7 days"));
+  area.append(h("div", { class: "row" }, ...fc.map((n, i) => h("span", { class: "chip" }, (i ? new Date(now() + i * DAY).toLocaleDateString(LOCALE(), { weekday: "short" }) : t("today")) + " " + n))));
   // hardest + looked up
   const hard = ws.filter(w => (w.card?.lapses || 0) > 0).sort((a, b) => b.card.lapses - a.card.lapses).slice(0, 10);
-  if (hard.length) { area.append(h("h2", null, "Svåraste orden")); const r = h("div", { class: "row" }); hard.forEach(w => r.append(h("button", { class: "chip", type: "button", onclick: () => openWordDetail(w.id) }, h("span", { class: "zh" }, w.hanzi), " ×" + w.card.lapses))); area.append(r); }
+  if (hard.length) { area.append(h("h2", null, "Hardest words")); const r = h("div", { class: "row" }); hard.forEach(w => r.append(h("button", { class: "chip", type: "button", onclick: () => openWordDetail(w.id) }, h("span", { class: "zh" }, w.hanzi), " ×" + w.card.lapses))); area.append(r); }
   const looks = {}; for (const d of days) for (const e of (logs[d].entries || [])) if (e.k === "lookup" && !STATE.byHanzi.has(e.h)) looks[e.h] = (looks[e.h] || 0) + 1;
   const topLooks = Object.entries(looks).filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).slice(0, 10);
-  if (topLooks.length) { area.append(h("h2", null, "Slår ofta upp men har inte lagt till")); const r = h("div", { class: "row" }); topLooks.forEach(([w, n]) => r.append(h("button", { class: "chip", type: "button", onclick: () => openWordSheet(w) }, h("span", { class: "zh" }, w), " ×" + n))); area.append(r); }
-  // uttal
+  if (topLooks.length) { area.append(h("h2", null, "Looked up often but not added")); const r = h("div", { class: "row" }); topLooks.forEach(([w, n]) => r.append(h("button", { class: "chip", type: "button", onclick: () => openWordSheet(w) }, h("span", { class: "zh" }, w), " ×" + n))); area.append(r); }
+  // pronunciation
   const P = STATE.profile.pron;
-  area.append(h("h2", null, "Uttal"));
+  area.append(h("h2", null, "Pronunciation"));
   if (P) {
     const at = P.attempts || []; const pc = o => o && o.n ? Math.round(o.ok / o.n * 100) : null;
-    area.append(h("div", { class: "tiles" }, h("div", { class: "tile" }, h("b", null, at.length), "inspelningar")));
-    const lt = P.listen && P.listen.tones || {}; const lr = [1, 2, 3, 4, 5].filter(t => lt[t]).map(t => ["Hör ton " + (t === 5 ? "0" : t), pc(lt[t]), "var(--blue)"]);
-    if (lr.length) area.append(h("label", { class: "lbl" }, "Hörträning"), distBlock(lr, 100, true));
-    area.append(h("div", { class: "note" }, "Importerad " + new Date(P.imported).toLocaleDateString("sv") + " från Skugga."));
-  } else area.append(h("div", { class: "note" }, "Ingen uttalsstatistik än. Spela in i Skugga, så syns den här."));
-  // veckorapport
-  area.append(h("h2", null, "Veckorapport"));
+    area.append(h("div", { class: "tiles" }, h("div", { class: "tile" }, h("b", null, at.length), "recordings")));
+    const lt = P.listen && P.listen.tones || {}; const lr = [1, 2, 3, 4, 5].filter(x => lt[x]).map(x => [t("Hear tone {n}", { n: x === 5 ? "0" : x }), pc(lt[x]), "var(--blue)"]);
+    if (lr.length) area.append(h("label", { class: "lbl" }, "Ear training"), distBlock(lr, 100, true));
+    area.append(h("div", { class: "note" }, t("Imported {d} from Shadow.", { d: new Date(P.imported).toLocaleDateString(LOCALE()) })));
+  } else area.append(h("div", { class: "note" }, "No pronunciation stats yet. Record in Shadow and they show up here."));
+  // weekly report
+  area.append(h("h2", null, "Weekly report"));
   const repBox = h("div", { class: "stack" }); area.append(repBox);
-  const showRep = r => { repBox.replaceChildren(h("div", { class: "ctx small stack" }, h("div", { class: "note" }, "Vecka till " + r.date), h("div", null, r.summary || ""), (r.wins || []).length ? h("div", null, h("b", null, "Bra: "), r.wins.join(" · ")) : null, (r.focus || []).length ? h("div", null, h("b", null, "Fokus: "), r.focus.join(" · ")) : null, r.plan ? h("div", null, h("b", null, "Nästa vecka: "), r.plan) : null)); };
+  const showRep = r => { repBox.replaceChildren(h("div", { class: "ctx small stack" }, h("div", { class: "note" }, t("Week to {d}", { d: r.date })), h("div", null, r.summary || ""), (r.wins || []).length ? h("div", null, h("b", null, t("Good:") + " "), r.wins.join(" · ")) : null, (r.focus || []).length ? h("div", null, h("b", null, t("Focus:") + " "), r.focus.join(" · ")) : null, r.plan ? h("div", null, h("b", null, t("Next week:") + " "), r.plan) : null)); };
   const reps = STATE.profile.reports || []; if (reps[0]) showRep(reps[0]);
   if (STATE.sample) {
-    const rb = h("button", { class: "btn", type: "button" }, reps[0] && reps[0].date === dayKey() ? "Gör om veckorapporten" : "Gör veckorapport med Claude");
+    const rb = h("button", { class: "btn", type: "button" }, reps[0] && reps[0].date === dayKey() ? "Redo the weekly report" : "Make a weekly report with Claude");
     rb.onclick = async () => {
-      rb.disabled = true; rb.textContent = "Claude skriver…";
+      rb.disabled = true; rb.textContent = t("Claude is writing…");
       const wk = now() - 7 * DAY; let rv = 0, ok = 0, lapsesN = 0; const days = new Set(); let reads = 0, looks = 0;
       for (const d of Object.keys(logs)) for (const e of (logs[d].entries || [])) { if (e.t < wk) continue; if (e.k === "rev") { rv++; days.add(d); if (e.r > 1) ok++; else lapsesN++; } if (e.k === "read") reads++; if (e.k === "lookup") looks++; }
       const added = ws.filter(w => w.added >= wk).map(w => w.hanzi);
-      const facts = { repetitioner: rv, dagarMedRepetition: days.size, andelRatt: rv ? Math.round(ok / rv * 100) : null, nyaOrd: added.length, exempelNyaOrd: added.slice(0, 15), mognaOrd: counts.mogen, totaltOrd: ws.length, iglar: ws.filter(w => status(w) === "igel").map(w => w.hanzi).slice(0, 8), svaraste: hard.map(w => w.hanzi).slice(0, 8), lastaTexter: reads, uppslag: looks, svit: streak, uttal: P ? { skuggningsinspelningar: (P.attempts || []).length, horTonerProcent: Object.fromEntries([1, 2, 3, 4, 5].map(t => { const o = P.listen && P.listen.tones && P.listen.tones[t]; return [t, o && o.n ? Math.round(o.ok / o.n * 100) : null]; })) } : null };
+      const facts = { reviews: rv, daysWithReviews: days.size, percentCorrect: rv ? Math.round(ok / rv * 100) : null, newWords: added.length, exampleNewWords: added.slice(0, 15), matureWords: counts.mogen, totalWords: ws.length, leeches: ws.filter(w => status(w) === "igel").map(w => w.hanzi).slice(0, 8), hardest: hard.map(w => w.hanzi).slice(0, 8), textsRead: reads, lookups: looks, streak, thisWeek: Mandapp.activity.since(wk), pronunciation: P ? { shadowingRecordings: (P.attempts || []).length, hearTonesPercent: Object.fromEntries([1, 2, 3, 4, 5].map(x => { const o = P.listen && P.listen.tones && P.listen.tones[x]; return [x, o && o.n ? Math.round(o.ok / o.n * 100) : null]; })) } : null };
       try {
         const r = await STATE.sample.json(
-`Du är en uppmuntrande men ärlig kinesisklärare som följer råden på Hacking Chinese. ${profileSummary()}.
-Här är elevens siffror för senaste veckan (JSON): ${JSON.stringify(facts)}
-Skriv en kort veckorapport på svenska: en sammanfattning (högst 60 ord), 2–3 saker som gått bra, 2–3 konkreta saker att fokusera på (t.ex. vissa ord, toner, mer läsning, färre nya ord om andelen rätt är låg), och en plan för nästa vecka i en mening.
-Svara endast med JSON: {"summary":"...","wins":["..."],"focus":["..."],"plan":"..."}`, { modelTier: "default" });
+`You are an encouraging but honest Chinese teacher who follows the advice on Hacking Chinese. ${profileSummary()}.
+Here are the learner's numbers for the last week (JSON): ${JSON.stringify(facts)}
+Write a short weekly report in ${explainIn()}: a summary (at most 60 words), 2–3 things that went well, 2–3 concrete things to focus on (e.g. certain words, tones, more reading, fewer new words if the share correct is low), and a plan for next week in one sentence.
+Answer only with JSON: {"summary":"...","wins":["..."],"focus":["..."],"plan":"..."}`, { modelTier: "default" });
         const rep = { date: dayKey(), summary: String(r.summary || ""), wins: (r.wins || []).map(String).slice(0, 4), focus: (r.focus || []).map(String).slice(0, 4), plan: String(r.plan || "") };
         const p = Object.assign({}, STATE.profile); p.reports = [rep, ...(p.reports || []).filter(x => x.date !== rep.date)].slice(0, 8);
-        await Store.saveProfile(p).catch(handleDbError); showRep(rep); repBox.append(rb); rb.textContent = "Gör om veckorapporten";
-      } catch (e) { toast(sampleMsg(e)); rb.textContent = "Försök igen"; }
+        await Store.saveProfile(p).catch(handleDbError); showRep(rep); repBox.append(rb); rb.textContent = t("Redo the weekly report");
+      } catch (e) { toast(sampleMsg(e)); rb.textContent = t("Try again"); }
       rb.disabled = false;
     };
     repBox.append(rb);
   }
-  // kvot
+  // usage
   const cs = callStats(); const c7 = Object.entries(cs).filter(([d]) => now() - new Date(d).getTime() < 7 * DAY).reduce((s, [, n]) => s + n, 0);
-  area.append(h("h2", null, "Claude-användning"));
-  area.append(h("div", { class: "note" }, "Idag " + (cs[dayKey()] || 0) + " anrop, senaste 7 dagarna " + c7 + ". Anropen debiteras ditt API-konto hos Anthropic. Exempelmeningar sparas och återanvänds, så det kostar mest när du lägger till nya ord. Räknas per enhet."));
+  area.append(h("h2", null, "Claude usage"));
+  area.append(h("div", { class: "note" }, t("Today {a} calls, last 7 days {b}.", { a: cs[dayKey()] || 0, b: c7 }) + " " + t("Calls are billed to your Anthropic API account. Example sentences are saved and reused, so it costs most when you add new words. Counted per device.")));
   // memory
-  area.append(h("h2", null, "Det appen minns om dig"));
-  area.append(h("div", { class: "ctx small" }, profileSummary(), h("div", { style: "margin-top:6px" }, h("button", { class: "chip", type: "button", onclick: openSettings }, "Redigera"))));
+  area.append(h("h2", null, "What the app remembers about you"));
+  area.append(h("div", { class: "ctx small" }, profileSummary(), h("div", { style: "margin-top:6px" }, h("button", { class: "chip", type: "button", onclick: openSettings }, "Edit"))));
 }
 function cumulativeAdded(ws) {
   if (!ws.length) return [];
@@ -1595,19 +1604,19 @@ function cumulativeAdded(ws) {
 }
 function chartBox(pts, unit) {
   const box = h("div", { class: "chartbox" });
-  if (pts.length < 2) { box.append(h("div", { class: "note" }, "Visas när du har lagt till ord.")); return box; }
+  if (pts.length < 2) { box.append(h("div", { class: "note" }, "Shown when you have added words.")); return box; }
   const W = 320, H = 130, L = 34, B = 18, T = 8, Rr = 8;
   const maxY = Math.max(5, ...pts.map(p => p[1])); const niceMax = Math.ceil(maxY / 5) * 5;
   const x = t => L + (t - pts[0][0]) / ((pts[pts.length - 1][0] - pts[0][0]) || 1) * (W - L - Rr);
   const y = v => T + (1 - v / niceMax) * (H - T - B);
-  const ns = "http://www.w3.org/2000/svg"; const svg = document.createElementNS(ns, "svg"); svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("role", "img"); svg.setAttribute("aria-label", "Antal ord över tid");
+  const ns = "http://www.w3.org/2000/svg"; const svg = document.createElementNS(ns, "svg"); svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("role", "img"); svg.setAttribute("aria-label", "Number of words over time");
   const mk = (tag, a) => { const e = document.createElementNS(ns, tag); for (const k in a) e.setAttribute(k, a[k]); return e; };
   [0, niceMax / 2, niceMax].forEach(v => { svg.append(mk("line", { x1: L, x2: W - Rr, y1: y(v), y2: y(v), stroke: "var(--line)" })); const t = mk("text", { x: L - 4, y: y(v) + 3, "text-anchor": "end", "font-size": 9, fill: "var(--muted)", "font-family": "JetBrains Mono,monospace" }); t.textContent = Math.round(v); svg.append(t); });
   const d = pts.map((p, i) => (i ? "L" : "M") + x(p[0]).toFixed(1) + " " + y(p[1]).toFixed(1)).join(" ");
   svg.append(mk("path", { d: d + ` L${x(pts[pts.length - 1][0])} ${y(0)} L${x(pts[0][0])} ${y(0)} Z`, fill: "var(--accent)", opacity: ".12" }));
   svg.append(mk("path", { d, fill: "none", stroke: "var(--accent)", "stroke-width": 2.5, "stroke-linejoin": "round" }));
   const last = pts[pts.length - 1]; svg.append(mk("circle", { cx: x(last[0]), cy: y(last[1]), r: 3.5, fill: "var(--accent)" }));
-  [[pts[0][0], "start"], [last[0], "end"]].forEach(([t, anc]) => { const e = mk("text", { x: x(t), y: H - 4, "text-anchor": anc, "font-size": 9, fill: "var(--muted)", "font-family": "JetBrains Mono,monospace" }); e.textContent = new Date(t).toLocaleDateString("sv", { day: "numeric", month: "short" }); svg.append(e); });
+  [[pts[0][0], "start"], [last[0], "end"]].forEach(([t, anc]) => { const e = mk("text", { x: x(t), y: H - 4, "text-anchor": anc, "font-size": 9, fill: "var(--muted)", "font-family": "JetBrains Mono,monospace" }); e.textContent = new Date(t).toLocaleDateString(LOCALE(), { day: "numeric", month: "short" }); svg.append(e); });
   box.append(svg); return box;
 }
 function barChart(byDay) {
@@ -1615,18 +1624,18 @@ function barChart(byDay) {
   const W = 320, H = 110, L = 26, B = 16, T = 6; const n = 30;
   const vals = []; for (let i = n - 1; i >= 0; i--) vals.push(byDay[dayKey(now() - i * DAY)] || 0);
   const maxV = Math.max(5, ...vals); const nice = Math.ceil(maxV / 5) * 5;
-  const ns = "http://www.w3.org/2000/svg"; const svg = document.createElementNS(ns, "svg"); svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("role", "img"); svg.setAttribute("aria-label", "Repetitioner per dag");
+  const ns = "http://www.w3.org/2000/svg"; const svg = document.createElementNS(ns, "svg"); svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("role", "img"); svg.setAttribute("aria-label", "Reviews per day");
   const mk = (tag, a) => { const e = document.createElementNS(ns, tag); for (const k in a) e.setAttribute(k, a[k]); return e; };
   const y = v => T + (1 - v / nice) * (H - T - B); const bw = (W - L - 4) / n;
   [0, nice].forEach(v => { svg.append(mk("line", { x1: L, x2: W - 4, y1: y(v), y2: y(v), stroke: "var(--line)" })); const t = mk("text", { x: L - 4, y: y(v) + 3, "text-anchor": "end", "font-size": 9, fill: "var(--muted)", "font-family": "JetBrains Mono,monospace" }); t.textContent = v; svg.append(t); });
   vals.forEach((v, i) => { if (v) svg.append(mk("rect", { x: L + i * bw + 1, y: y(v), width: Math.max(1, bw - 2), height: y(0) - y(v), rx: 1.5, fill: i === n - 1 ? "var(--accent)" : "var(--accent)", opacity: i === n - 1 ? 1 : .55 })); });
-  const t1 = mk("text", { x: L, y: H - 3, "font-size": 9, fill: "var(--muted)", "font-family": "JetBrains Mono,monospace" }); t1.textContent = "30 d sedan"; svg.append(t1);
-  const t2 = mk("text", { x: W - 4, y: H - 3, "text-anchor": "end", "font-size": 9, fill: "var(--muted)", "font-family": "JetBrains Mono,monospace" }); t2.textContent = "idag"; svg.append(t2);
+  const t1 = mk("text", { x: L, y: H - 3, "font-size": 9, fill: "var(--muted)", "font-family": "JetBrains Mono,monospace" }); t1.textContent = t("30 d ago"); svg.append(t1);
+  const t2 = mk("text", { x: W - 4, y: H - 3, "text-anchor": "end", "font-size": 9, fill: "var(--muted)", "font-family": "JetBrains Mono,monospace" }); t2.textContent = t("today"); svg.append(t2);
   box.append(svg); return box;
 }
 function distBlock(rows, total, pct) {
   const d = h("div", { class: "dist" });
-  rows.forEach(([l, v, c]) => d.append(h("span", null, l), h("span", { class: "track" }, h("i", { style: `width:${total ? Math.round(v / total * 100) : 0}%;background:${c}` })), h("span", { class: "mono", style: "text-align:right" }, pct ? (total ? Math.round(v / total * 100) + " %" : "–") : v)));
+  rows.forEach(([l, v, c]) => d.append(h("span", null, t(l)), h("span", { class: "track" }, h("i", { style: `width:${total ? Math.round(v / total * 100) : 0}%;background:${c}` })), h("span", { class: "mono", style: "text-align:right" }, pct ? (total ? Math.round(v / total * 100) + " %" : "–") : v)));
   return d;
 }
 
@@ -1634,62 +1643,70 @@ function distBlock(rows, total, pct) {
 function openSettings() {
   const p = STATE.profile;
   const level = h("input", { type: "text", id: "sLevel", value: p.level || "" });
-  const interests = h("input", { type: "text", id: "sInt", value: p.interests || "", placeholder: "t.ex. mat, ekonomi, resor" });
-  const goals = h("input", { type: "text", id: "sGoals", value: p.goals || "", placeholder: "t.ex. klara HSK 5 i juni" });
+  const interests = h("input", { type: "text", id: "sInt", value: p.interests || "", placeholder: "e.g. food, economics, travel" });
+  const goals = h("input", { type: "text", id: "sGoals", value: p.goals || "", placeholder: "e.g. pass HSK 5 in June" });
   const npd = h("input", { type: "number", id: "sNew", value: p.newPerDay || 15, min: 0, max: 100 });
-  const tier = h("select", { id: "sTier" }, h("option", { value: "quick" }, "Snabb och billig (Haiku)"), h("option", { value: "default" }, "Bättre, långsammare (Sonnet)"));
+  const tier = h("select", { id: "sTier" }, h("option", { value: "quick" }, "Fast and cheap (Haiku)"), h("option", { value: "default" }, "Better, slower (Sonnet)"));
   tier.value = p.tierSentences || "quick";
-  const theme = h("select", { id: "sTheme" }, h("option", { value: "" }, "Följ systemet"), h("option", { value: "light" }, "Ljust"), h("option", { value: "dark" }, "Mörkt"));
+  const theme = h("select", { id: "sTheme" }, h("option", { value: "" }, "Follow the system"), h("option", { value: "light" }, "Light"), h("option", { value: "dark" }, "Dark"));
   try { theme.value = localStorage.getItem("mandapp-theme") || ""; } catch { }
+  const langSel = h("select", { id: "sLang" }, Object.entries(I18N.LANGS).map(([k, l]) => h("option", { value: k }, l)));
+  langSel.value = I18N.lang();
+  langSel.onchange = () => { I18N.setLang(langSel.value); explainRow.hidden = langSel.value !== "zh"; };
+  const explainEn = h("input", { type: "checkbox", id: "sExplainEn" }); try { explainEn.checked = localStorage.getItem("mandapp-explain-en") === "1"; } catch { }
+  explainEn.onchange = () => { try { localStorage.setItem("mandapp-explain-en", explainEn.checked ? "1" : "0"); } catch { } };
+  const explainRow = h("label", { class: "row small", hidden: I18N.lang() !== "zh" }, explainEn, " ", t("Explain grammar in English"));
   const keyIn = h("input", { type: "password", id: "sKey", value: apiKey(), placeholder: "sk-ant-…", autocomplete: "off", spellcheck: "false" });
-  const keyNote = h("div", { class: "note" }, apiKey() ? "Claude är på. Nyckeln sparas bara i den här webbläsaren och skickas bara till api.anthropic.com." : "Claude är av. Skapa en nyckel i Anthropic Console (platform.claude.com → API keys) och klistra in den här. Den sparas bara i den här webbläsaren.");
+  const keyNote = h("div", { class: "note" }, apiKey() ? "Claude is on. The key is only stored in this browser and only sent to api.anthropic.com." : "Claude is off. Create a key in the Anthropic Console (platform.claude.com → API keys) and paste it here. It is only stored in this browser.");
   const keyTest = h("button", { class: "btn", type: "button", onclick: async () => {
-    saveKey(keyIn.value); if (!apiKey()) { keyNote.textContent = "Ingen nyckel sparad."; return; }
-    keyNote.textContent = "Testar…";
-    try { const r = await claudeJson('Svara med JSON {"ok":true,"zh":"你好"}', { modelTier: "quick" }); keyNote.textContent = r && r.ok ? "Nyckeln fungerar. Claude är på." : "Fick ett oväntat svar, men nyckeln verkar fungera."; }
+    saveKey(keyIn.value); if (!apiKey()) { keyNote.textContent = t("No key saved."); return; }
+    keyNote.textContent = t("Testing…");
+    try { const r = await claudeJson('Answer with JSON {"ok":true,"zh":"你好"}', { modelTier: "quick" }); keyNote.textContent = t(r && r.ok ? "The key works. Claude is on." : "Got an unexpected answer, but the key seems to work."); }
     catch (e) { keyNote.textContent = sampleMsg(e); }
-  } }, "Spara och testa");
-  const keyDel = h("button", { class: "btn", type: "button", onclick: () => { keyIn.value = ""; saveKey(""); keyNote.textContent = "Nyckeln är borttagen. Claude är av."; } }, "Ta bort");
+  } }, "Save and test");
+  const keyDel = h("button", { class: "btn", type: "button", onclick: () => { keyIn.value = ""; saveKey(""); keyNote.textContent = t("The key is removed. Claude is off."); } }, "Remove");
   const fileIn = h("input", { type: "file", accept: ".json,.txt,.tsv,.csv,text/plain,application/json", hidden: true });
   fileIn.onchange = () => { const f = fileIn.files[0]; if (f) importFile(f); };
   const box = h("div", { class: "stack" },
-    h("h2", { style: "margin-top:0" }, "Inställningar och minne"),
-    h("label", { class: "lbl", for: "sKey" }, "Anthropic API-nyckel"), keyIn,
+    h("h2", { style: "margin-top:0" }, "Settings and memory"),
+    h("label", { class: "lbl", for: "sLang" }, "Language / 语言"), langSel, explainRow,
+    h("label", { class: "lbl", for: "sKey" }, "Anthropic API key"), keyIn,
     h("div", { class: "row" }, keyTest, keyDel), keyNote,
-    h("label", { class: "lbl", for: "sLevel" }, "Nivå"), level,
-    h("label", { class: "lbl", for: "sInt" }, "Intressen (används i exempelmeningar)"), interests,
-    h("label", { class: "lbl", for: "sGoals" }, "Mål"), goals,
-    h("label", { class: "lbl", for: "sNew" }, "Nya ord per dag"), npd,
-    h("label", { class: "lbl", for: "sTier" }, "Claude-nivå för exempelmeningar"), tier,
-    h("label", { class: "lbl", for: "sTheme" }, "Tema"), theme,
+    h("label", { class: "lbl", for: "sLevel" }, "Level"), level,
+    h("a", { class: "btn", href: p.placement ? "#placement?new=1" : "#placement", style: "text-decoration:none;text-align:center", onclick: () => closeSheet() }, p.placement ? "Redo the placement test" : "Take the placement test"),
+    h("label", { class: "lbl", for: "sInt" }, "Interests (used in example sentences)"), interests,
+    h("label", { class: "lbl", for: "sGoals" }, "Goal"), goals,
+    h("label", { class: "lbl", for: "sNew" }, "New words per day"), npd,
+    h("label", { class: "lbl", for: "sTier" }, "Claude level for example sentences"), tier,
+    h("label", { class: "lbl", for: "sTheme" }, "Theme"), theme,
     h("button", { class: "btn primary", type: "button", onclick: async () => {
       if (keyIn.value.trim() !== apiKey()) saveKey(keyIn.value);
       const np = Object.assign({}, STATE.profile, { level: level.value.trim(), interests: interests.value.trim(), goals: goals.value.trim(), newPerDay: Math.max(0, Math.min(100, +npd.value || 0)), tierSentences: tier.value });
       try { localStorage.setItem("mandapp-theme", theme.value); } catch { }
       applyTheme();
-      await Store.saveProfile(np).catch(handleDbError); closeSheet(); toast("Sparat");
-    } }, "Spara"),
+      await Store.saveProfile(np).catch(handleDbError); closeSheet(); toast(t("Saved"));
+    } }, "Save"),
     h("h2", null, "Backup"),
     h("div", { class: "row" },
-      h("button", { class: "btn", type: "button", onclick: exportData }, "Exportera allt (JSON)"),
-      h("label", { class: "btn" }, "Importera", fileIn)),
-    h("div", { class: "note" }, "Import tar emot en Mandapp-backup (JSON), uttalsstatistik, eller en textfil med ett ord per rad (Pleco/Anki: tecken, tab, pinyin, tab, betydelse)."),
-    h("h2", null, "Skugga"),
+      h("button", { class: "btn", type: "button", onclick: exportData }, "Export everything (JSON)"),
+      h("label", { class: "btn" }, "Import", fileIn)),
+    h("div", { class: "note" }, "Import accepts a Mandapp backup (JSON), pronunciation stats, or a text file with one word per line (Pleco/Anki: characters, tab, pinyin, tab, meaning)."),
+    h("h2", null, "Shadow"),
     h("div", { class: "row" },
-      h("button", { class: "btn", type: "button", onclick: () => { closeSheet(); exportToStudio(); } }, "Hämta ord till Skugga")),
-    h("div", { class: "note" }, "Lägger ord du markerat med Skugga eller ★ (annars de senaste 30) plus deras exempelmeningar i Skuggas bibliotek."),
-    h("div", { class: "note" }, "Lagring: bara den här webbläsaren på den här enheten. Exportera en backup då och då. Uppläsning: " + (zhVoice ? zhVoice.name : "ingen kinesisk röst hittades på enheten") + ".")
+      h("button", { class: "btn", type: "button", onclick: () => { closeSheet(); exportToStudio(); } }, "Send words to Shadow")),
+    h("div", { class: "note" }, "Adds words you marked with Shadow or ★ (otherwise the latest 30) plus their example sentences to the Shadow library."),
+    h("div", { class: "note" }, t("Storage: only this browser on this device. Export a backup now and then.") + " " + t("Read-aloud:") + " " + (zhVoice ? zhVoice.name : t("no Chinese voice found on the device")) + ".")
   );
   openSheet(box);
 }
 async function exportData() {
   const logs = await Store.allLogs().catch(() => ({}));
-  const data = JSON.stringify({ app: "mandapp", version: 1, exported: new Date().toISOString(), profile: STATE.profile, words: [...STATE.words.values()], logs }, null, 1);
+  const data = JSON.stringify({ app: "mandapp", version: 1, exported: new Date().toISOString(), profile: STATE.profile, words: [...STATE.words.values()], logs, activity: Mandapp.activity.all() }, null, 1);
   const name = "mandapp-backup-" + dayKey() + ".json";
-  if (STATE.downloads) { try { await STATE.downloads.save({ filename: name, data }); toast("Backup sparad"); return; } catch (e) { if (e && e.code === "cancelled") return; } }
+  if (STATE.downloads) { try { await STATE.downloads.save({ filename: name, data }); toast(t("Backup saved")); return; } catch (e) { if (e && e.code === "cancelled") return; } }
   // fallback: show text to copy
   const ta = h("textarea", { style: "min-height:200px", readonly: true }); ta.value = data;
-  openSheet(h("div", { class: "stack" }, h("div", null, "Kopiera texten och spara den som en fil:"), ta, h("button", { class: "btn", type: "button", onclick: async () => { try { await navigator.clipboard.writeText(data); toast("Kopierat"); } catch { ta.select(); } } }, "Kopiera")));
+  openSheet(h("div", { class: "stack" }, h("div", null, "Copy the text and save it as a file:"), ta, h("button", { class: "btn", type: "button", onclick: async () => { try { await navigator.clipboard.writeText(data); toast(t("Copied")); } catch { ta.select(); } } }, "Copy")));
 }
 async function importFile(f) {
   const txt = await f.text(); await loadDict().catch(() => { });
@@ -1709,50 +1726,76 @@ async function importFile(f) {
       }
     }
     await localFlush(); hideBanner(); updateSubtitle();
-    closeSheet(); toast("Importerade " + n + " ord");
-  } catch (e) { toast("Importen misslyckades"); console.warn(e); }
+    closeSheet(); toast(t.n("Imported {n} word", "Imported {n} words", n));
+  } catch (e) { toast(t("The import failed")); console.warn(e); }
 }
 function saveKey(v) { v = String(v || "").trim(); try { if (v) localStorage.setItem(KEY_LS, v); else localStorage.removeItem(KEY_LS); } catch { } setupClaude(); updateSubtitle(); }
 function applyTheme() { let t = ""; try { t = localStorage.getItem("mandapp-theme") || ""; } catch { } if (t) document.documentElement.setAttribute("data-theme", t); else document.documentElement.removeAttribute("data-theme"); }
 $("#btnSettings").onclick = openSettings;
 
-/* ============ routing ============ */
-const VIEWS = ["skugga", "ova", "tonpar", "bibliotek", "lyssna", "hor", "stat", "amne", "repetera", "ord", "lagg-till", "statistik"];
-const TAB_OF = { skugga: "skugga", ova: "skugga", tonpar: "skugga", bibliotek: "skugga", lyssna: "skugga", hor: "skugga", stat: "skugga", amne: "amne", repetera: "repetera", ord: "ord", "lagg-till": "ord", statistik: "ord" };
-const TITLE_OF = { skugga: "Skugga", ova: "Skugga", tonpar: "Tonpar", bibliotek: "Bibliotek", lyssna: "Lyssna först", hor: "Hörträning", stat: "Uttal", amne: "Ämne", repetera: "Repetera", ord: "Ord", "lagg-till": "Ord", statistik: "Ord" };
+/* ============ modules + routing ============ */
+// The built-in parts register as modules too, so the tab bar and the router come from one registry (core/modules.js).
+// A new exercise goes in modules/<name>.js, see docs/MODULES.md.
+const MOD = Mandapp.modules;
+Mandapp.app = {
+  h, $, toast, openSheet, closeSheet, STATE, Store, kv: idb, loadDict, lookup, bestEntry, cleanDefs, pinyinNode, pinyinText, speak, speakBtn, zhText, segment,
+  hsk: () => HSK, profile: () => STATE.profile, saveProfile: p => Store.saveProfile(p), hasClaude: () => !!STATE.sample,
+  claude: (prompt, opts) => { if (!STATE.sample) return Promise.reject({ code: "no_key" }); return STATE.sample.json(prompt, opts || {}); },
+  sampleMsg, explainIn, profileSummary, dayKey, fmtIvl, words: () => [...STATE.words.values()], SK: () => window.SK
+};
+const skView = (id, title, extra) => Object.assign({ id, title, tab: "skugga" }, extra || {});
+MOD.register({ id: "skugga", tab: { label: "Shadow", icon: "声", order: 10 },
+  views: [skView("skugga", "Shadow", { render: () => renderHomeCards() }), skView("ova", "Shadow", { focus: true }), skView("tonpar", "Tone pairs"), skView("bibliotek", "Library"), skView("lyssna", "Listen first"), skView("hor", "Ear training"), skView("stat", "Pronunciation")],
+  activities: [{ type: "shadow", label: "Shadow sentences", unit: "sentences" }, { type: "listen", label: "Listen first", unit: "clips" }, { type: "tonepairs", label: "Tone pairs", unit: "rounds" }] });
+MOD.register({ id: "amne", tab: { label: "Topic", icon: "题", order: 20 },
+  views: [{ id: "amne", title: "Topic", render: () => renderRecent() }],
+  activities: [{ type: "readText", label: "Read a text", unit: "texts" }] });
+MOD.register({ id: "repetera", tab: { label: "Review", icon: "复", order: 30, badgeId: "dueBadge" },
+  views: [{ id: "repetera", title: "Review", render: () => { if (!RV.sessionStarted) renderReview(); } }],
+  activities: [{ type: "review", label: "Review cards", unit: "cards" }, { type: "newWord", label: "Learn new words", unit: "words" }] });
+MOD.register({ id: "ord", tab: { label: "Words", icon: "词", order: 40 },
+  views: [{ id: "ord", title: "Words", render: () => renderWords() }, { id: "lagg-till", title: "Words", tab: "ord", render: () => { loadDict().catch(() => { }); } },
+    { id: "statistik", title: "Words", tab: "ord", render: () => { (window.SK && SK.syncPron ? SK.syncPron().catch(() => { }) : Promise.resolve()).then(renderStats); } }] });
+// cards that modules put on the Shadow start screen (above today's session)
+function renderHomeCards() {
+  let host = $("#homeCards"); if (!host) { host = h("div", { id: "homeCards", class: "stack" }); const pc = $("#passCard"); pc.parentNode.insertBefore(host, pc); }
+  host.replaceChildren();
+  for (const m of MOD.homeCards()) { const el = h("div"); try { const r = m.home.render(el, Mandapp.app); if (r === false) continue; } catch (e) { console.warn("home", m.id, e); continue; } if (el.childNodes.length) host.append(el); }
+}
 let lastView = null;
 function route() {
   let [v, qs] = location.hash.slice(1).split("?");
   if (v === "idag") v = "amne";
-  if (!VIEWS.includes(v)) v = "skugga";
-  VIEWS.forEach(n => { $("#v-" + n).hidden = n !== v; });
-  document.querySelectorAll("nav.tabs a").forEach(a => a.classList.toggle("on", a.dataset.v === TAB_OF[v]));
-  $("#pageTitle").textContent = TITLE_OF[v];
-  document.body.classList.toggle("focus", v === "ova");
+  if (!MOD.hasView(v)) v = "skugga";
+  const V = MOD.view(v); const el = MOD.section(v);
+  document.querySelectorAll(".app > section.view, body > section.view").forEach(s => { s.hidden = s !== el; });
+  document.querySelectorAll("nav.tabs a").forEach(a => a.classList.toggle("on", a.dataset.v === V.tab));
+  $("#pageTitle").textContent = t(V.title || "Mandapp");
+  document.body.classList.toggle("focus", !!V.focus);
   closeSheet();
   if (v !== lastView) window.scrollTo(0, 0); lastView = v;
   if (window.SK) SK.show(v, qs);
-  if (v === "ord") renderWords();
-  if (v === "statistik") { (window.SK && SK.syncPron ? SK.syncPron().catch(() => { }) : Promise.resolve()).then(renderStats); }
-  if (v === "repetera" && !RV.sessionStarted) renderReview();
-  if (v === "lagg-till") loadDict().catch(() => { });
-  if (v === "amne") renderRecent();
+  if (V.render) { try { V.render(el, qs, Mandapp.app); } catch (e) { console.error(v, e); } }
 }
 window.addEventListener("hashchange", route);
+window.addEventListener("langchange", () => { MOD.buildTabs(); onWordsChanged(); updateSubtitle(); route(); });
 function onWordsChanged() {
-  const n = dueCountForBadge(); const b = $("#dueBadge"); b.textContent = n; b.hidden = !n;
+  const n = dueCountForBadge(); const b = $("#dueBadge"); if (b) { b.textContent = n; b.hidden = !n; }
   const v = location.hash.slice(1).split("?")[0] || "skugga";
   if (v === "ord" && !sheetEls) renderWords();
   if (v === "repetera" && !RV.sessionStarted) renderReview();
-  if (v === "skugga" && window.SK) SK.show("skugga");
+  if (v === "skugga" && window.SK) { SK.show("skugga"); renderHomeCards(); }
 }
-setInterval(() => { const n = dueCountForBadge(); const b = $("#dueBadge"); b.textContent = n; b.hidden = !n; }, 60000);
+setInterval(() => { const n = dueCountForBadge(); const b = $("#dueBadge"); if (b) { b.textContent = n; b.hidden = !n; } }, 60000);
 
 /* ============ boot ============ */
 applyTheme();
+MOD.buildTabs();
 route();
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(reg => { reg.update().catch(() => { }); }).catch(() => { });
-initStorage().then(() => { route(); loadDict().catch(() => { }); }).catch(e => { console.error(e); showBanner("Appen kunde inte starta lagringen."); });
+initStorage().then(async () => { await MOD.boot(Mandapp.app); route(); loadDict().catch(() => { }); }).catch(e => { console.error(e); showBanner(t("The app could not start its storage.")); });
 </script>
+<!-- modules: one file per exercise, registered with Mandapp.modules (see docs/MODULES.md) -->
+<script src="modules/placement.js"></script>
 </body>
 </html>

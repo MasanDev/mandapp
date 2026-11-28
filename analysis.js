@@ -59,44 +59,45 @@ function marked(syl, tone) {
   if (idx < 0) return lo;
   return (lo.slice(0, idx) + TM[lo[idx]][tone - 1] + lo.slice(idx + 1)).replace(/v/g, "ü");
 }
-// Beskrivning av initial/final + vanliga fällor (Hacking Chinese-inspirerat)
+// Description of initial/final + common traps (inspired by Hacking Chinese). Strings are English source text for i18n (window.t).
+const T = (s, v) => (window.t ? window.t(s, v) : String(s).replace(/\{(\w+)\}/g, (m, k) => (v && k in v ? v[k] : m)));
 const INI_INFO = {
-  b: ["oaspirerad", "Som svenskt p utan luftpuff, nästan b. Ingen pust."], p: ["aspirerad", "Kraftig luftpuff, mer än svenskt p."],
-  d: ["oaspirerad", "Som t utan luftpuff."], t: ["aspirerad", "Kraftig luftpuff."],
-  g: ["oaspirerad", "Som k utan luftpuff."], k: ["aspirerad", "Kraftig luftpuff."],
-  z: ["oaspirerad affrikata", "ts utan puff (som i 'katts')."], c: ["aspirerad affrikata", "ts + kraftig puff. Inte svenskt c/s!"],
-  zh: ["oaspirerad retroflex", "Tungspetsen bakåt mot gommen, ingen puff."], ch: ["aspirerad retroflex", "Tungspetsen bakåt + kraftig puff."],
-  sh: ["retroflex frikativa", "Tungspetsen bakåt; mörkare än svenskt sj-ljud i 'sked'."], r: ["retroflex", "Som sh men tonande, nästan engelskt r i 'pleasure'."],
-  j: ["oaspirerad palatal", "Tungryggen mot gommen, läppar spridda, ingen puff. Inte svenskt j!"], q: ["aspirerad palatal", "Som j men med kraftig puff. Inte kv!"],
-  x: ["palatal frikativa", "Ljust tje-ljud med spridda läppar, mellan s och sh."],
-  s: ["frikativa", "Vasst s."], f: ["frikativa", "Som svenskt f."], h: ["frikativa", "Hårdare än svenskt h, mer som tyskt ch i 'Bach'."],
-  m: ["nasal", ""], n: ["nasal", ""], l: ["lateral", ""], y: ["halvvokal", ""], w: ["halvvokal", ""], "": ["ingen initial", ""]
+  b: ["unaspirated", "Like an English p without a puff of air, almost b. No breath."], p: ["aspirated", "Strong puff of air, more than English p."],
+  d: ["unaspirated", "Like t without a puff of air."], t: ["aspirated", "Strong puff of air."],
+  g: ["unaspirated", "Like k without a puff of air."], k: ["aspirated", "Strong puff of air."],
+  z: ["unaspirated affricate", "ts without a puff (as in 'cats')."], c: ["aspirated affricate", "ts + strong puff. Not an English c/s!"],
+  zh: ["unaspirated retroflex", "Tongue tip curled back toward the palate, no puff."], ch: ["aspirated retroflex", "Tongue tip curled back + strong puff."],
+  sh: ["retroflex fricative", "Tongue tip curled back; darker than English sh in 'shoe'."], r: ["retroflex", "Like sh but voiced, close to the s in 'pleasure'."],
+  j: ["unaspirated palatal", "Tongue body against the palate, lips spread, no puff. Not English j!"], q: ["aspirated palatal", "Like j but with a strong puff. Not kw!"],
+  x: ["palatal fricative", "A light hissing sound with spread lips, between s and sh."],
+  s: ["fricative", "Sharp s."], f: ["fricative", "Like English f."], h: ["fricative", "Harsher than English h, more like German ch in 'Bach'."],
+  m: ["nasal", ""], n: ["nasal", ""], l: ["lateral", ""], y: ["semivowel", ""], w: ["semivowel", ""], "": ["no initial", ""]
 };
 const ASP = { p: 1, t: 1, k: 1, c: 1, ch: 1, q: 1 }, UNASP = { b: 1, d: 1, g: 1, z: 1, zh: 1, j: 1 };
 const AFFR = { z: 1, c: 1, zh: 1, ch: 1, j: 1, q: 1 };
 function sylInfo(syl, tone) {
   const { ini, fin } = splitIF(syl);
   const traps = [];
-  if (ASP[ini]) traps.push("Aspirerad: pusta kraftigt");
-  if (UNASP[ini]) traps.push("Oaspirerad: ingen luftpuff");
-  if (["j","q","x","y"].includes(ini) && fin.startsWith("u")) traps.push("u efter " + ini + " uttalas ü");
-  if (ini === "q") traps.push("q är inte kv");
-  if (ini === "x") traps.push("x är inte ks");
-  if (ini === "c") traps.push("c är ts + puff");
-  if (["zh","ch","sh","r"].includes(ini) && fin === "i") traps.push("i efter " + ini + " är ett surrande ljud, inte i");
-  if (["z","c","s"].includes(ini) && fin === "i") traps.push("i efter " + ini + " är ett surrande ljud, inte i");
-  if (fin === "e") traps.push("e är ett ljud långt bak i munnen (ɤ), inte svenskt e");
-  if (/ng$/.test(fin)) traps.push("-ng: stäng med tungryggen bak, som i 'lång'");
-  else if (/n$/.test(fin)) traps.push("-n: stäng med tungspetsen fram");
-  if (fin === "ian") traps.push("ian låter nästan 'jen'");
+  if (ASP[ini]) traps.push(T("Aspirated: breathe out strongly"));
+  if (UNASP[ini]) traps.push(T("Unaspirated: no puff of air"));
+  if (["j","q","x","y"].includes(ini) && fin.startsWith("u")) traps.push(T("u after {i} is pronounced ü", { i: ini }));
+  if (ini === "q") traps.push(T("q is not kw"));
+  if (ini === "x") traps.push(T("x is not ks"));
+  if (ini === "c") traps.push(T("c is ts + puff"));
+  if (["zh","ch","sh","r","z","c","s"].includes(ini) && fin === "i") traps.push(T("i after {i} is a buzzing sound, not i", { i: ini }));
+  if (fin === "e") traps.push(T("e is a sound far back in the mouth (ɤ), not English e"));
+  if (/ng$/.test(fin)) traps.push(T("-ng: close with the back of the tongue, as in 'long'"));
+  else if (/n$/.test(fin)) traps.push(T("-n: close with the tongue tip at the front"));
+  if (fin === "ian") traps.push(T("ian sounds almost like 'yen'"));
   if (fin === "ui") traps.push("ui = uei");
   if (fin === "iu") traps.push("iu = iou");
   if (fin === "un" && !["j","q","x","y"].includes(ini)) traps.push("un = uen");
-  if (fin === "ong") traps.push("ong: o mot u, inte svenskt å");
-  if (fin === "eng") traps.push("eng: e som i 'the', inte svenskt e");
-  if (tone === 3) traps.push("Tredje ton: oftast bara låg, inte uppåt");
-  if (tone === 5) traps.push("Neutral ton: kort och lätt");
-  return { ini, fin, iniKind: (INI_INFO[ini] || ["", ""])[0], iniTip: (INI_INFO[ini] || ["", ""])[1], traps };
+  if (fin === "ong") traps.push(T("ong: o toward u, rounded"));
+  if (fin === "eng") traps.push(T("eng: e as in 'the', not as in 'bed'"));
+  if (tone === 3) traps.push(T("Third tone: usually just low, not rising"));
+  if (tone === 5) traps.push(T("Neutral tone: short and light"));
+  const inf = INI_INFO[ini] || ["", ""];
+  return { ini, fin, iniKind: inf[0] ? T(inf[0]) : "", iniTip: inf[1] ? T(inf[1]) : "", traps };
 }
 // Tonsandhi: returnerar uttalade toner
 function sandhi(syls, hanzi) {
@@ -104,14 +105,14 @@ function sandhi(syls, hanzi) {
   const notes = [];
   for (let i = 0; i < t.length - 1; i++) {
     const c = chars[i];
-    if (c === "不" && syls[i].syl === "bu" && t[i] === 4 && syls[i + 1].tone === 4) { t[i] = 2; notes.push("不 före fjärde ton uttalas bú"); }
+    if (c === "不" && syls[i].syl === "bu" && t[i] === 4 && syls[i + 1].tone === 4) { t[i] = 2; notes.push(T("不 before a fourth tone is pronounced bú")); }
     else if (c === "一" && syls[i].syl === "yi" && t[i] === 1) {
-      if (syls[i + 1].tone === 4) { t[i] = 2; notes.push("一 före fjärde ton uttalas yí"); }
-      else if ([1, 2, 3].includes(syls[i + 1].tone)) { t[i] = 4; notes.push("一 före ton 1–3 uttalas yì"); }
+      if (syls[i + 1].tone === 4) { t[i] = 2; notes.push(T("一 before a fourth tone is pronounced yí")); }
+      else if ([1, 2, 3].includes(syls[i + 1].tone)) { t[i] = 4; notes.push(T("一 before tones 1–3 is pronounced yì")); }
     }
   }
-  // 3+3: vänster blir 2 (från höger i kedjor förenklat)
-  for (let i = t.length - 2; i >= 0; i--) if (syls[i].tone === 3 && t[i + 1] === 3 && syls[i + 1].tone === 3) { t[i] = 2; notes.push("Två tredje toner i rad: den första uttalas som andra ton"); }
+  // 3+3: the left one becomes 2 (simplified, from the right in chains)
+  for (let i = t.length - 2; i >= 0; i--) if (syls[i].tone === 3 && t[i + 1] === 3 && syls[i + 1].tone === 3) { t[i] = 2; notes.push(T("Two third tones in a row: the first is pronounced as a second tone")); }
   return { tones: t, notes: [...new Set(notes)] };
 }
 
@@ -193,9 +194,9 @@ const st = (f, ref) => 12 * Math.log2(f / ref);
 // x: Float32Array 16 kHz. nSyl: förväntat antal stavelser (kan vara 0 = okänt)
 function analyze(x, nSyl) {
   const F = frames(x); const n = F.n;
-  if (n < 10) return { ok: false, reason: "För kort inspelning." };
+  if (n < 10) return { ok: false, reason: T("Recording too short.") };
   const floor = pct(F.db, 0.1), peak = pct(F.db, 0.98);
-  if (peak - floor < 15) return { ok: false, reason: "Hör nästan inget tal. Prata närmare mikrofonen." };
+  if (peak - floor < 15) return { ok: false, reason: T("Hardly any speech heard. Speak closer to the microphone.") };
   const actTh = floor + Math.max(10, (peak - floor) * 0.25);
   const active = new Uint8Array(n), voiced = new Uint8Array(n);
   for (let i = 0; i < n; i++) { active[i] = F.db[i] > actTh ? 1 : 0; voiced[i] = active[i] && F.f0[i] > 0 && F.ap[i] < 0.3 ? 1 : 0; }
@@ -208,7 +209,7 @@ function analyze(x, nSyl) {
   let runs = [];
   for (let i = 0; i < n;) { if (!voiced[i]) { i++; continue; } let j = i; while (j < n && voiced[j]) j++; runs.push([i, j]); i = j; }
   runs = mergeRuns(runs, 4).filter(r => r[1] - r[0] >= 5);
-  if (!runs.length) return { ok: false, reason: "Hittade ingen tonande röst. Försök igen lite högre." };
+  if (!runs.length) return { ok: false, reason: T("No voiced speech found. Try again a little louder.") };
   if (nSyl > 0) {
     let guard = 0;
     while (runs.length > nSyl && guard++ < 50) { // slå ihop minsta glipan
