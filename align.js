@@ -58,9 +58,9 @@ function viterbi(lp, T, V, seq) {
   for (let t = T - 1; t >= 0; t--) { path[t] = s; s -= bp[t * S + s]; }
   return path;
 }
-function loadScript(src) { return new Promise((res, rej) => { const e = document.createElement("script"); e.src = src; e.onload = res; e.onerror = () => rej(new Error("kunde inte ladda " + src)); document.head.append(e); }); }
+function loadScript(src) { return new Promise((res, rej) => { const e = document.createElement("script"); e.src = src; e.onload = res; e.onerror = () => rej(new Error("could not load " + src)); document.head.append(e); }); }
 async function fetchPart(url, onBytes) {
-  const r = await fetch(url); if (!r.ok) throw new Error("modellen saknas (" + r.status + ")");
+  const r = await fetch(url); if (!r.ok) throw new Error("model missing (" + r.status + ")");
   if (!r.body || !r.body.getReader) { const b = await r.arrayBuffer(); onBytes(b.byteLength); return new Uint8Array(b); }
   const rd = r.body.getReader(), chunks = []; let n = 0;
   for (;;) { const { done, value } = await rd.read(); if (done) break; chunks.push(value); n += value.length; onBytes(value.length); }

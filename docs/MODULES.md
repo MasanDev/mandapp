@@ -1,0 +1,66 @@
+# Modules
+
+Every part of Mandapp registers itself with `Mandapp.modules` (`core/modules.js`). The tab bar, the router and the cards on
+the Shadow start screen are built from that registry. The built-in parts (Shadow, Topic, Review, Words) are registered at the
+end of the main script in `index.html`; new parts live in their own file.
+
+## Adding an exercise
+
+1. Create `modules/<name>.js`.
+2. Add `<script src="modules/<name>.js"></script>` at the end of `index.html` (after the main script).
+3. Add the file to `FILES` in `sw.js` and bump the cache version `C`.
+
+```js
+(function () {
+  "use strict";
+  Mandapp.modules.register({
+    id: "idiom",                                     // unique id
+    tab: { label: "Idiom", icon: "成", order: 50 },   // optional: own tab in the bottom bar (order: Shadow 10, Topic 20, Review 30, Words 40)
+    views: [{                                         // pages, opened with #<view id>
+      id: "idiom", title: "Idiom of the day",
+      tab: "idiom",                                   // which tab is highlighted (default: the module's own tab, if any)
+      focus: false,                                   // true hides the header (full-screen exercise)
+      render(el, qs, ctx) { el.replaceChildren(ctx.h("p", null, "Hello")); }   // el = <section id="v-idiom">, created on first use
+    }],
+    home: { order: 20, render(el, ctx) { /* append a card to el, or return false to show nothing */ } },
+    activities: [{ type: "idiom", label: "Learn an idiom", unit: "idioms" }],   // counted per day, for weekly goals
+    init(ctx) { /* runs once when storage is ready */ }
+  });
+  I18N.add("zh", { "Idiom": "成语", "Idiom of the day": "每日成语", "Hello": "你好" });   // the module's own strings
+})();
+```
+
+`render` runs every time the view is shown (also after a language change), so it should draw from state, not append.
+
+## The context object (`ctx`, also `Mandapp.app`)
+
+| Name | What it is |
+|---|---|
+| `h(tag, attrs, ...children)` | creates an element (`class`, `onclick`, `style` … as attributes) |
+| `$(selector)`, `toast(text)`, `openSheet(contentElement)`, `closeSheet()` | UI helpers |
+| `profile()`, `saveProfile(p)` | the learner profile: `level`, `placement`, `minutesPerDay`, `daysPerWeek`, `focus`, `goals`, `goalDate`, `interests`, `newPerDay` |
+| `words()` | all word cards (`hanzi`, `pinyin`, `en`, `card` (FSRS), `hsk` …) |
+| `hsk()` | `{ word: HSK level 1–6 }` |
+| `loadDict()`, `lookup(w)`, `bestEntry(w)`, `cleanDefs(defs)` | CC-CEDICT dictionary |
+| `segment(text)`, `pinyinNode(p)`, `pinyinText(p)`, `zhText(text)` | Chinese text helpers |
+| `speak(text)`, `speakBtn(text)` | read aloud with the device voice |
+| `hasClaude()`, `claude(prompt, { modelTier })` | Claude with the learner's key; answers JSON. `modelTier`: `quick`, `default`, `complex` |
+| `sampleMsg(error)` | a readable error message for a failed Claude call |
+| `profileSummary()`, `explainIn()` | text to put in prompts: the learner, and the language explanations should be in |
+| `kv` | a small IndexedDB key/value store: `await kv.get(key)`, `await kv.set(key, value)` (prefix keys with the module id) |
+| `dayKey()`, `fmtIvl(ms)` | dates |
+| `SK()` | the shadow part: `sentences()` (native sentences), `audio(item)` (Blob), `whenReady()`, `startTopic(words, title)`, `show(view)` |
+
+## Activity log
+
+`Mandapp.activity.record(type, n = 1)` counts what the learner did today (stored in localStorage, kept 400 days).
+`Mandapp.activity.thisWeek()` returns `{ type: count }` for the current week (Monday–Sunday), `since(date)` for any period
+and `all()` the whole log. The built-in types are `shadow`, `listen`, `tonepairs`, `readText`, `review` and `newWord`.
+Weekly goals on the start screen (next step) are built from these counts.
+
+## Language
+
+Write all text in English. Text passed to `h()` or written in HTML is translated automatically when the whole text node is a
+key in the dictionary. Text built from parts needs a template: `t("Added {w}", { w })`, and plurals `t.n("{n} word", "{n} words", n)`.
+Add the Chinese strings with `I18N.add("zh", {...})`. `I18N.lang()` is the current language, and the `langchange` event fires
+when it changes. Elements with `data-noi18n` are never translated (use it for user content).

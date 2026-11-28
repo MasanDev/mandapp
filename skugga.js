@@ -1,11 +1,16 @@
-/* Skugga: skuggning inne i Mandapp. Laddas av index.html. Allt ligger i en egen funktion så att namnen inte krockar med huvudappen. */
+/* Shadow: shadowing inside Mandapp. Loaded by index.html. Everything lives in its own function so that names do not clash with the main app.
+   Texts are English and go through T() (core/i18n.js); the Chinese dictionary is lang/zh.js. */
 (function () {
 "use strict";
+const T = (s, v) => (window.t ? window.t(s, v) : s); T.n = (a, b, n, v) => (window.t ? window.t.n(a, b, n, v) : (n === 1 ? a : b));
+// voice labels in the audio packs are stored in Swedish ("Röst 1: man, 21 år, Tianjin"); shown in the UI language
+const vLabel = l => !l ? "" : String(l).replace(/^Röst (\d+)/, (m, n) => T("Voice {n}", { n })).replace(/\bkvinna\b/, T("female")).replace(/\bman\b/, T("male"))
+  .replace(/(\d+(?:–\d+)?) år/, (m, a) => T("{a} yrs", { a })).replace(/\bnord\b/, T("north")).replace(/\bsyd\b/, T("south"));
 const $ = s => document.querySelector(s);
 function h(tag, attrs, ...kids) { const e = document.createElement(tag); if (attrs) for (const [k, v] of Object.entries(attrs)) { if (v == null || v === false) continue; if (k === "class") e.className = v; else if (k.startsWith("on") && typeof v === "function") e.addEventListener(k.slice(2), v); else e.setAttribute(k, v === true ? "" : v); } for (const k of kids.flat()) if (k != null && k !== false) e.append(k.nodeType ? k : String(k)); return e; }
 function toast(t) { const e = h("div", { class: "toast", role: "status" }, t); document.body.append(e); setTimeout(() => e.remove(), 2200); }
 const uid = () => "i" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-const fmt1 = v => (Math.round(v * 10) / 10).toString().replace(".", ",");
+const fmt1 = v => (Math.round(v * 10) / 10).toString();
 
 /* ---------- IndexedDB ---------- */
 const DB = {
@@ -21,11 +26,11 @@ const DB = {
 
 /* ---------- data ---------- */
 const STARTER = [
-  ["你好", "ni3 hao3", "hej"], ["谢谢", "xie4 xie5", "tack"], ["我不知道", "wo3 bu4 zhi1 dao4", "jag vet inte"],
-  ["请问，银行在哪里？", "qing3 wen4 yin2 hang2 zai4 na3 li3", "ursäkta, var ligger banken?"],
-  ["我想开一个账户", "wo3 xiang3 kai1 yi1 ge4 zhang4 hu4", "jag vill öppna ett konto"],
-  ["出租车", "chu1 zu1 che1", "taxi"], ["学习中文", "xue2 xi2 zhong1 wen2", "studera kinesiska"],
-  ["四十四", "si4 shi2 si4", "fyrtiofyra"], ["吃饭了吗？", "chi1 fan4 le5 ma5", "har du ätit?"], ["一起去", "yi1 qi3 qu4", "gå tillsammans"]
+  ["你好", "ni3 hao3", "hello"], ["谢谢", "xie4 xie5", "thank you"], ["我不知道", "wo3 bu4 zhi1 dao4", "I don't know"],
+  ["请问，银行在哪里？", "qing3 wen4 yin2 hang2 zai4 na3 li3", "excuse me, where is the bank?"],
+  ["我想开一个账户", "wo3 xiang3 kai1 yi1 ge4 zhang4 hu4", "I'd like to open an account"],
+  ["出租车", "chu1 zu1 che1", "taxi"], ["学习中文", "xue2 xi2 zhong1 wen2", "study Chinese"],
+  ["四十四", "si4 shi2 si4", "forty-four"], ["吃饭了吗？", "chi1 fan4 le5 ma5", "have you eaten?"], ["一起去", "yi1 qi3 qu4", "go together"]
 ];
 let ITEMS = [], CUR = null;
 async function loadItems() {
@@ -44,27 +49,27 @@ function pickVoice() { try { const v = speechSynthesis.getVoices(); zhVoice = v.
 if ("speechSynthesis" in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
 function speak(t, rate) { return new Promise(res => { try { const u = new SpeechSynthesisUtterance(t); u.lang = "zh-CN"; if (zhVoice) u.voice = zhVoice; u.rate = rate || 0.85; u.onend = res; u.onerror = res; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch { res(); } }); }
 
-/* ---------- pinyin-rendering ---------- */
-function pyNode(syls, tones) { const w = h("span"); syls.forEach((s, i) => { if (i) w.append(" "); const t = tones ? tones[i] : s.tone; w.append(h("span", { class: "t" + s.tone }, MA.marked(s.syl, s.tone)), tones && t !== s.tone ? h("sup", { class: "t" + t, title: "uttalas med ton " + t }, "→" + t) : ""); }); return w; }
+/* ---------- pinyin rendering ---------- */
+function pyNode(syls, tones) { const w = h("span"); syls.forEach((s, i) => { if (i) w.append(" "); const t = tones ? tones[i] : s.tone; w.append(h("span", { class: "t" + s.tone }, MA.marked(s.syl, s.tone)), tones && t !== s.tone ? h("sup", { class: "t" + t, title: T("pronounced with tone {n}", { n: t }) }, "→" + t) : ""); }); return w; }
 
-/* ---------- ÖVA ---------- */
+/* ---------- PRACTICE ---------- */
 const audioEl = new Audio(); audioEl.preload = "auto"; let audioUrl = null;
 const AB = { a: null, b: null, loop: false };
-// Röster ur AISHELL-3 (audio/aishell.json). VOICE = "sel" (alla som passar filtret), "all" eller ett talar-id.
+// Voices from AISHELL-3 (audio/aishell.json). VOICE = "sel" (all that fit the filter), "all" or a speaker id.
 let VOICES = []; let VOICE = "sel"; try { VOICE = localStorage.getItem("studio-voice") || "sel"; } catch { }
 let GEN = "any", ACC = "any"; try { GEN = localStorage.getItem("studio-gen") || "any"; ACC = localStorage.getItem("studio-acc") || "any"; } catch { }
 const voiceList = () => VOICES.filter(v => (GEN === "any" || !v.gender || v.gender === GEN) && (ACC === "any" || !v.accent || v.accent === ACC));
 function voiceOk(i) {
   if (!VOICES.length || VOICE === "all") return true;
-  if (!isSentence(i)) return true; // enstaka ord har en egen inläsare (audio-cmn)
+  if (!isSentence(i)) return true; // single words have their own reader (audio-cmn)
   return VOICE === "sel" ? voiceList().some(v => v.speaker === i.speaker) : i.speaker === VOICE;
 }
 const practiceItems = () => ITEMS.filter(i => (i.audio || i.audioPath) && voiceOk(i));
 function voiceLabel() {
-  const g = { any: "", male: "Man", female: "Kvinna" }[GEN], a = { any: "", north: "Nord", south: "Syd" }[ACC];
-  if (VOICE === "all") return "Alla röster";
-  const v = VOICES.find(x => x.speaker === VOICE); if (v) return v.label.split(":")[0];
-  return [g, a].filter(Boolean).join(" · ") || "Alla röster";
+  const g = { any: "", male: "Male", female: "Female" }[GEN], a = { any: "", north: "North", south: "South" }[ACC];
+  if (VOICE === "all") return T("All voices");
+  const v = VOICES.find(x => x.speaker === VOICE); if (v) return vLabel(v.label).split(":")[0];
+  return [g, a].filter(Boolean).map(x => T(x)).join(" · ") || T("All voices");
 }
 function renderVoiceSel() {
   const L = voiceList();
@@ -78,17 +83,17 @@ function openVoiceSheet() {
   const draw = () => {
     const L = voiceList(); const tot = L.reduce((a, v) => a + v.n, 0);
     box.replaceChildren(
-      h("h2", { style: "margin:0" }, "Röster"),
-      seg([["any", "Alla"], ["male", "Män"], ["female", "Kvinnor"]], GEN, v => { GEN = v; try { localStorage.setItem("studio-gen", v); } catch { } }),
-      seg([["any", "Båda"], ["north", "Nord"], ["south", "Syd"]], ACC, v => { ACC = v; try { localStorage.setItem("studio-acc", v); } catch { } }),
+      h("h2", { style: "margin:0" }, "Voices"),
+      seg([["any", "All"], ["male", "Men"], ["female", "Women"]], GEN, v => { GEN = v; try { localStorage.setItem("studio-gen", v); } catch { } }),
+      seg([["any", "Both"], ["north", "North"], ["south", "South"]], ACC, v => { ACC = v; try { localStorage.setItem("studio-acc", v); } catch { } }),
       h("div", null,
-        vrow("sel", "Alla som passar", L.length + " röster · " + tot + " meningar · växlar per mening"),
-        L.map(v => vrow(v.speaker, v.label.split(":")[0], (v.label.split(":")[1] || "").trim() + " · " + v.n + " meningar", v)),
-        vrow("all", "Alla inspelningar", "blandade röster, även utan uppgift om kön och accent")),
-      h("button", { class: "btn primary block", type: "button", onclick: () => { closeSheet(); } }, "Klar"));
+        vrow("sel", T("All that fit"), T("{v} voices · {s} sentences · changes per sentence", { v: L.length, s: tot })),
+        L.map(v => vrow(v.speaker, vLabel(v.label).split(":")[0], (vLabel(v.label).split(":")[1] || "").trim() + " · " + T.n("{n} sentence", "{n} sentences", v.n), v)),
+        vrow("all", T("All recordings"), T("mixed voices, also without information on gender and accent"))),
+      h("button", { class: "btn primary block", type: "button", onclick: () => { closeSheet(); } }, "Done"));
   };
   const vrow = (id, title, sub, v) => h("div", { class: "vrow" + (VOICE === id ? " sel" : "") },
-    v ? h("button", { class: "pl", type: "button", "aria-label": "Provlyssna " + title, onclick: () => { const it = ITEMS.find(i => i.speaker === v.speaker && i.audioPath); if (it) { prevAudio.src = it.audioPath; prevAudio.play().catch(() => { }); } } }, "▶") : h("span", { class: "pl" }, "∗"),
+    v ? h("button", { class: "pl", type: "button", "aria-label": T("Preview {v}", { v: title }), onclick: () => { const it = ITEMS.find(i => i.speaker === v.speaker && i.audioPath); if (it) { prevAudio.src = it.audioPath; prevAudio.play().catch(() => { }); } } }, "▶") : h("span", { class: "pl" }, "∗"),
     h("button", { type: "button", style: "all:unset;cursor:pointer;min-width:0", onclick: () => { setVoice(id); draw(); } }, h("b", null, title), h("small", null, sub)),
     h("span", { class: "chk" }, VOICE === id ? "✓" : ""));
   draw(); openSheet(box);
@@ -103,20 +108,20 @@ function setVoice(v) {
 function renderItemSel() {
   const P = practiceItems(); const list = CUR && !CUR.audio ? [CUR, ...P] : P;
   const isSent = it => [...it.zh].filter(c => /[\u3400-\u9fff]/.test(c)).length > 4 || /[，。！？、,.!?]/.test(it.zh);
-  const opt = it => h("option", { value: it.id }, it.zh + (it.audio || it.audioPath ? "" : " (saknar native)"));
+  const opt = it => h("option", { value: it.id }, it.zh + (it.audio || it.audioPath ? "" : " " + T("(no native)")));
   const sent = list.filter(isSent), words = list.filter(it => !isSent(it));
-  const sel = $("#itemSel"); sel.replaceChildren(...[sent.length ? h("optgroup", { label: "Meningar (" + sent.length + ")" }, sent.map(opt)) : null, words.length ? h("optgroup", { label: "Ord (" + words.length + ")" }, words.map(opt)) : null].filter(Boolean));
+  const sel = $("#itemSel"); sel.replaceChildren(...[sent.length ? h("optgroup", { label: T("Sentences ({n})", { n: sent.length }) }, sent.map(opt)) : null, words.length ? h("optgroup", { label: T("Words ({n})", { n: words.length }) }, words.map(opt)) : null].filter(Boolean));
   if (CUR) sel.value = CUR.id;
   $("#missNote").textContent = "";
 }
-// Lägg in alla Tatoeba-meningar med native-ljud i biblioteket (en gång), så att det finns meningar att skugga
+// Put all Tatoeba sentences with native audio in the library (once), so that there are sentences to shadow
 const SENT_PACKS = [
   { name: "tatoeba", file: "audio/tatoeba.json", dir: "audio/tatoeba/", credit: x => (x.author || "") + " " + (x.licence || "") + " " + (x.attribution || "") },
   { name: "stcmds", file: "audio/stcmds.json", dir: "audio/stcmds/", credit: () => "Free ST Chinese Mandarin Corpus (OpenSLR 38), CC BY-NC-ND 4.0" },
   { name: "rost", file: "audio/rost.json", dir: "audio/rost/", credit: x => x.voice + " · Free ST Chinese Mandarin Corpus (OpenSLR 38), CC BY-NC-ND 4.0" },
   { name: "aishell", file: "audio/aishell.json", dir: "audio/aishell/", voices: true, credit: x => x.voice + " · AISHELL-3 (OpenSLR 93), Apache 2.0" }
 ];
-// Lägg in alla meningar med native-ljud i biblioteket. Ljudet hämtas först när meningen öppnas.
+// Put all sentences with native audio in the library. The audio is fetched when the sentence is opened.
 async function seedSentences() {
   let n = 0; const have = new Set(ITEMS.map(i => i.zh)); const byZh = new Map(ITEMS.map(i => [i.zh, i]));
   for (const P of SENT_PACKS) {
@@ -126,7 +131,7 @@ async function seedSentences() {
     const key = "seeded-" + P.name + "-" + pack.length; if (!pack.length || await DB.get("kv", key)) continue;
     for (const x of pack) {
       if (P.voices && have.has(x.zh)) { const old = byZh.get(x.zh); if (old && old.source !== P.name) { Object.assign(old, { audio: null, audioPath: P.dir + x.audio, speaker: x.speaker, voice: x.voice, source: P.name, credit: P.credit(x) }); await DB.put("items", old); n++; } continue; }
-      if (have.has(x.zh)) continue; have.add(x.zh); const it = { id: uid(), zh: x.zh, pinyin: x.pinyin, sv: x.sv || x.en || "", audio: null, audioPath: P.dir + x.audio, added: Date.now() + n, source: P.name, credit: P.credit(x), speaker: x.speaker || null, voice: x.voice || null }; await DB.put("items", it); byZh.set(x.zh, it); n++; }
+      if (have.has(x.zh)) continue; have.add(x.zh); const it = { id: uid(), zh: x.zh, pinyin: x.pinyin, sv: x.en || x.sv || "", audio: null, audioPath: P.dir + x.audio, added: Date.now() + n, source: P.name, credit: P.credit(x), speaker: x.speaker || null, voice: x.voice || null }; await DB.put("items", it); byZh.set(x.zh, it); n++; }
     await DB.put("kv", true, key);
   }
   if (n) await loadItems(); return n;
@@ -143,57 +148,57 @@ async function fillNative() {
 }
 async function selectItem(id) {
   CUR = ITEMS.find(i => i.id === id) || practiceItems()[0] || ITEMS[0] || null;
-  if (CUR && !CUR.audio && CUR.audioPath) { $("#recNote").textContent = "Hämtar native…"; await ensureAudio(CUR); }
+  if (CUR && !CUR.audio && CUR.audioPath) { $("#recNote").textContent = T("Getting native…"); await ensureAudio(CUR); }
   try { localStorage.setItem("studio-cur", CUR ? CUR.id : ""); } catch { }
   renderItemSel(); renderItem();
 }
 function renderItem() {
   $("#result").replaceChildren(); TAKES.length = 0; TAKE_SEL = -1; NATIVE = null; renderTakes(); drawMimic(); AB.a = AB.b = null; AB.loop = false; $("#loopBtn").classList.remove("on"); updAB();
-  if (!CUR) { $("#oZh").textContent = "Biblioteket är tomt"; $("#oPy").textContent = ""; $("#oSv").textContent = ""; $("#breakdown").replaceChildren(); $("#modelRow").replaceChildren(); return; }
+  if (!CUR) { $("#oZh").textContent = T("The library is empty"); $("#oPy").textContent = ""; $("#oSv").textContent = ""; $("#breakdown").replaceChildren(); $("#modelRow").replaceChildren(); return; }
   const syls = itemSyls(CUR); const sd = MA.sandhi(syls, CUR.zh);
-  $("#oZh").textContent = CUR.zh; $("#oPy").replaceChildren(pyNode(syls, sd.tones)); $("#oSv").textContent = CUR.sv || ""; $("#oVoice").textContent = CUR.voice || "";
+  $("#oZh").textContent = CUR.zh; $("#oPy").replaceChildren(pyNode(syls, sd.tones)); $("#oSv").textContent = CUR.sv || ""; $("#oVoice").textContent = vLabel(CUR.voice);
   // breakdown
-  const tb = h("table", null, h("thead", null, h("tr", null, h("th", null, "Stavelse"), h("th", null, "Initial"), h("th", null, "Final"), h("th", null, "Ton"))));
+  const tb = h("table", null, h("thead", null, h("tr", null, h("th", null, "Syllable"), h("th", null, "Initial"), h("th", null, "Final"), h("th", null, "Tone"))));
   const body = h("tbody"); const chars = [...CUR.zh].filter(c => /[㐀-鿿]/.test(c));
   syls.forEach((s, i) => {
     const info = MA.sylInfo(s.syl, sd.tones[i]);
     body.append(h("tr", null,
       h("td", null, h("span", { class: "zh" }, chars[i] || ""), " ", h("span", { class: "mono t" + s.tone }, MA.marked(s.syl, s.tone))),
-      h("td", null, h("b", { class: "mono" }, info.ini || "–"), h("div", { class: "note" }, info.iniKind)),
+      h("td", null, h("b", { class: "mono" }, info.ini || "–"), h("div", { class: "note" }, info.iniKind ? T(info.iniKind) : "")),
       h("td", null, h("b", { class: "mono" }, info.fin.replace(/v/g, "ü"))),
-      h("td", null, h("span", { class: "t" + sd.tones[i] }, sd.tones[i] === 5 ? "neutral" : sd.tones[i]), sd.tones[i] !== s.tone ? h("div", { class: "note" }, "(skrivs " + s.tone + ")") : null)));
-    if (info.traps.length || info.iniTip) body.append(h("tr", null, h("td", { colspan: 4, style: "border-bottom:1px solid var(--line);padding-top:0" }, info.iniTip ? h("div", { class: "note" }, info.ini + ": " + info.iniTip) : null, info.traps.map(t => h("span", { class: "tag warn" }, t)))));
+      h("td", null, h("span", { class: "t" + sd.tones[i] }, sd.tones[i] === 5 ? T("neutral") : sd.tones[i]), sd.tones[i] !== s.tone ? h("div", { class: "note" }, T("(written {n})", { n: s.tone })) : null)));
+    if (info.traps.length || info.iniTip) body.append(h("tr", null, h("td", { colspan: 4, style: "border-bottom:1px solid var(--line);padding-top:0" }, info.iniTip ? h("div", { class: "note" }, info.ini + ": " + T(info.iniTip)) : null, info.traps.map(x => h("span", { class: "tag warn" }, T(x))))));
   });
   tb.append(body);
   const box = $("#breakdown"); box.replaceChildren(tb);
-  if (sd.notes.length) box.append(h("div", { class: "note", style: "margin-top:6px" }, "Tonsandhi: " + sd.notes.join(". ") + "."));
-  if (syls.length !== chars.length && chars.length) box.append(h("div", { class: "banner", style: "margin-top:6px" }, "Antalet stavelser i pinyin (" + syls.length + ") stämmer inte med antalet tecken (" + chars.length + "). Rätta pinyin i biblioteket."));
+  if (sd.notes.length) box.append(h("div", { class: "note", style: "margin-top:6px" }, T("Tone sandhi:") + " " + sd.notes.map(x => T(x)).join(". ") + "."));
+  if (syls.length !== chars.length && chars.length) box.append(h("div", { class: "banner", style: "margin-top:6px" }, T("The number of syllables in the pinyin ({a}) does not match the number of characters ({b}). Fix the pinyin in the library.", { a: syls.length, b: chars.length })));
   // model
   const mr = $("#modelRow"); mr.replaceChildren();
   if (audioUrl) { URL.revokeObjectURL(audioUrl); audioUrl = null; }
   if (CUR.audio) {
     audioUrl = URL.createObjectURL(CUR.audio); audioEl.src = audioUrl;
     mr.append(h("button", { class: "btn primary", onclick: playModel }, "▶ Native"), h("button", { class: "btn", onclick: () => { audioEl.pause(); } }, "■"));
-    $("#modelNote").textContent = "Riktig inspelning. Tonkurvan jämförs med den.";
+    $("#modelNote").textContent = T("Real recording. The pitch curve is compared with it.");
     nativeTrack(CUR);
   } else {
     audioEl.removeAttribute("src");
     tryNativeAudio(CUR);
-    $("#modelNote").textContent = "Den här frasen saknar native-inspelning. Välj en ljudfil eller låt en kinesisktalande spela in den.";
-    const fi = h("input", { type: "file", accept: "audio/*,video/*", hidden: true }); fi.onchange = async () => { const f = fi.files[0]; if (!f) return; CUR.audio = f; await DB.put("items", CUR); await loadItems(); toast("Native sparad"); renderItemSel(); renderItem(); };
-    mr.append(h("label", { class: "btn primary" }, "Välj native-ljudfil", fi));
+    $("#modelNote").textContent = T("This phrase has no native recording. Choose an audio file or let a Chinese speaker record it.");
+    const fi = h("input", { type: "file", accept: "audio/*,video/*", hidden: true }); fi.onchange = async () => { const f = fi.files[0]; if (!f) return; CUR.audio = f; await DB.put("items", CUR); await loadItems(); toast(T("Native saved")); renderItemSel(); renderItem(); };
+    mr.append(h("label", { class: "btn primary" }, "Choose a native audio file", fi));
     $("#modelBox").open = true;
   }
-  mr.append(h("button", { class: "btn", onclick: () => recordModel() }, "● Spela in native"));
+  mr.append(h("button", { class: "btn", onclick: () => recordModel() }, "● Record native"));
   $("#recBtn").disabled = !CUR.audio && !CONT.on; $("#playNative").disabled = !CUR.audio; $("#contBtn").disabled = !CUR.audio; $("#modeLoop").disabled = !CUR.audio;
-  $("#recNote").textContent = CUR.audio ? "Lyssna, tryck på den röda knappen och härma. Tryck igen när du är klar." : "Den här frasen saknar native-ljud. Lägg till det under Fler inställningar.";
+  $("#recNote").textContent = T(CUR.audio ? "Listen, press the red button and imitate. Press again when you are done." : "This phrase has no native audio. Add it under More settings.");
   renderHistory(); renderRelated();
 }
 function playModel() {
   if (!CUR || !CUR.audio) return;
   audioEl.playbackRate = +$("#speed").value; try { audioEl.preservesPitch = true; audioEl.webkitPreservesPitch = true; } catch { }
   if (AB.a != null) audioEl.currentTime = AB.a; else audioEl.currentTime = 0;
-  audioEl.play().catch(() => toast("Kunde inte spela upp"));
+  audioEl.play().catch(() => toast(T("Could not play")));
 }
 audioEl.addEventListener("timeupdate", () => { if (AB.loop && AB.b != null && audioEl.currentTime >= AB.b) { audioEl.currentTime = AB.a || 0; } });
 audioEl.addEventListener("ended", () => { if (AB.loop) { audioEl.currentTime = AB.a || 0; audioEl.play(); } });
@@ -203,7 +208,7 @@ $("#loopBtn").onclick = () => { AB.loop = !AB.loop; $("#loopBtn").classList.togg
 function updAB() { $("#abInfo").textContent = (AB.a != null ? "A " + fmt1(AB.a) + " s " : "") + (AB.b != null ? "B " + fmt1(AB.b) + " s" : ""); }
 $("#speed").onchange = () => setSpeed($("#speed").value);
 
-/* ---------- inspelning ---------- */
+/* ---------- recording ---------- */
 const REC = { on: false, stream: null, mr: null, chunks: [], ac: null, an: null, raf: 0, live: [], t0: 0, target: "user" };
 async function getStream() {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error("nomic");
@@ -211,7 +216,7 @@ async function getStream() {
 }
 async function startRec(target) {
   if (REC.on) return;
-  try { REC.stream = await getStream(); } catch (e) { $("#recNote").textContent = "Fick inte tillgång till mikrofonen. Tillåt mikrofon för den här sidan i webbläsarens inställningar."; return; }
+  try { REC.stream = await getStream(); } catch (e) { $("#recNote").textContent = T("Could not access the microphone. Allow the microphone for this page in the browser settings."); return; }
   REC.target = target; REC.chunks = []; REC.live = []; REC.on = true; REC.t0 = performance.now();
   const types = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm", "audio/ogg"]; const mt = types.find(t => window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t));
   REC.mr = new MediaRecorder(REC.stream, mt ? { mimeType: mt } : undefined);
@@ -233,8 +238,8 @@ async function startRec(target) {
     if (performance.now() - REC.t0 > 30000) stopRec();
   };
   loop();
-  const btn = $("#recBtn"); btn.classList.add("live"); btn.setAttribute("aria-label", "Stoppa inspelningen");
-  $("#recNote").textContent = target === "model" ? "Spelar in native… låt en kinesisktalande säga frasen tydligt." : "Spelar in… säg frasen.";
+  const btn = $("#recBtn"); btn.classList.add("live"); btn.setAttribute("aria-label", T("Stop recording"));
+  $("#recNote").textContent = T(target === "model" ? "Recording native… let a Chinese speaker say the phrase clearly." : "Recording… say the phrase.");
   if (target === "user" && $("#withModel").checked && CUR.audio) playModel();
 }
 function stopRec() {
@@ -242,24 +247,24 @@ function stopRec() {
   try { REC.mr.stop(); } catch { }
   setTimeout(() => beep("stop"), 60);
   REC.stream.getTracks().forEach(t => t.stop()); try { REC.ac.close(); } catch { }
-  const btn = $("#recBtn"); btn.classList.remove("live"); btn.setAttribute("aria-label", "Spela in");
+  const btn = $("#recBtn"); btn.classList.remove("live"); btn.setAttribute("aria-label", T("Record"));
 }
 $("#recBtn").onclick = () => { if (CONT.on) { contStop(); return; } if (!CUR) return; audioEl.pause(); meEl.pause(); REC.on ? stopRec() : startRec("user"); };
 function recordModel() { if (REC.on) return; if (!CUR) return; startRec("model"); }
 async function onRecStop() {
   const blob = new Blob(REC.chunks, { type: (REC.mr && REC.mr.mimeType) || "audio/webm" });
-  if (blob.size < 1000) { $("#recNote").textContent = "Inspelningen blev tom. Försök igen."; return; }
+  if (blob.size < 1000) { $("#recNote").textContent = T("The recording was empty. Try again."); return; }
   if (REC.target === "model") {
-    CUR.audio = blob; await DB.put("items", CUR); toast("Native sparad"); renderItemSel(); renderItem(); $("#recNote").textContent = "Native-inspelningen är sparad. Spela nu in dig själv."; return;
+    CUR.audio = blob; await DB.put("items", CUR); toast(T("Native saved")); renderItemSel(); renderItem(); $("#recNote").textContent = T("The native recording is saved. Now record yourself."); return;
   }
   try {
     const x = await MA.toMono16k(await blob.arrayBuffer());
     const take = await addTake(blob, x);
-    if (!take) { $("#recNote").textContent = "Hörde nästan inget. Prata närmare mikrofonen."; return; }
-    $("#recNote").textContent = "Försök " + take.n + ". Lyssna, jämför och spela in igen.";
-  } catch (e) { console.error(e); $("#recNote").textContent = "Kunde inte läsa ljudet (" + (e.message || e) + ")."; }
+    if (!take) { $("#recNote").textContent = T("Heard almost nothing. Speak closer to the microphone."); return; }
+    $("#recNote").textContent = T("Take {n}. Listen, compare and record again.", { n: take.n });
+  } catch (e) { console.error(e); $("#recNote").textContent = T("Could not read the audio ({e}).", { e: e.message || e }); }
 }
-/* ---------- pip ---------- */
+/* ---------- beep ---------- */
 let BEEPAC = null;
 function beep(kind) {
   try {
@@ -287,13 +292,13 @@ function wavBlob(f32, sr) {
   return new Blob([buf], { type: "audio/wav" });
 }
 
-/* ---------- kontinuerligt läge ---------- */
+/* ---------- continuous mode ---------- */
 const CONT = { gen: 0, on: false, stream: null, ac: null, proc: null, state: "off", pre: [], cur: [], floor: -60, loud: 0, quiet: 0, live: [], sr: 48000 };
 function contStatus(t) { const e = $("#contNote"); e.textContent = t; e.hidden = !CONT.on; }
 function setModeUi() { $("#modeMan").classList.toggle("on", !CONT.on); $("#modeLoop").classList.toggle("on", CONT.on); $("#recBtn").classList.toggle("live", CONT.on || REC.on); }
 async function contStart() {
   if (REC.on) stopRec();
-  try { CONT.stream = await getStream(); } catch { contStatus("Fick inte tillgång till mikrofonen."); return; }
+  try { CONT.stream = await getStream(); } catch { contStatus(T("Could not access the microphone.")); return; }
   const AC = window.AudioContext || window.webkitAudioContext; CONT.ac = new AC(); CONT.sr = CONT.ac.sampleRate;
   const src = CONT.ac.createMediaStreamSource(CONT.stream);
   CONT.proc = CONT.ac.createScriptProcessor(2048, 1, 1); const mute = CONT.ac.createGain(); mute.gain.value = 0;
@@ -301,12 +306,12 @@ async function contStart() {
   CONT.on = true; CONT.pre = []; CONT.cur = []; CONT.floor = -55; CONT.state = "idle";
   CONT.gen++;
   CONT.proc.onaudioprocess = e => contFrame(e.inputBuffer.getChannelData(0));
-  $("#recBtn").disabled = false; $("#recBtn").setAttribute("aria-label", "Stoppa loopen"); setModeUi();
+  $("#recBtn").disabled = false; $("#recBtn").setAttribute("aria-label", T("Stop the loop")); setModeUi();
   contCycle();
 }
 function contStop() {
   CONT.gen++; CONT.on = false; CONT.state = "off";
-  audioEl.pause(); meEl.pause(); $("#recBtn").setAttribute("aria-label", "Spela in");
+  audioEl.pause(); meEl.pause(); $("#recBtn").setAttribute("aria-label", T("Record"));
   try { CONT.proc.disconnect(); } catch { } try { CONT.stream.getTracks().forEach(t => t.stop()); } catch { } try { CONT.ac.close(); } catch { }
   $("#recBtn").disabled = !(CUR && CUR.audio); setModeUi(); contStatus("");
 }
@@ -314,12 +319,12 @@ async function contCycle() {
   if (!CONT.on) return;
   const g = CONT.gen, live = () => CONT.on && CONT.gen === g;
   CONT.state = "busy";
-  if ($("#contNative").checked) { contStatus("Lyssna på native…"); await playNativeP(); await new Promise(r => setTimeout(r, 150)); }
+  if ($("#contNative").checked) { contStatus(T("Listen to native…")); await playNativeP(); await new Promise(r => setTimeout(r, 150)); }
   if (!live()) return;
   await beep("ready");
   if (!live()) return;
   CONT.pre = []; CONT.cur = []; CONT.loud = 0; CONT.quiet = 0; CONT.live = []; CONT.state = "idle";
-  contStatus("Redo. Prata när du vill.");
+  contStatus(T("Ready. Speak when you like."));
 }
 function contFrame(d) {
   if (!CONT.on) return;
@@ -329,7 +334,7 @@ function contFrame(d) {
   if (CONT.state === "idle") {
     CONT.floor = Math.min(-25, CONT.floor * 0.97 + Math.min(db, CONT.floor + 3) * 0.03);
     CONT.pre.push(buf); if (CONT.pre.length > 8) CONT.pre.shift();
-    if (db > CONT.floor + 14) { if (++CONT.loud >= 2) { CONT.state = "speech"; CONT.cur = CONT.pre.slice(); CONT.quiet = 0; CONT.t0 = performance.now(); contStatus("Spelar in…"); } } else CONT.loud = 0;
+    if (db > CONT.floor + 14) { if (++CONT.loud >= 2) { CONT.state = "speech"; CONT.cur = CONT.pre.slice(); CONT.quiet = 0; CONT.t0 = performance.now(); contStatus(T("Recording…")); } } else CONT.loud = 0;
   } else if (CONT.state === "speech") {
     CONT.cur.push(buf);
     const [f0, ap] = db > CONT.floor + 8 ? MA.yin(buf, 0, buf.length, CONT.sr, 70, 500) : [0, 1];
@@ -351,21 +356,21 @@ async function contFinish() {
     ab.copyToChannel(all, 0); const x = await MA.resample(ab);
     const take = await addTake(wavBlob(all, CONT.sr), x);
     if (!live()) return;
-    if (!take) { contStatus("Hörde för lite. Försök igen."); }
+    if (!take) { contStatus(T("Heard too little. Try again.")); }
     else {
-      $("#recNote").textContent = "Försök " + take.n + " (kontinuerligt).";
+      $("#recNote").textContent = T("Take {n} (continuous).", { n: take.n });
       const m = $("#contPlay").value;
       if (m === "me") await playMe(); else if (m === "both") await Promise.all([playNativeP(), playMe()]); else if (m === "seq") { await playNativeP(); await new Promise(r => setTimeout(r, 250)); await playMe(); }
       await new Promise(r => setTimeout(r, 300));
     }
-  } catch (e) { console.error(e); if (live()) contStatus("Fel: " + (e.message || e)); }
+  } catch (e) { console.error(e); if (live()) contStatus(T("Error: {e}", { e: e.message || e })); }
   if (live()) contCycle();
 }
 $("#contBtn").onclick = () => { audioEl.pause(); meEl.pause(); beep("init"); CONT.on ? contStop() : contStart(); };
 $("#modeLoop").onclick = () => { if (CONT.on) contStop(); else if (CUR && CUR.audio) $("#contBtn").click(); };
 $("#modeMan").onclick = () => { if (CONT.on) contStop(); };
 
-/* ---------- härmningsläge: kurvor och uppspelning ---------- */
+/* ---------- imitation mode: curves and playback ---------- */
 const TAKES = []; let TAKE_SEL = -1; let NATIVE = null;
 async function nativeTrack(it) {
   try { const x = await MA.toMono16k(await it.audio.arrayBuffer()); const pt = MA.pitchTrack(x); if (CUR && CUR.id === it.id && pt) { pt.x = x; NATIVE = pt; drawMimic(); if (SYL.on) runSeg(NATIVE); } } catch (e) { console.warn(e); }
@@ -374,8 +379,8 @@ function renderTakes() {
   renderTestBox();
   const row = $("#takesRow"); row.replaceChildren();
   const has = TAKE_SEL >= 0; ["#playMe", "#playBoth", "#playSeq"].forEach(s => $(s).disabled = !has);
-  $("#takeInfo").textContent = TAKES.length ? TAKES.length + " försök" : "";
-  if (TAKES.length > 1) { row.append(h("span", { class: "note" }, "Försök:")); TAKES.forEach((t, i) => row.append(h("button", { class: "chip" + (i === TAKE_SEL ? " on" : ""), onclick: () => { TAKE_SEL = i; renderTakes(); drawMimic(); } }, String(t.n)))); }
+  $("#takeInfo").textContent = TAKES.length ? T.n("{n} take", "{n} takes", TAKES.length) : "";
+  if (TAKES.length > 1) { row.append(h("span", { class: "note" }, T("Takes:"))); TAKES.forEach((t, i) => row.append(h("button", { class: "chip" + (i === TAKE_SEL ? " on" : ""), onclick: () => { TAKE_SEL = i; renderTakes(); drawMimic(); } }, String(t.n)))); }
 }
 function drawMimic(live) {
   const c = $("#live"); const { g, W, H } = setupCanvas(c); g.clearRect(0, 0, W, H);
@@ -396,9 +401,9 @@ function drawMimic(live) {
   if (live) draw(live, css("--accent"), 2.5);
   else if (take) draw(take.pt.st, css("--accent"), 3, take.pt.en);
   g.font = "11px " + css("--mono"); g.fillStyle = css("--muted");
-  if (!NATIVE && CUR && CUR.audio) g.fillText("läser native…", 6, 14);
+  if (!NATIVE && CUR && CUR.audio) g.fillText(T("reading native…"), 6, 14);
 }
-/* ---------- stavelse för stavelse (modell i webbläsaren, align.js) ---------- */
+/* ---------- syllable by syllable (model in the browser, align.js) ---------- */
 const SYL = { on: false, ready: false };
 try { SYL.on = localStorage.getItem("studio-syl") === "1"; } catch { }
 function sylNote(t) { const e = $("#sylNote"); if (e) { e.textContent = t || ""; e.hidden = !t; } }
@@ -407,12 +412,12 @@ async function runSeg(pt, x) {
   x = x || pt.x; if (!x) return;
   const syls = itemSyls(it); const tones = MA.sandhi(syls, it.zh).tones;
   try {
-    if (!SYL.ready) { const cached = await MAL.isCached(); sylNote(cached ? "Startar stavelsemodellen…" : "Laddar ner stavelsemodellen (116 MB, bara första gången)…"); await MAL.load(f => sylNote("Laddar ner stavelsemodellen: " + Math.round(f * 100) + " %")); SYL.ready = true; sylNote(""); }
+    if (!SYL.ready) { const cached = await MAL.isCached(); sylNote(T(cached ? "Starting the syllable model…" : "Downloading the syllable model (116 MB, only the first time)…")); await MAL.load(f => sylNote(T("Downloading the syllable model: {p} %", { p: Math.round(f * 100) }))); SYL.ready = true; sylNote(""); }
     const seg = await MAL.segment(x, syls, tones);
     if (CUR !== it) return;
-    if (!seg) { sylNote("Kunde inte dela upp i stavelser. Visar hela kurvan."); return; }
+    if (!seg) { sylNote(T("Could not split into syllables. Showing the whole curve.")); return; }
     seg.base = pt.startSec; pt.seg = seg; drawMimic();
-  } catch (e) { console.warn(e); sylNote("Stavelsemodellen gick inte att starta (" + (e.message || e) + ")."); }
+  } catch (e) { console.warn(e); sylNote(T("The syllable model could not start ({e}).", { e: e.message || e })); }
 }
 function setSyl(on) {
   SYL.on = on; try { localStorage.setItem("studio-syl", on ? "1" : "0"); } catch { }
@@ -452,60 +457,60 @@ function drawSylView(g, W, H, yOf, take) {
   drawSeg(NATIVE, css("--muted"), 5);
   if (take) drawSeg(take.pt, css("--accent"), 3);
 }
-/* ---------- testinspelningar: spara nu, rätta senare (gärna av en native-talare), ladda upp till GitHub ---------- */
+/* ---------- test recordings: save now, mark later (ideally by a native speaker), upload to GitHub ---------- */
 const TEST_INI = ["b","p","m","f","d","t","n","l","g","k","h","j","q","x","zh","ch","sh","r","z","c","s","y","w"];
 const testAudio = new Audio(); let TEST_OPEN = null, TEST_DEL = null;
 async function getTests() { return (await DB.get("kv", "tests")) || []; }
 async function putTests(all) { await DB.put("kv", all, "tests"); }
-const testStatus = x => x.uploaded ? "uppladdad" : x.said ? "rättad" : "ej rättad";
-function renderTestBox() { const take = TAKES[TAKE_SEL]; const b = $("#testSave"); if (!b) return; b.disabled = !CUR || !take; b.textContent = take ? "Spara försök " + take.n + " för test" : "Spela in ett försök först"; }
+const testStatus = x => T(x.uploaded ? "uploaded" : x.said ? "marked" : "not marked");
+function renderTestBox() { const take = TAKES[TAKE_SEL]; const b = $("#testSave"); if (!b) return; b.disabled = !CUR || !take; b.textContent = take ? T("Save take {n} for testing", { n: take.n }) : T("Record a take first"); }
 $("#testSave").onclick = async () => {
   const take = TAKES[TAKE_SEL]; if (!CUR || !take) return;
   const syls = itemSyls(CUR); const tones = MA.sandhi(syls, CUR.zh).tones;
   const all = await getTests();
   all.push({ id: uid(), t: Date.now(), itemId: CUR.id, zh: CUR.zh, pinyin: CUR.pinyin, syls: syls.map(s => s.syl), lexTones: syls.map(s => s.tone), expectedTones: tones, nativeAudio: CUR.audioPath || null, voice: CUR.voice || null, said: null, audio: take.blob });
-  await putTests(all); toast("Sparat. Rätta det när du vill."); renderTestList();
+  await putTests(all); toast(T("Saved. Mark it whenever you like.")); renderTestList();
 };
 function testForm(x, all) {
   if (!x.syls) { const ps = MA.parsePinyin(x.pinyin); x.syls = ps.map(s => s.syl); x.lexTones = ps.map(s => s.tone); }
   const chars = [...x.zh].filter(c => /[㐀-鿿]/.test(c)); const rows = [];
-  const tb = h("table", null, h("thead", null, h("tr", null, h("th", null, "Stavelse"), h("th", null, "Ton som sades"), h("th", null, "Initial som sades"))));
+  const tb = h("table", null, h("thead", null, h("tr", null, h("th", null, "Syllable"), h("th", null, "Tone said"), h("th", null, "Initial said"))));
   const body = h("tbody");
   x.syls.forEach((syl, i) => {
     const ini = MA.splitIF(syl).ini, et = x.expectedTones[i], prev = x.said ? x.said[i] : null;
     const tv = !prev ? "" : prev.tone == null ? "?" : prev.tone === et ? "" : String(prev.tone);
     const iv = !prev ? "" : prev.ini == null ? "?" : prev.ini === ini ? "" : prev.ini === "" ? "-" : prev.ini;
     const opt = (v, t, cur) => h("option", { value: v, selected: v === cur }, t);
-    const tSel = h("select", { "aria-label": "Ton på " + (chars[i] || syl) }, opt("", "rätt (" + et + ")", tv), [1, 2, 3, 4, 5].filter(t => t !== et).map(t => opt(String(t), t === 5 ? "neutral" : String(t), tv)), opt("?", "osäker", tv));
-    const iSel = h("select", { "aria-label": "Initial på " + (chars[i] || syl) }, opt("", "rätt (" + (ini || "–") + ")", iv), TEST_INI.filter(v => v !== ini).map(v => opt(v, v, iv)), opt("-", "ingen", iv), opt("?", "osäker", iv));
+    const tSel = h("select", { "aria-label": T("Tone of {s}", { s: chars[i] || syl }) }, opt("", T("correct ({x})", { x: et }), tv), [1, 2, 3, 4, 5].filter(t => t !== et).map(t => opt(String(t), t === 5 ? T("neutral") : String(t), tv)), opt("?", T("unsure"), tv));
+    const iSel = h("select", { "aria-label": T("Initial of {s}", { s: chars[i] || syl }) }, opt("", T("correct ({x})", { x: ini || "–" }), iv), TEST_INI.filter(v => v !== ini).map(v => opt(v, v, iv)), opt("-", T("none"), iv), opt("?", T("unsure"), iv));
     rows.push({ tSel, iSel, ini, et });
     body.append(h("tr", null, h("td", null, h("span", { class: "zh" }, chars[i] || ""), " ", h("span", { class: "mono t" + et }, MA.marked(syl, x.lexTones ? x.lexTones[i] : et))), h("td", null, tSel), h("td", null, iSel)));
   });
   tb.append(body);
   const done = h("button", { class: "btn primary", type: "button", onclick: async () => {
     x.said = rows.map(r => ({ tone: r.tSel.value === "" ? r.et : r.tSel.value === "?" ? null : +r.tSel.value, ini: r.iSel.value === "" ? r.ini : r.iSel.value === "?" ? null : r.iSel.value === "-" ? "" : r.iSel.value }));
-    x.checkedAt = Date.now(); x.uploaded = false; await putTests(all); TEST_OPEN = null; toast("Rättat"); renderTestList();
-  } }, "Klar");
-  return h("div", { class: "stack", style: "margin:6px 0 10px" }, tb, h("div", { class: "row" }, done, h("button", { class: "btn", type: "button", onclick: () => { TEST_OPEN = null; renderTestList(); } }, "Avbryt")));
+    x.checkedAt = Date.now(); x.uploaded = false; await putTests(all); TEST_OPEN = null; toast(T("Marked")); renderTestList();
+  } }, "Done");
+  return h("div", { class: "stack", style: "margin:6px 0 10px" }, tb, h("div", { class: "row" }, done, h("button", { class: "btn", type: "button", onclick: () => { TEST_OPEN = null; renderTestList(); } }, "Cancel")));
 }
 function playNativeOf(x) {
   const it = ITEMS.find(i => i.id === x.itemId);
-  if (it && it.audio) { testAudio.src = URL.createObjectURL(it.audio); } else if (x.nativeAudio) testAudio.src = x.nativeAudio; else { toast("Native saknas"); return; }
-  testAudio.play().catch(() => toast("Kunde inte spela upp"));
+  if (it && it.audio) { testAudio.src = URL.createObjectURL(it.audio); } else if (x.nativeAudio) testAudio.src = x.nativeAudio; else { toast(T("Native missing")); return; }
+  testAudio.play().catch(() => toast(T("Could not play")));
 }
 async function renderTestList() {
   const box = $("#testList"); if (!box) return; const all = await getTests();
   const nOpen = all.filter(x => !x.said).length, nUp = all.filter(x => x.said && !x.uploaded).length;
-  $("#testCount").textContent = all.length ? all.length + " sparade · " + nOpen + " ej rättade · " + nUp + " att ladda upp" : "Inga sparade än";
+  $("#testCount").textContent = all.length ? T("{a} saved · {b} not marked · {c} to upload", { a: all.length, b: nOpen, c: nUp }) : T("None saved yet");
   $("#testUpload").disabled = !nUp; $("#testExport").disabled = !all.length;
   box.replaceChildren(...all.slice().reverse().map(x => {
-    const del = h("button", { class: "chip", type: "button", onclick: async () => { if (TEST_DEL !== x.id) { TEST_DEL = x.id; renderTestList(); return; } await putTests(all.filter(y => y.id !== x.id)); TEST_DEL = null; renderTestList(); } }, TEST_DEL === x.id ? "Ta bort?" : "✕");
+    const del = h("button", { class: "chip", type: "button", onclick: async () => { if (TEST_DEL !== x.id) { TEST_DEL = x.id; renderTestList(); return; } await putTests(all.filter(y => y.id !== x.id)); TEST_DEL = null; renderTestList(); } }, TEST_DEL === x.id ? T("Delete?") : "✕");
     const row = h("div", { class: "row small", style: "flex-wrap:wrap;gap:6px" },
       h("span", { class: "zh", style: "flex:1;min-width:8em" }, x.zh),
       h("span", { class: "tag" + (x.said ? "" : " warn") }, testStatus(x)),
-      h("button", { class: "chip", type: "button", onclick: () => { testAudio.src = URL.createObjectURL(x.audio); testAudio.play().catch(() => { }); } }, "▶ inspelning"),
+      h("button", { class: "chip", type: "button", onclick: () => { testAudio.src = URL.createObjectURL(x.audio); testAudio.play().catch(() => { }); } }, "▶ recording"),
       h("button", { class: "chip", type: "button", onclick: () => playNativeOf(x) }, "▶ native"),
-      h("button", { class: "chip" + (TEST_OPEN === x.id ? " on" : ""), type: "button", onclick: () => { TEST_OPEN = TEST_OPEN === x.id ? null : x.id; renderTestList(); } }, x.said ? "Ändra" : "Rätta"), del);
+      h("button", { class: "chip" + (TEST_OPEN === x.id ? " on" : ""), type: "button", onclick: () => { TEST_OPEN = TEST_OPEN === x.id ? null : x.id; renderTestList(); } }, x.said ? "Change" : "Mark"), del);
     return TEST_OPEN === x.id ? h("div", null, row, testForm(x, all)) : row;
   }));
 }
@@ -520,22 +525,22 @@ async function ghPut(repo, token, path, b64content, msg) {
   const hd = { Authorization: "Bearer " + token, Accept: "application/vnd.github+json" };
   let sha; const g = await fetch(url, { headers: hd }); if (g.ok) sha = (await g.json()).sha;
   const r = await fetch(url, { method: "PUT", headers: hd, body: JSON.stringify({ message: msg, content: b64content, sha }) });
-  if (!r.ok) throw new Error(r.status === 401 ? "nyckeln godtogs inte" : r.status === 404 ? "hittar inte repot (eller nyckeln saknar åtkomst)" : r.status === 403 ? "nyckeln saknar skrivrätt" : "GitHub svarade " + r.status);
+  if (!r.ok) throw new Error(r.status === 401 ? T("the token was not accepted") : r.status === 404 ? T("cannot find the repo (or the token has no access)") : r.status === 403 ? T("the token has no write access") : T("GitHub answered {s}", { s: r.status }));
 }
 $("#testUpload").onclick = async () => {
   const repo = ($("#ghRepo").value || "").trim(), token = ($("#ghToken").value || "").trim(), note = $("#testUpNote");
-  if (!/^[\w.-]+\/[\w.-]+$/.test(repo) || !token) { $("#testUp").open = true; note.textContent = "Fyll i repo och nyckel först."; return; }
+  if (!/^[\w.-]+\/[\w.-]+$/.test(repo) || !token) { $("#testUp").open = true; note.textContent = T("Fill in repo and token first."); return; }
   const all = await getTests(); const todo = all.filter(x => x.said && !x.uploaded); let n = 0;
   try {
     for (const x of todo) {
-      note.textContent = "Laddar upp " + (n + 1) + " av " + todo.length + "…";
+      note.textContent = T("Uploading {a} of {b}…", { a: n + 1, b: todo.length });
       const base = "tester/" + new Date(x.t).toISOString().slice(0, 10) + "-" + x.id;
       if (x.audio) await ghPut(repo, token, base + "." + extOf(x.audio.type), await b64(x.audio), "Testinspelning " + x.zh);
       await ghPut(repo, token, base + ".json", btoa(unescape(encodeURIComponent(JSON.stringify(testMeta(x), null, 1)))), "Facit " + x.zh);
       x.uploaded = true; n++; await putTests(all);
     }
-    note.textContent = n + " uppladdade."; toast("Uppladdat");
-  } catch (e) { note.textContent = "Stoppade efter " + n + ": " + (e.message || e) + "."; }
+    note.textContent = T("{n} uploaded.", { n }); toast(T("Uploaded"));
+  } catch (e) { note.textContent = T("Stopped after {n}: {e}.", { n, e: e.message || e }); }
   renderTestList();
 };
 $("#testExport").onclick = async () => {
@@ -563,7 +568,7 @@ if (SYL.on) setSyl(true);
 window.addEventListener("resize", () => drawMimic());
 async function pruneAttempts(itemId) { const a = (await DB.byItem(itemId)).sort((x, y) => y.t - x.t); for (const old of a.slice(5)) if (old.audio) { old.audio = null; await DB.put("attempts", old); } }
 
-/* ---------- ritning ---------- */
+/* ---------- drawing ---------- */
 function css(v) { return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
 function setupCanvas(c) { const r = c.getBoundingClientRect(); const dpr = window.devicePixelRatio || 1; c.width = Math.round(r.width * dpr); c.height = Math.round((r.width * (c.dataset.ratio || 0.32)) * dpr); c.style.height = (r.width * (c.dataset.ratio || 0.32)) + "px"; const g = c.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); return { g, W: r.width, H: r.width * (c.dataset.ratio || 0.32) }; }
 function drawLive() {
@@ -577,44 +582,44 @@ async function renderHistory() {
   let box = $("#hist"); if (!box) { box = h("div", { id: "hist", class: "stack" }); $("#v-ova").append(box); }
   box.replaceChildren();
   if (!a.length) return;
-  box.append(h("h2", null, "Tidigare försök (" + a.length + ")"));
-  a.slice(0, 8).forEach(x => box.append(h("div", { class: "item" }, h("span", { class: "small" }, new Date(x.t).toLocaleString("sv", { dateStyle: "short", timeStyle: "short" })), x.audio ? h("button", { class: "chip", onclick: () => new Audio(URL.createObjectURL(x.audio)).play() }, "▶") : null)));
+  box.append(h("h2", null, T("Earlier takes ({n})", { n: a.length })));
+  a.slice(0, 8).forEach(x => box.append(h("div", { class: "item" }, h("span", { class: "small" }, new Date(x.t).toLocaleString(I18N.lang() === "zh" ? "zh-CN" : "en-GB", { dateStyle: "short", timeStyle: "short" })), x.audio ? h("button", { class: "chip", onclick: () => new Audio(URL.createObjectURL(x.audio)).play() }, "▶") : null)));
 }
 $("#itemSel").onchange = e => selectItem(e.target.value);
 $("#prevItem").onclick = () => { const P = practiceItems(); const i = P.indexOf(CUR); if (i > 0) selectItem(P[i - 1].id); else if (i < 0 && P[0]) selectItem(P[0].id); };
 $("#nextItem").onclick = () => { const P = practiceItems(); const i = P.indexOf(CUR); if (i < P.length - 1) selectItem(P[i + 1].id); };
 
-/* ---------- BIBLIOTEK ---------- */
+/* ---------- LIBRARY ---------- */
 async function renderLib() {
-  const list = $("#libList"); list.replaceChildren(); $("#libCount").textContent = ITEMS.length + " fraser";
+  const list = $("#libList"); list.replaceChildren(); $("#libCount").textContent = T.n("{n} phrase", "{n} phrases", ITEMS.length);
   const own = ITEMS.filter(i => !i.audioPath); const shown = own.slice().reverse().slice(0, 200);
-  if (ITEMS.length > own.length) list.append(h("div", { class: "note" }, (ITEMS.length - own.length) + " meningar från meningsbanken visas inte här. Hitta dem under Öva."));
+  if (ITEMS.length > own.length) list.append(h("div", { class: "note" }, T("{n} sentences from the sentence bank are not shown here. Find them in the player.", { n: ITEMS.length - own.length })));
   shown.forEach(it => {
-    const del = h("button", { class: "chip" }, "Ta bort");
-    del.onclick = async () => { if (!del.dataset.arm) { del.dataset.arm = 1; del.textContent = "Säker?"; return; } await DB.del("items", it.id); await loadItems(); if (CUR && CUR.id === it.id) CUR = ITEMS[0] || null; renderItemSel(); renderLib(); };
+    const del = h("button", { class: "chip" }, "Delete");
+    del.onclick = async () => { if (!del.dataset.arm) { del.dataset.arm = 1; del.textContent = T("Sure?"); return; } await DB.del("items", it.id); await loadItems(); if (CUR && CUR.id === it.id) CUR = ITEMS[0] || null; renderItemSel(); renderLib(); };
     list.append(h("div", { class: "item" },
       h("div", { style: "min-width:0;flex:1" }, h("span", { class: "zh" }, it.zh), " ", it.audio ? h("span", { class: "tag" }, "native") : null, h("div", { class: "note mono" }, pyNode(itemSyls(it))), it.sv ? h("div", { class: "note" }, it.sv) : null),
-      h("div", { class: "row", style: "flex:none" }, h("button", { class: "chip", onclick: () => { selectItem(it.id); location.hash = "ova"; } }, "Öva"), del)));
+      h("div", { class: "row", style: "flex:none" }, h("button", { class: "chip", onclick: () => { selectItem(it.id); location.hash = "ova"; } }, "Practice"), del)));
   });
 }
 $("#nAdd").onclick = async () => {
-  const zh = $("#nZh").value.trim(), py = $("#nPy").value.trim(); if (!zh || !py) { toast("Fyll i tecken och pinyin"); return; }
+  const zh = $("#nZh").value.trim(), py = $("#nPy").value.trim(); if (!zh || !py) { toast(T("Fill in characters and pinyin")); return; }
   const f = $("#nAudio").files[0];
   const it = { id: uid(), zh, pinyin: py, sv: $("#nSv").value.trim(), audio: f || null, added: Date.now(), source: "manuell" };
   await DB.put("items", it); await loadItems(); ["#nZh", "#nPy", "#nSv"].forEach(s => $(s).value = ""); $("#nAudio").value = "";
-  toast("Tillagd"); renderItemSel(); renderLib();
+  toast(T("Added")); renderItemSel(); renderLib();
 };
 async function importText(txt) {
-  let o; try { o = JSON.parse(txt); } catch { toast("Kunde inte läsa texten som JSON"); return; }
+  let o; try { o = JSON.parse(txt); } catch { toast(T("Could not read the text as JSON")); return; }
   const items = o.items || []; let n = 0; const have = new Set(ITEMS.map(i => i.zh));
-  for (const x of items) { if (!x || !x.zh || !x.pinyin || have.has(x.zh)) continue; await DB.put("items", { id: uid(), zh: String(x.zh), pinyin: String(x.pinyin), sv: String(x.sv || ""), audio: null, added: Date.now() + n, source: "mandapp" }); have.add(x.zh); n++; }
-  await loadItems(); renderItemSel(); renderLib(); toast("Importerade " + n + " fraser");
+  for (const x of items) { if (!x || !x.zh || !x.pinyin || have.has(x.zh)) continue; await DB.put("items", { id: uid(), zh: String(x.zh), pinyin: String(x.pinyin), sv: String(x.en || x.sv || x.meaning || ""), audio: null, added: Date.now() + n, source: "mandapp" }); have.add(x.zh); n++; }
+  await loadItems(); renderItemSel(); renderLib(); toast(T.n("Imported {n} phrase", "Imported {n} phrases", n));
 }
 $("#impFile").onchange = async e => { const f = e.target.files[0]; if (f) importText(await f.text()); e.target.value = ""; };
-$("#impPasteBtn").onclick = () => { const t = $("#impPaste"); if (t.hidden) { t.hidden = false; t.focus(); $("#impPasteBtn").textContent = "Importera"; } else { importText(t.value); t.value = ""; t.hidden = true; $("#impPasteBtn").textContent = "Klistra in"; } };
+$("#impPasteBtn").onclick = () => { const t = $("#impPaste"); if (t.hidden) { t.hidden = false; t.focus(); $("#impPasteBtn").textContent = T("Import"); } else { importText(t.value); t.value = ""; t.hidden = true; $("#impPasteBtn").textContent = T("Paste"); } };
 
-/* ---------- HÖRTRÄNING ---------- */
-// Native-ljud för hörträningen: ord från audio-cmn (lokalt för tonpar, annars GitHub), stavelser från audio-cmns stavelsesamling. Syntetisk röst bara som reserv.
+/* ---------- EAR TRAINING ---------- */
+// Native audio for ear training: words from audio-cmn (local for tone pairs, otherwise GitHub), syllables from audio-cmn's syllable set. Synthetic voice only as a fallback.
 const hearEl = new Audio();
 function playUrls(urls, fallback) { return new Promise(res => { let i = 0; const next = () => { if (i >= urls.length) { speak(fallback, 0.8).then(res); return; } hearEl.src = urls[i++]; hearEl.onended = res; hearEl.onerror = next; hearEl.play().catch(next); }; next(); }); }
 function playWord(zh) { return playUrls(["audio/tonpar/" + encodeURIComponent(zh) + ".mp3", ACMN + encodeURIComponent(zh) + ".mp3"], zh); }
@@ -635,36 +640,38 @@ async function getListenStats() { return (await DB.get("kv", "listen")) || { ton
 async function bumpListen(fn) { const s = await getListenStats(); fn(s); await DB.put("kv", s, "listen"); }
 function nextListen() {
   const area = $("#hArea"); area.replaceChildren();
-  $("#hNote").textContent = "Native-inspelningar från audio-cmn (CC BY-SA).";
+  $("#hNote").textContent = T("Native recordings from audio-cmn (CC BY-SA).");
   if (hMode === "tones") {
     const lib = ITEMS.filter(i => MA.parsePinyin(i.pinyin).length === 2).map(i => [i.zh, i.pinyin]);
     const pool = TONE_WORDS.concat(lib); const [zh, py] = pool[Math.floor(Math.random() * pool.length)];
     const syls = MA.parsePinyin(py); const ans = syls.map(s => s.tone); const pick = syls.map(() => 0);
-    const play = h("button", { class: "btn primary block", onclick: () => playWord(zh) }, "▶ Lyssna");
+    const play = h("button", { class: "btn primary block", onclick: () => playWord(zh) }, "▶ Listen");
     area.append(play);
     const rows = syls.map((s, i) => { const r = h("div", { class: "toneopts" }); [1, 2, 3, 4, 5].forEach(t => r.append(h("button", { onclick: ev => { pick[i] = t; [...r.children].forEach(b => b.classList.toggle("sel", b === ev.target)); } }, t === 5 ? "0" : t))); return r; });
-    rows.forEach((r, i) => area.append(h("label", { class: "lbl" }, "Stavelse " + (i + 1)), r));
-    const check = h("button", { class: "btn block" }, "Rätta");
+    rows.forEach((r, i) => area.append(h("label", { class: "lbl" }, T("Syllable {n}", { n: i + 1 })), r));
+    const check = h("button", { class: "btn block" }, "Check");
     check.onclick = async () => {
-      if (pick.some(p => !p)) { toast("Välj en ton för varje stavelse"); return; }
+      if (pick.some(p => !p)) { toast(T("Choose a tone for each syllable")); return; }
       rows.forEach((r, i) => [...r.children].forEach((b, k) => { const t = k + 1; b.classList.remove("sel"); if (t === ans[i]) b.classList.add("right"); else if (t === pick[i]) b.classList.add("wrong"); }));
       const ok = pick.every((p, i) => p === ans[i]);
       await bumpListen(s => { ans.forEach((a, i) => { s.tones[a] = s.tones[a] || { n: 0, ok: 0 }; s.tones[a].n++; if (pick[i] === a) s.tones[a].ok++; else { const k = a + "→" + pick[i]; s.conf[k] = (s.conf[k] || 0) + 1; } }); });
-      area.append(h("div", { class: "card" }, h("div", { class: ok ? "ok" : "bad" }, ok ? "Rätt!" : "Inte riktigt."), h("div", null, h("span", { class: "zh", style: "font-size:1.4rem" }, zh), " ", pyNode(syls)), MA.sandhi(syls, zh).notes.map(n => h("div", { class: "note" }, n))));
-      check.replaceWith(h("button", { class: "btn primary block", onclick: nextListen }, "Nästa"));
+      area.append(h("div", { class: "card" }, h("div", { class: ok ? "ok" : "bad" }, T(ok ? "Correct!" : "Not quite.")), h("div", null, h("span", { class: "zh", style: "font-size:1.4rem" }, zh), " ", pyNode(syls)), MA.sandhi(syls, zh).notes.map(n => h("div", { class: "note" }, T(n)))));
+      check.replaceWith(h("button", { class: "btn primary block", onclick: nextListen }, "Next"));
+      Mandapp.activity.record("earTraining");
     };
     area.append(check);
     setTimeout(() => playWord(zh), 200);
   } else {
     const [cat, opts] = PAIRS[Math.floor(Math.random() * PAIRS.length)];
     const target = opts[Math.floor(Math.random() * opts.length)];
-    area.append(h("div", { class: "note" }, "Kontrast: " + cat), h("button", { class: "btn primary block", onclick: () => playSyl(target[1], target[0]) }, "▶ Lyssna"));
+    area.append(h("div", { class: "note" }, T("Contrast:") + " " + T(cat)), h("button", { class: "btn primary block", onclick: () => playSyl(target[1], target[0]) }, "▶ Listen"));
     const grid = h("div", { class: "pairs" }); let done = false;
     opts.forEach(o => { const s = MA.parsePinyin(o[1])[0]; grid.append(h("button", { onclick: async ev => {
       if (done) return; done = true; const ok = o === target;
       [...grid.children].forEach((b, k) => { if (opts[k] === target) b.classList.add("right"); else if (b === ev.currentTarget) b.classList.add("wrong"); });
       await bumpListen(st => { st.pairs[cat] = st.pairs[cat] || { n: 0, ok: 0 }; st.pairs[cat].n++; if (ok) st.pairs[cat].ok++; });
-      area.append(h("div", { class: ok ? "ok" : "bad" }, ok ? "Rätt!" : "Det var " + target[0] + " " + MA.marked(MA.parsePinyin(target[1])[0].syl, MA.parsePinyin(target[1])[0].tone) + "."), h("div", { class: "row" }, opts.map(x => h("button", { class: "chip", onclick: () => playSyl(x[1], x[0]) }, "▶ " + x[0]))), h("button", { class: "btn primary block", onclick: nextListen }, "Nästa"));
+      area.append(h("div", { class: ok ? "ok" : "bad" }, ok ? T("Correct!") : T("It was {w}.", { w: target[0] + " " + MA.marked(MA.parsePinyin(target[1])[0].syl, MA.parsePinyin(target[1])[0].tone) })), h("div", { class: "row" }, opts.map(x => h("button", { class: "chip", onclick: () => playSyl(x[1], x[0]) }, "▶ " + x[0]))), h("button", { class: "btn primary block", onclick: nextListen }, "Next"));
+      Mandapp.activity.record("earTraining");
     } }, MA.marked(s.syl, s.tone)));
     });
     area.append(grid);
@@ -672,43 +679,43 @@ function nextListen() {
   }
 }
 
-/* ---------- STATISTIK ---------- */
+/* ---------- STATS ---------- */
 async function computeStats() {
   const atts = (await DB.all("attempts")).sort((a, b) => a.t - b.t);
   return { atts, listen: await getListenStats() };
 }
 const pctS = o => o && o.n ? Math.round(o.ok / o.n * 100) + " %" : "–";
 async function renderStats() {
-  const area = $("#statArea"); area.replaceChildren(h("div", { class: "note" }, "Räknar…"));
+  const area = $("#statArea"); area.replaceChildren(h("div", { class: "note" }, "Counting…"));
   const S = await computeStats(); const a = S.atts; area.replaceChildren();
-  area.append(h("div", { class: "tiles" }, h("div", { class: "tile" }, h("b", null, a.length), "inspelningar")));
-  area.append(h("div", { class: "note" }, "Uttalet bedöms inte automatiskt. Jämför din tonkurva med native och betygsätt själv."));
-  area.append(h("h2", null, "Hörträning"));
+  area.append(h("div", { class: "tiles" }, h("div", { class: "tile" }, h("b", null, a.length), "recordings")));
+  area.append(h("div", { class: "note" }, "Pronunciation is not judged automatically. Compare your pitch curve with native and grade yourself."));
+  area.append(h("h2", null, "Ear training"));
   const L = S.listen;
-  area.append(h("table", null, h("tbody", null, [1, 2, 3, 4, 5].map(t => h("tr", null, h("td", { class: "t" + t }, t === 5 ? "neutral ton" : MA.TONE_NAME[t] + " ton"), h("td", { class: "mono" }, pctS(L.tones[t])), h("td", { class: "note" }, L.tones[t] ? L.tones[t].n + " st" : ""))), Object.entries(L.pairs).map(([k, v]) => h("tr", null, h("td", null, k), h("td", { class: "mono" }, pctS(v)), h("td", { class: "note" }, v.n + " st"))))));
+  area.append(h("table", null, h("tbody", null, [1, 2, 3, 4, 5].map(t => h("tr", null, h("td", { class: "t" + t }, t === 5 ? T("neutral tone") : T("tone {n}", { n: t })), h("td", { class: "mono" }, pctS(L.tones[t])), h("td", { class: "note" }, L.tones[t] ? T("{n} done", { n: L.tones[t].n }) : ""))), Object.entries(L.pairs).map(([k, v]) => h("tr", null, h("td", null, T(k)), h("td", { class: "mono" }, pctS(v)), h("td", { class: "note" }, T("{n} done", { n: v.n })))))));
   const PS = await pairStats(); const tpk = Object.keys(PS.listen);
   if (tpk.length) {
-    area.append(h("h2", null, "Tonpar"));
-    const rows = [...new Set(tpk)].sort().map(k => h("tr", null, h("td", { class: "mono" }, pairLabel(k)), h("td", { class: "mono" }, "hör " + pctS(PS.listen[k]))));
+    area.append(h("h2", null, "Tone pairs"));
+    const rows = [...new Set(tpk)].sort().map(k => h("tr", null, h("td", { class: "mono" }, pairLabel(k)), h("td", { class: "mono" }, T("hearing {p}", { p: pctS(PS.listen[k]) }))));
     area.append(h("table", null, h("tbody", null, rows)));
     const tc = Object.entries(L.tpConf || {}).sort((a, b) => b[1] - a[1]).slice(0, 5);
-    if (tc.length) area.append(h("div", { class: "note" }, "Vanligaste förväxlingar av tonpar: " + tc.map(([k, n]) => k + " (" + n + ")").join(", ")));
+    if (tc.length) area.append(h("div", { class: "note" }, T("Most common tone pair mix-ups:") + " " + tc.map(([k, n]) => k + " (" + n + ")").join(", ")));
   }
-  area.append(h("h2", null, "Visa under Utveckling"));
-  area.append(h("div", { class: "note" }, "Uppdatera uttalsdelen under Ord → Utveckling med de senaste siffrorna."));
-  area.append(h("div", { class: "row" }, h("button", { class: "btn primary", onclick: () => exportStats(S, "app") }, "Uppdatera Utveckling"), h("button", { class: "btn", onclick: () => exportStats(S, false) }, "Spara fil"), h("button", { class: "btn", onclick: () => exportStats(S, true) }, "Kopiera")));
+  area.append(h("h2", null, "Show under Progress"));
+  area.append(h("div", { class: "note" }, "Update the pronunciation part under Words → Progress with the latest numbers."));
+  area.append(h("div", { class: "row" }, h("button", { class: "btn primary", onclick: () => exportStats(S, "app") }, "Update Progress"), h("button", { class: "btn", onclick: () => exportStats(S, false) }, "Save file"), h("button", { class: "btn", onclick: () => exportStats(S, true) }, "Copy")));
 }
 async function exportStats(S, copy) {
   const data = JSON.stringify({ app: "mandapp-studio-stats", version: 1, exported: new Date().toISOString(), listen: S.listen, pairs: await pairStats(),
     attempts: S.atts.slice(-300).map(a => ({ t: a.t, zh: a.zh })) });
-  if (copy === "app") { try { await importPron(JSON.parse(data)); location.hash = "statistik"; } catch (e) { console.warn(e); toast("Kunde inte skicka"); } return; }
-  if (copy) { try { await navigator.clipboard.writeText(data); toast("Kopierat"); } catch { toast("Kunde inte kopiera"); } return; }
+  if (copy === "app") { try { await importPron(JSON.parse(data)); location.hash = "statistik"; } catch (e) { console.warn(e); toast(T("Could not send")); } return; }
+  if (copy) { try { await navigator.clipboard.writeText(data); toast(T("Copied")); } catch { toast(T("Could not copy")); } return; }
   const file = new File([data], "skuggning-statistik.json", { type: "application/json" });
-  if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: "Skuggning statistik" }); return; } catch (e) { if (e.name === "AbortError") return; } }
+  if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: "Mandapp pronunciation stats" }); return; } catch (e) { if (e.name === "AbortError") return; } }
   const a = h("a", { href: URL.createObjectURL(file), download: file.name }); document.body.append(a); a.click(); a.remove();
 }
 
-/* ---------- riktiga inspelningar (audio-cmn) ---------- */
+/* ---------- real recordings (audio-cmn) ---------- */
 const ACMN = "https://raw.githubusercontent.com/hugolpz/audio-cmn/master/64k/hsk/cmn-";
 let HSKIDX = null, TP = null;
 async function hskIndex() { if (HSKIDX) return HSKIDX; try { HSKIDX = new Set(await (await fetch("audio/hsk-index.json")).json()); } catch { HSKIDX = new Set(); } return HSKIDX; }
@@ -727,7 +734,7 @@ async function tryNativeAudio(it) {
   if (!it || it.audio || triedNative.has(it.id)) return; triedNative.add(it.id);
   const b = await fetchNative(it.zh); if (!b) return;
   it.audio = b; it.audioSrc = "audio-cmn"; await DB.put("items", it);
-  if (CUR && CUR.id === it.id) { toast("Hämtade riktig inspelning"); renderItemSel(); renderItem(); }
+  if (CUR && CUR.id === it.id) { toast(T("Got a real recording")); renderItemSel(); renderItem(); }
 }
 async function ensureItem(w, src) {
   let it = ITEMS.find(i => i.zh === w.zh);
@@ -738,7 +745,7 @@ async function ensureItem(w, src) {
 const pairKey = py => { const s = MA.parsePinyin(py); return s.length === 2 ? "" + s[0].tone + s[1].tone : null; };
 const pairLabel = k => k[0] + "+" + (k[1] === "5" ? "0" : k[1]);
 async function pairStats() {
-  // Bara hörträning: talade tonpar bedöms inte automatiskt (analysen var inte pålitlig).
+  // Ear training only: spoken tone pairs are not judged automatically (the analysis was not reliable).
   const L = await getListenStats(); return { listen: L.tp || {} };
 }
 let tpSel = null;
@@ -751,24 +758,24 @@ async function renderTonpar() {
       const k = "" + a + b; const li = st.listen[k];
       const n = li ? li.n : 0, ok = li ? li.ok : 0; const pc = n ? ok / n : null;
       const bg = pc == null ? "" : pc >= 0.8 ? "background:var(--good-soft)" : pc >= 0.5 ? "background:var(--warn-soft)" : "background:var(--bad-soft)";
-      g.append(h("button", { class: tpSel === k ? "sel" : "", style: bg, "aria-label": "Tonpar " + pairLabel(k), onclick: () => { tpSel = k; renderTonpar(); showPair(k); } }, h("b", null, pairLabel(k)), h("small", null, pc == null ? (tp[k] || []).length + " ord" : Math.round(pc * 100) + " %")));
+      g.append(h("button", { class: tpSel === k ? "sel" : "", style: bg, "aria-label": T("Tone pair {k}", { k: pairLabel(k) }), onclick: () => { tpSel = k; renderTonpar(); showPair(k); } }, h("b", null, pairLabel(k)), h("small", null, pc == null ? T.n("{n} word", "{n} words", (tp[k] || []).length) : Math.round(pc * 100) + " %")));
     }
   }
   if (tpSel && !$("#tpArea").childNodes.length) showPair(tpSel);
 }
 async function showPair(k) {
   const tp = await tonparData(); const words = tp[k] || []; const area = $("#tpArea"); area.replaceChildren();
-  area.append(h("h2", null, "Tonpar " + pairLabel(k) + (k === "33" ? " (uttalas 2+3)" : "")));
+  area.append(h("h2", null, T("Tone pair {k}", { k: pairLabel(k) }) + (k === "33" ? " " + T("(pronounced 2+3)") : "")));
   area.append(h("div", { class: "row" },
-    h("button", { class: "btn primary", onclick: () => pairQuiz([k]) }, "Hörtest för paret"),
-    h("button", { class: "btn", onclick: async ev => { ev.target.disabled = true; let first = null; for (const w of words) { const it = await ensureItem(w, "tonpar " + pairLabel(k)); first = first || it; } toast(words.length + " ord i biblioteket"); ev.target.disabled = false; if (first) { await selectItem(first.id); location.hash = "ova"; } } }, "Skugga alla")));
+    h("button", { class: "btn primary", onclick: () => pairQuiz([k]) }, "Listening test for the pair"),
+    h("button", { class: "btn", onclick: async ev => { ev.target.disabled = true; let first = null; for (const w of words) { const it = await ensureItem(w, "tonpar " + pairLabel(k)); first = first || it; } toast(T.n("{n} word in the library", "{n} words in the library", words.length)); ev.target.disabled = false; if (first) { await selectItem(first.id); location.hash = "ova"; } } }, "Shadow all")));
   for (const w of words) {
     const s = MA.parsePinyin(w.pinyin);
     area.append(h("div", { class: "item" },
       h("div", { style: "min-width:0;flex:1" }, h("span", { class: "zh" }, w.zh), " ", h("span", { class: "mono small" }, pyNode(s)), w.hsk ? h("span", { class: "tag" }, "HSK " + w.hsk) : null, h("div", { class: "note" }, w.en)),
       h("div", { class: "row", style: "flex:none" },
-        h("button", { class: "chip", "aria-label": "Lyssna", onclick: () => playTp(w.zh) }, "▶"),
-        h("button", { class: "chip", onclick: async () => { const it = await ensureItem(w, "tonpar " + pairLabel(k)); await selectItem(it.id); location.hash = "ova"; } }, "Skugga"))));
+        h("button", { class: "chip", "aria-label": "Listen", onclick: () => playTp(w.zh) }, "▶"),
+        h("button", { class: "chip", onclick: async () => { const it = await ensureItem(w, "tonpar " + pairLabel(k)); await selectItem(it.id); location.hash = "ova"; } }, "Shadow"))));
   }
 }
 const tpAudio = new Audio();
@@ -781,18 +788,19 @@ async function pairQuiz(keys) {
     area.replaceChildren();
     const [k, w] = pool[Math.floor(Math.random() * pool.length)];
     const pick = [0, 0];
-    area.append(h("div", { class: "row", style: "justify-content:space-between" }, h("b", null, keys.length > 1 ? "Blandade tonpar" : "Tonpar " + pairLabel(keys[0])), h("span", { class: "note mono" }, done ? right + "/" + done + " rätt" : "")));
-    area.append(h("button", { class: "btn primary block", onclick: () => playTp(w.zh) }, "▶ Lyssna igen"));
+    area.append(h("div", { class: "row", style: "justify-content:space-between" }, h("b", null, keys.length > 1 ? T("Mixed tone pairs") : T("Tone pair {k}", { k: pairLabel(keys[0]) })), h("span", { class: "note mono" }, done ? T("{a}/{b} correct", { a: right, b: done }) : "")));
+    area.append(h("button", { class: "btn primary block", onclick: () => playTp(w.zh) }, "▶ Listen again"));
     const rows = [0, 1].map(i => { const r = h("div", { class: "toneopts" }); [1, 2, 3, 4, 5].forEach(t => { if (i === 0 && t === 5) { r.append(h("span")); return; } r.append(h("button", { onclick: ev => { pick[i] = t; [...r.children].forEach(b => b.classList && b.classList.toggle("sel", b === ev.target)); } }, t === 5 ? "0" : t)); }); return r; });
-    area.append(h("label", { class: "lbl" }, "Första stavelsen"), rows[0], h("label", { class: "lbl" }, "Andra stavelsen"), rows[1]);
-    const chk = h("button", { class: "btn block" }, "Rätta");
+    area.append(h("label", { class: "lbl" }, "First syllable"), rows[0], h("label", { class: "lbl" }, "Second syllable"), rows[1]);
+    const chk = h("button", { class: "btn block" }, "Check");
     chk.onclick = async () => {
-      if (!pick[0] || !pick[1]) { toast("Välj båda tonerna"); return; }
+      if (!pick[0] || !pick[1]) { toast(T("Choose both tones")); return; }
+      Mandapp.activity.record("tonepairs");
       const ans = [+k[0], +k[1]]; const ok = pick[0] === ans[0] && pick[1] === ans[1]; done++; if (ok) right++;
       rows.forEach((r, i) => [...r.children].forEach((b, idx) => { if (!b.classList) return; const t = idx + 1; b.classList.remove("sel"); if (t === ans[i]) b.classList.add("right"); else if (t === pick[i]) b.classList.add("wrong"); }));
       await bumpListen(s => { s.tp = s.tp || {}; const o = s.tp[k] = s.tp[k] || { n: 0, ok: 0 }; o.n++; if (ok) o.ok++; if (!ok) { s.tpConf = s.tpConf || {}; const c = pairLabel(k) + "→" + pick[0] + "+" + (pick[1] === 5 ? 0 : pick[1]); s.tpConf[c] = (s.tpConf[c] || 0) + 1; } });
-      area.append(h("div", { class: "card" }, h("div", { class: ok ? "ok" : "bad" }, ok ? "Rätt!" : "Det var " + pairLabel(k) + "."), h("div", null, h("span", { class: "zh", style: "font-size:1.4rem" }, w.zh), " ", pyNode(MA.parsePinyin(w.pinyin)), " ", h("span", { class: "note" }, w.en)), k === "33" ? h("div", { class: "note" }, "Två tredje toner: den första uttalas som andra ton.") : null));
-      chk.replaceWith(h("div", { class: "row" }, h("button", { class: "btn primary", onclick: next }, "Nästa"), h("button", { class: "btn", onclick: () => { area.replaceChildren(); renderTonpar(); } }, "Avsluta")));
+      area.append(h("div", { class: "card" }, h("div", { class: ok ? "ok" : "bad" }, ok ? T("Correct!") : T("It was {w}.", { w: pairLabel(k) })), h("div", null, h("span", { class: "zh", style: "font-size:1.4rem" }, w.zh), " ", pyNode(MA.parsePinyin(w.pinyin)), " ", h("span", { class: "note" }, w.en)), k === "33" ? h("div", { class: "note" }, "Two third tones: the first is pronounced as a second tone.") : null));
+      chk.replaceWith(h("div", { class: "row" }, h("button", { class: "btn primary", onclick: next }, "Next"), h("button", { class: "btn", onclick: () => { area.replaceChildren(); renderTonpar(); } }, "Finish")));
     };
     area.append(chk);
     setTimeout(() => playTp(w.zh), 150);
@@ -805,17 +813,17 @@ $("#tpMix").onclick = async () => { const tp = await tonparData(); pairQuiz(Obje
 let TQ = null;
 async function tatoebaPack() { if (TQ) return TQ; try { const r = await fetch("audio/tatoeba.json"); TQ = r.ok ? await r.json() : []; } catch { TQ = []; } return TQ; }
 function tqRow(x, local) {
-  const play = () => { tpAudio.src = local ? "audio/tatoeba/" + x.audio : x.audioUrl; tpAudio.play().catch(() => toast("Kunde inte spela upp")); };
+  const play = () => { tpAudio.src = local ? "audio/tatoeba/" + x.audio : x.audioUrl; tpAudio.play().catch(() => toast(T("Could not play"))); };
   return h("div", { class: "item" },
-    h("div", { style: "min-width:0;flex:1" }, h("div", { class: "zh" }, x.zh), h("div", { class: "note mono" }, pyNode(MA.parsePinyin(x.pinyin))), x.sv || x.en ? h("div", { class: "note" }, x.sv || x.en) : null,
-      h("div", { class: "note", style: "font-size:.7rem" }, "Ljud: ", h("a", { href: x.attribution, target: "_blank", rel: "noopener" }, x.author || "Tatoeba"), " · " + (x.licence || ""))),
-    h("div", { class: "row", style: "flex:none" }, h("button", { class: "chip", "aria-label": "Lyssna", onclick: play }, "▶"),
-      h("button", { class: "chip", onclick: async () => { const it = await tqItem(x, local); if (it) { await selectItem(it.id); location.hash = "ova"; } } }, "Skugga")));
+    h("div", { style: "min-width:0;flex:1" }, h("div", { class: "zh" }, x.zh), h("div", { class: "note mono" }, pyNode(MA.parsePinyin(x.pinyin))), x.en || x.sv ? h("div", { class: "note" }, x.en || x.sv) : null,
+      h("div", { class: "note", style: "font-size:.7rem" }, T("Audio:") + " ", h("a", { href: x.attribution, target: "_blank", rel: "noopener" }, x.author || "Tatoeba"), " · " + (x.licence || ""))),
+    h("div", { class: "row", style: "flex:none" }, h("button", { class: "chip", "aria-label": "Listen", onclick: play }, "▶"),
+      h("button", { class: "chip", onclick: async () => { const it = await tqItem(x, local); if (it) { await selectItem(it.id); location.hash = "ova"; } } }, "Shadow")));
 }
 async function tqItem(x, local) {
   let it = ITEMS.find(i => i.zh === x.zh);
-  if (!it) it = { id: uid(), zh: x.zh, pinyin: x.pinyin, sv: x.sv || x.en || "", audio: null, added: Date.now(), source: "tatoeba", credit: (x.author || "") + " " + (x.licence || "") + " " + (x.attribution || "") };
-  if (!it.audio) { try { const r = await fetch(local ? "audio/tatoeba/" + x.audio : x.audioUrl); if (r.ok) it.audio = await r.blob(); } catch { } if (!it.audio) toast("Ljudet kunde inte hämtas, frasen sparas utan native-ljud"); }
+  if (!it) it = { id: uid(), zh: x.zh, pinyin: x.pinyin, sv: x.en || x.sv || "", audio: null, added: Date.now(), source: "tatoeba", credit: (x.author || "") + " " + (x.licence || "") + " " + (x.attribution || "") };
+  if (!it.audio) { try { const r = await fetch(local ? "audio/tatoeba/" + x.audio : x.audioUrl); if (r.ok) it.audio = await r.blob(); } catch { } if (!it.audio) toast(T("The audio could not be fetched, the phrase is saved without native audio")); }
   await DB.put("items", it); await loadItems(); return ITEMS.find(i => i.id === it.id);
 }
 function parseTatoebaPinyin(s, n) { for (const t of s.transcriptions || []) { let txt = (t.text || "").toLowerCase().replace(/u:/g, "v").replace(/\[[^|\]]*\|([^\]]*)\]/g, "$1"); const m = txt.match(/[a-zü:v]+[1-5]/g) || []; if (m.length === n) return m.join(" "); } return null; }
@@ -823,10 +831,10 @@ async function tqSearch() {
   const q = $("#tqQ").value.trim(); const list = $("#tqList"); const note = $("#tqNote"); list.replaceChildren();
   const pack = await tatoebaPack();
   const hits = q ? pack.filter(x => x.zh.includes(q)) : pack.slice().sort(() => Math.random() - 0.5);
-  note.textContent = pack.length ? (q ? hits.length + " av " + pack.length + " sparade meningar innehåller «" + q + "»." : pack.length + " sparade meningar. Visar 20 slumpvis.") : "Inga sparade meningar än.";
+  note.textContent = pack.length ? (q ? T("{a} of {b} saved sentences contain «{q}».", { a: hits.length, b: pack.length, q }) : T("{n} saved sentences. Showing 20 at random.", { n: pack.length })) : T("No saved sentences yet.");
   hits.slice(0, 20).forEach(x => list.append(tqRow(x, true)));
   if (q && hits.length < 5) {
-    const more = h("button", { class: "btn", onclick: async () => { more.disabled = true; more.textContent = "Söker…"; await tqLive(q, list); more.remove(); } }, "Sök fler direkt på Tatoeba");
+    const more = h("button", { class: "btn", onclick: async () => { more.disabled = true; more.textContent = T("Searching…"); await tqLive(q, list); more.remove(); } }, "Search for more directly on Tatoeba");
     list.append(more);
   }
 }
@@ -841,17 +849,17 @@ async function tqLive(q, list) {
       const tr = {}; (s.translations || []).forEach(t => { if ((t.lang === "eng" || t.lang === "swe") && !tr[t.lang]) tr[t.lang] = t.text; });
       list.append(tqRow({ zh: s.text, pinyin: py, en: tr.eng || "", sv: tr.swe || "", author: a.author, licence: a.license || a.licence, attribution: a.attribution_url, audioUrl: a.download_url || "https://api.tatoeba.org/v1/audios/" + a.id + "/file" }, false)); n++;
     }
-    if (!n) list.append(h("div", { class: "note" }, "Inga fler meningar med fritt ljud hittades."));
-  } catch (e) { list.append(h("div", { class: "note" }, "Kunde inte nå Tatoeba direkt från webbläsaren. De sparade meningarna fungerar ändå.")); }
+    if (!n) list.append(h("div", { class: "note" }, "No more sentences with free audio were found."));
+  } catch (e) { list.append(h("div", { class: "note" }, "Could not reach Tatoeba directly from the browser. The saved sentences still work.")); }
 }
 $("#tqBtn").onclick = tqSearch; $("#tqQ").addEventListener("keydown", e => { if (e.key === "Enter") tqSearch(); });
 const isSentence = it => [...it.zh].filter(c => /[\u3400-\u9fff]/.test(c)).length > 4 || /[，。！？、,.!?]/.test(it.zh);
 function sentencesWith(q) { return practiceItems().filter(i => i.zh.includes(q) && i.zh !== q && isSentence(i)); }
-function sentRow(it) { return h("button", { class: "item", style: "text-align:left;width:100%", onclick: () => { selectItem(it.id); $("#sentHits").replaceChildren(); window.scrollTo({ top: 0, behavior: "smooth" }); } }, h("div", { style: "min-width:0;flex:1" }, h("div", { class: "zh" }, it.zh), h("div", { class: "note mono" }, pyNode(MA.parsePinyin(it.pinyin))), it.sv ? h("div", { class: "note" }, it.sv) : null), h("span", { class: "chip" }, "Öva")); }
+function sentRow(it) { return h("button", { class: "item", style: "text-align:left;width:100%", onclick: () => { selectItem(it.id); $("#sentHits").replaceChildren(); window.scrollTo({ top: 0, behavior: "smooth" }); } }, h("div", { style: "min-width:0;flex:1" }, h("div", { class: "zh" }, it.zh), h("div", { class: "note mono" }, pyNode(MA.parsePinyin(it.pinyin))), it.sv ? h("div", { class: "note" }, it.sv) : null), h("span", { class: "chip" }, "Practice")); }
 function showSentHits(q) {
   const box = $("#sentHits"); box.replaceChildren(); if (!q) return;
   const hits = sentencesWith(q);
-  box.append(h("div", { class: "row", style: "justify-content:space-between" }, h("b", null, hits.length ? hits.length + " meningar med " + q : "Inga meningar med native-ljud innehåller " + q), h("button", { class: "chip", onclick: () => { box.replaceChildren(); $("#sentQ").value = ""; } }, "Stäng")));
+  box.append(h("div", { class: "row", style: "justify-content:space-between" }, h("b", null, hits.length ? T.n("{n} sentence with {w}", "{n} sentences with {w}", hits.length, { w: q }) : T("No sentences with native audio contain {w}", { w: q })), h("button", { class: "chip", onclick: () => { box.replaceChildren(); $("#sentQ").value = ""; } }, "Close")));
   hits.slice(0, 30).forEach(it => box.append(sentRow(it)));
 }
 $("#sentQ").addEventListener("input", () => { clearTimeout(window._sq); window._sq = setTimeout(() => showSentHits($("#sentQ").value.trim()), 250); });
@@ -863,11 +871,11 @@ $("#randSent").onclick = () => { const S = practiceItems().filter(isSentence); i
 async function renderRelated() {
   const box = $("#related"); box.replaceChildren(); if (!CUR || isSentence(CUR)) return;
   const hits = sentencesWith(CUR.zh).slice(0, 6); if (!hits.length) return;
-  box.append(h("details", { class: "card" }, h("summary", null, hits.length + " meningar med " + CUR.zh + " (native)"), h("div", { class: "stack", style: "margin-top:8px" }, hits.map(sentRow))));
+  box.append(h("details", { class: "card" }, h("summary", null, T.n("{n} sentence with {w}", "{n} sentences with {w}", hits.length, { w: CUR.zh }) + " (native)"), h("div", { class: "stack", style: "margin-top:8px" }, hits.map(sentRow))));
 }
 
-/* ---------- dagens pass och meningsrepetition ---------- */
-// Betyget Svår/OK/Lätt schemaläggs med samma FSRS som ordkorten (F, R, newCardData m.fl. kommer från huvudappen).
+/* ---------- today's session and sentence repetition ---------- */
+// The Hard/OK/Easy grade is scheduled with the same FSRS as the word cards (F, R, newCardData etc. come from the main app).
 let SRS = {}; let SK_READY = false;
 const PASS = { on: false, kind: "day", ids: [], done: [], title: "", requeued: {} };
 const curView = () => location.hash.slice(1).split("?")[0] || "skugga";
@@ -903,8 +911,8 @@ async function getDayPass(rebuild) {
 }
 async function startDayPass(again) {
   const P = await getDayPass(again);
-  if (!P.ids.length) { toast("Inga meningar med native-ljud passar röstfiltret"); return; }
-  Object.assign(PASS, { on: true, kind: "day", ids: P.ids, done: P.done, title: "Dagens pass", requeued: {} });
+  if (!P.ids.length) { toast(T("No sentences with native audio fit the voice filter")); return; }
+  Object.assign(PASS, { on: true, kind: "day", ids: P.ids, done: P.done, title: T("Today's session"), requeued: {} });
   const next = P.ids.find(id => !P.done.includes(id)) || P.ids[0];
   location.hash = "ova"; await selectItem(next); renderDots();
 }
@@ -913,17 +921,17 @@ async function startTopic(words, title) {
   await READY;
   const pool = sentencePool(); const scored = pool.map(i => [words.filter(w => w && i.zh.includes(w)).length, i]).filter(x => x[0] > 0).sort((a, b) => b[0] - a[0]);
   const ids = scored.slice(0, 15).map(x => x[1].id);
-  if (!ids.length) { toast("Inga native-meningar innehåller de här orden än"); return; }
-  Object.assign(PASS, { on: true, kind: "topic", ids, done: [], title: title || "Ämne", requeued: {} });
+  if (!ids.length) { toast(T("No native sentences contain these words yet")); return; }
+  Object.assign(PASS, { on: true, kind: "topic", ids, done: [], title: title || T("Topic"), requeued: {} });
   location.hash = "ova"; await selectItem(ids[0]); renderDots();
 }
 function renderDots() {
   const box = $("#passDots"); if (!box) return; box.replaceChildren();
-  if (!PASS.on) { box.append(h("span", { class: "note" }, "Fri övning")); return; }
+  if (!PASS.on) { box.append(h("span", { class: "note" }, "Free practice")); return; }
   const n = PASS.ids.length;
-  if (n > 24) { box.append(h("span", { class: "note" }, PASS.title + " · " + PASS.done.length + " av " + n)); return; }
+  if (n > 24) { box.append(h("span", { class: "note" }, PASS.title + " · " + T("{a} of {b}", { a: PASS.done.length, b: n }))); return; }
   PASS.ids.forEach(id => box.append(h("i", { class: PASS.done.includes(id) ? "d" : CUR && CUR.id === id ? "n" : "" })));
-  box.setAttribute("aria-label", PASS.title + ": " + PASS.done.length + " av " + n + " klara");
+  box.setAttribute("aria-label", PASS.title + ": " + T("{a} of {b} done", { a: PASS.done.length, b: n }));
 }
 async function rate(g) {
   if (!CUR) return;
@@ -933,39 +941,40 @@ async function rate(g) {
   SRS[CUR.id] = cardToData(F.next(prev, t, rating).card); SRS[CUR.id].g = g;
   DB.put("kv", SRS, "srs").catch(() => { });
   try { Store.appendLog({ k: "shadow", h: CUR.zh, r: g, t: +t }); } catch { }
+  Mandapp.activity.record("shadow");
   if (PASS.on) {
     if (!PASS.done.includes(CUR.id)) PASS.done.push(CUR.id);
     if (g === 1 && !PASS.requeued[CUR.id] && PASS.kind !== "day") { PASS.requeued[CUR.id] = 1; PASS.done.splice(PASS.done.indexOf(CUR.id), 1); PASS.ids.push(CUR.id); }
     if (PASS.kind === "day" && DAYPASS) { DAYPASS.done = PASS.done; DB.put("kv", DAYPASS, "daypass").catch(() => { }); }
     const i = PASS.ids.indexOf(CUR.id); const next = PASS.ids.slice(i + 1).concat(PASS.ids.slice(0, i)).find(id => !PASS.done.includes(id));
     if (next) { await selectItem(next); renderDots(); return; }
-    PASS.on = false; toast(PASS.kind === "day" ? "Dagens pass är klart" : "Klart: " + PASS.title); location.hash = "skugga"; return;
+    PASS.on = false; toast(PASS.kind === "day" ? T("Today's session is done") : T("Done: {t}", { t: PASS.title })); location.hash = "skugga"; return;
   }
   $("#nextItem").click();
 }
 document.querySelectorAll("#rateRow button").forEach(b => b.onclick = () => rate(+b.dataset.g));
 async function renderHome() {
   const card = $("#passCard"), lists = $("#homeLists"); if (!card) return;
-  if (!SK_READY || !ITEMS.length) { card.replaceChildren(h("div", { class: "pass" }, h("span", { class: "lbl" }, "Dagens pass"), h("h3", null, "Laddar meningar…"))); return; }
+  if (!SK_READY || !ITEMS.length) { card.replaceChildren(h("div", { class: "pass" }, h("span", { class: "lbl" }, "Today's session"), h("h3", null, "Loading sentences…"))); return; }
   const P = await getDayPass(); const n = P.ids.length, d = P.done.filter(id => P.ids.includes(id)).length; const m = P.meta || {};
-  const sizeSel = h("select", { "aria-label": "Antal meningar i passet", onchange: async e => { try { localStorage.setItem("pass-size", e.target.value); } catch { } await getDayPass(true); renderHome(); } }, [8, 12, 20].map(v => h("option", { value: v }, v + " meningar")));
+  const sizeSel = h("select", { "aria-label": T("Number of sentences in the session"), onchange: async e => { try { localStorage.setItem("pass-size", e.target.value); } catch { } await getDayPass(true); renderHome(); } }, [8, 12, 20].map(v => h("option", { value: v }, T.n("{n} sentence", "{n} sentences", v))));
   sizeSel.value = String(passSize());
-  const goTxt = !d ? "Börja" : d >= n ? "Kör ett nytt pass" : "Fortsätt (" + d + " av " + n + ")";
+  const goTxt = !d ? T("Start") : d >= n ? T("Run a new session") : T("Continue ({a} of {b})", { a: d, b: n });
   card.replaceChildren(h("div", { class: "pass" },
-    h("span", { class: "lbl" }, "Dagens pass"),
-    h("h3", null, n + " meningar · ca " + Math.max(1, Math.round(n * 0.67)) + " min"),
-    h("div", { class: "meta" }, m.hard ? h("span", null, m.hard + " att repetera") : null, m.words ? h("span", null, m.words + " med dina ord") : null, m.topic ? h("span", null, m.topic + " från ditt senaste ämne") : null, m.fresh ? h("span", null, m.fresh + " nya") : null),
+    h("span", { class: "lbl" }, "Today's session"),
+    h("h3", null, T.n("{n} sentence", "{n} sentences", n) + " · " + T("about {m} min", { m: Math.max(1, Math.round(n * 0.67)) })),
+    h("div", { class: "meta" }, m.hard ? h("span", null, T("{n} to review", { n: m.hard })) : null, m.words ? h("span", null, T("{n} with your words", { n: m.words })) : null, m.topic ? h("span", null, T("{n} from your latest topic", { n: m.topic })) : null, m.fresh ? h("span", null, T("{n} new", { n: m.fresh })) : null),
     h("div", { class: "pbar" }, h("i", { style: "width:" + (n ? Math.round(d / n * 100) : 0) + "%" })),
     h("button", { class: "go", type: "button", onclick: () => startDayPass(d >= n) }, goTxt),
     h("div", { class: "alt" }, h("button", { class: "vpill", type: "button", onclick: openVoiceSheet, style: "background:transparent;color:inherit;border-color:rgba(255,255,255,.4)" }, h("span", { class: "dot" }), h("span", { class: "voiceLbl" }, voiceLabel()), " ▾"), sizeSel)));
   lists.replaceChildren();
   let hist = []; try { hist = (STATE.profile.todayHistory || []).slice(0, 3); } catch { }
   const topics = hist.map(x => [x, (x.words || []).reduce((a, w) => a + countWith(w), 0)]).filter(x => x[1] > 0);
-  if (topics.length) lists.append(h("div", { class: "hlist" }, h("span", { class: "lbl" }, "Från dina ämnen"),
-    topics.map(([x]) => { const ids = new Set(sentencePool().filter(i => (x.words || []).some(w => i.zh.includes(w))).map(i => i.id)); return h("button", { class: "hrow", type: "button", onclick: () => startTopic(x.words || [], x.text) }, h("span", { style: "min-width:0" }, h("span", { style: "display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" }, x.text), h("small", null, x.date)), h("span", { class: "cnt" }, ids.size + " meningar")); })));
+  if (topics.length) lists.append(h("div", { class: "hlist" }, h("span", { class: "lbl" }, "From your topics"),
+    topics.map(([x]) => { const ids = new Set(sentencePool().filter(i => (x.words || []).some(w => i.zh.includes(w))).map(i => i.id)); return h("button", { class: "hrow", type: "button", onclick: () => startTopic(x.words || [], x.text) }, h("span", { style: "min-width:0" }, h("span", { style: "display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" }, x.text), h("small", null, x.date)), h("span", { class: "cnt" }, T.n("{n} sentence", "{n} sentences", ids.size))); })));
   const lw = [...new Set(learningWords())].map(w => [w, countWith(w)]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 4);
-  if (lw.length) lists.append(h("div", { class: "hlist" }, h("span", { class: "lbl" }, "Ord du lär dig"),
-    lw.map(([w, c]) => { const e = typeof bestEntry === "function" ? bestEntry(w) : null; return h("a", { class: "hrow", href: "#ova?q=" + encodeURIComponent(w) }, h("span", null, h("span", { class: "zh" }, w), " ", h("small", null, e ? pinyinText(e.p) : "")), h("span", { class: "cnt" }, c + (c === 1 ? " mening" : " meningar"))); })));
+  if (lw.length) lists.append(h("div", { class: "hlist" }, h("span", { class: "lbl" }, "Words you are learning"),
+    lw.map(([w, c]) => { const e = typeof bestEntry === "function" ? bestEntry(w) : null; return h("a", { class: "hrow", href: "#ova?q=" + encodeURIComponent(w) }, h("span", null, h("span", { class: "zh" }, w), " ", h("small", null, e ? pinyinText(e.p) : "")), h("span", { class: "cnt" }, T.n("{n} sentence", "{n} sentences", c))); })));
 }
 window.SK_onVoice = () => { if (curView() === "skugga") renderHome(); };
 function topicCount(words) { const ws = (words || []).filter(Boolean); return sentencePool().filter(i => ws.some(w => i.zh.includes(w) && i.zh !== w)).length; }
@@ -974,15 +983,17 @@ async function syncPron() {
   const o = { listen: S.listen, attempts: S.atts.slice(-300).map(a => ({ t: a.t, zh: a.zh })) };
   await importPron(o, true);
 }
-window.SK = { show, countWith, topicCount, startTopic, syncPron, importText: t => importText(t), ready: () => SK_READY };
+window.SK = { show, countWith, topicCount, startTopic, syncPron, importText: t => importText(t), ready: () => SK_READY,
+  // for modules (e.g. the placement test): sentences with native audio, and their audio as a Blob
+  sentences: () => ITEMS.filter(i => i.audio || i.audioPath), whenReady: () => READY, audio: async it => { await ensureAudio(it); return it.audio || null; } };
 $("#fromBank").onclick = () => exportToStudio();
 
-/* ---------- LYSSNA FÖRST, LÄS SEN ---------- */
-// Hörförståelse på längre native-meningar. Texten är dold medan man lyssnar. Man väljer hur mycket man uppfattade,
-// sedan visas tecken, pinyin och översättning. Betyget schemaläggs med FSRS i ett eget schema (kv "lsrs"), skilt från skuggningen.
+/* ---------- LISTEN FIRST, READ LATER ---------- */
+// Listening comprehension on longer native sentences. The text is hidden while listening. You choose how much you caught,
+// then characters, pinyin and translation are shown. The grade is scheduled with FSRS in a separate schedule (kv "lsrs").
 const lsEl = new Audio(); lsEl.preload = "auto"; let lsUrl = null;
-const LS_GRADES = [[1, "Inget", "nästan inget"], [2, "Delar", "några ord"], [3, "Det mesta", "huvudpoängen"], [4, "Allt", "varje ord"]];
-const LS_LEN = { mid: [8, 11, "8–11 tecken"], long: [12, 99, "12+ tecken"], mix: [8, 99, "Blandat"] };
+const LS_GRADES = [[1, "Nothing", "almost nothing"], [2, "Parts", "a few words"], [3, "Most", "the main point"], [4, "All", "every word"]];
+const LS_LEN = { mid: [8, 11, "8–11 characters"], long: [12, 99, "12+ characters"], mix: [8, 99, "Mixed"] };
 const LS = { srs: null, ids: [], i: 0, grades: {}, revealed: false, pick: 0, plays: 0, len: "long", speed: "1", started: false };
 try { LS.len = localStorage.getItem("ls-len") || "long"; if (!LS_LEN[LS.len]) LS.len = "long"; LS.speed = localStorage.getItem("ls-speed") || "1"; } catch { }
 const hanCount = s => [...s].filter(c => /[㐀-鿿]/.test(c)).length;
@@ -1003,41 +1014,44 @@ async function lsPlay() {
   const it = lsCur(); if (!it) return;
   if (!lsEl.paused) { lsEl.pause(); lsEl.currentTime = 0; lsPlayUi(false); return; }
   if (!it.audio && it.audioPath) await ensureAudio(it);
-  if (!it.audio) { toast("Ljudet kunde inte hämtas"); return; }
+  if (!it.audio) { toast(T("The audio could not be fetched")); return; }
   if (lsEl.dataset.id !== it.id) { if (lsUrl) URL.revokeObjectURL(lsUrl); lsUrl = URL.createObjectURL(it.audio); lsEl.src = lsUrl; lsEl.dataset.id = it.id; }
   lsEl.playbackRate = +LS.speed; lsEl.currentTime = 0;
-  try { await lsEl.play(); LS.plays++; lsPlayUi(true); const c = $("#lsPlays"); if (c) c.textContent = "Spelad " + LS.plays + (LS.plays === 1 ? " gång" : " gånger"); } catch { }
+  try { await lsEl.play(); LS.plays++; lsPlayUi(true); const c = $("#lsPlays"); if (c) c.textContent = T.n("Played {n} time", "Played {n} times", LS.plays); } catch { }
 }
-function lsPlayUi(on) { const b = $("#lsPlayBtn"); if (b) { b.classList.toggle("on", on); b.textContent = on ? "■" : "▶"; b.setAttribute("aria-label", on ? "Stoppa" : "Spela"); } }
+function lsPlayUi(on) { const b = $("#lsPlayBtn"); if (b) { b.classList.toggle("on", on); b.textContent = on ? "■" : "▶"; b.setAttribute("aria-label", on ? T("Stop") : T("Play")); } }
 lsEl.onended = () => lsPlayUi(false); lsEl.onpause = () => lsPlayUi(false);
-// Översätt passets meningar till svenska i ett anrop (bara de som saknar svenska). Sparas på meningen, så den syns även i skuggspelaren.
+// Translate the round's sentences in one call (only those missing a translation in the explanation language). Saved on the sentence (field "sv"), so it also shows in the shadow player.
 let lsTrPromise = null;
 function lsTranslate(ids) {
   if (typeof claudeJson !== "function" || typeof apiKey !== "function" || !apiKey()) return Promise.resolve(false);
-  const need = ids.map(id => ITEMS.find(i => i.id === id)).filter(it => it && !/[åäöÅÄÖ]|\b(jag|du|det|är|och|inte|en|ett|har|vi|han|hon)\b/i.test(it.sv || ""));
+  const lang = (window.I18N && I18N.explainLang && I18N.explainLang() === "zh") ? "zh" : "en";
+  const hasTr = s => !!s && (lang === "zh" ? /[\u4e00-\u9fff]/.test(s) : /[a-z]/i.test(s) && !/[åäöÅÄÖ]/.test(s));
+  const need = ids.map(id => ITEMS.find(i => i.id === id)).filter(it => it && !hasTr(it.sv));
   if (!need.length) return Promise.resolve(true);
-  lsTrPromise = claudeJson("Översätt varje kinesisk mening till naturlig, kort svenska. Svara som JSON: {\"sv\": [\"...\", ...]} i samma ordning, en översättning per mening.\n\n" + need.map((it, k) => (k + 1) + ". " + it.zh).join("\n"), { modelTier: "quick" })
+  const target = lang === "zh" ? "a short, plain paraphrase in simple Chinese" : "natural, short English";
+  lsTrPromise = claudeJson("Translate each Chinese sentence into " + target + ". Answer as JSON: {\"sv\": [\"...\", ...]} in the same order, one translation per sentence.\n\n" + need.map((it, k) => (k + 1) + ". " + it.zh).join("\n"), { modelTier: "quick" })
     .then(async j => { const a = j && Array.isArray(j.sv) ? j.sv : []; for (let k = 0; k < need.length; k++) if (a[k]) { need[k].sv = String(a[k]); await DB.put("items", need[k]); } return true; })
-    .catch(e => { console.warn("översättning", e); LS.trErr = e; return false; });
+    .catch(e => { console.warn("translation", e); LS.trErr = e; return false; });
   return lsTrPromise;
 }
-function lsDots() { return h("div", { class: "lsdots", "aria-label": (LS.i + 1) + " av " + LS.ids.length }, LS.ids.map((id, k) => h("i", { class: LS.grades[id] ? "d" : k === LS.i ? "n" : "" }))); }
+function lsDots() { return h("div", { class: "lsdots", "aria-label": T("{a} of {b}", { a: LS.i + 1, b: LS.ids.length }) }, LS.ids.map((id, k) => h("i", { class: LS.grades[id] ? "d" : k === LS.i ? "n" : "" }))); }
 function lsIntro() {
   const area = $("#lsArea"); area.replaceChildren();
   const S = LS.srs || {}; const end = endOfToday(); const due = practiceItems().filter(i => S[i.id] && S[i.id].due <= end).length;
   const heard = Object.keys(S).length;
   area.append(h("div", { class: "card stack" },
-    h("h2", { style: "margin:0" }, "Lyssna först, läs sen"),
-    h("div", { class: "note" }, "Du hör en längre mening med native-röst utan att se texten. Lyssna så många gånger du vill, välj hur mycket du uppfattade och se sedan tecken, pinyin och översättning. Meningar du missar kommer tillbaka enligt samma repetitionsschema som ordkorten."),
-    h("div", { class: "lbl" }, "Meningslängd"),
-    h("div", { class: "lslen", role: "group", "aria-label": "Meningslängd" }, Object.entries(LS_LEN).map(([k, v]) => h("button", { type: "button", class: "chip" + (LS.len === k ? " on" : ""), onclick: () => { LS.len = k; try { localStorage.setItem("ls-len", k); } catch { } lsIntro(); } }, v[2]))),
-    h("div", { class: "note" }, lsPool().length + " meningar med native-ljud passar längd och röstfilter" + (heard ? " · " + heard + " hörda hittills" : "") + (due ? " · " + due + " att repetera idag" : "")),
-    h("button", { class: "btn primary block", type: "button", onclick: lsStart }, "Börja (" + LS_SIZE + " meningar)"),
-    typeof apiKey === "function" && apiKey() ? null : h("div", { class: "note" }, "Utan API-nyckel visas ordförklaringar från ordboken men ingen svensk översättning av hela meningen.")));
+    h("h2", { style: "margin:0" }, "Listen first, read later"),
+    h("div", { class: "note" }, "You hear a longer sentence by a native voice without seeing the text. Listen as many times as you like, choose how much you caught, then see characters, pinyin and translation. Sentences you miss come back on the same review schedule as the word cards."),
+    h("div", { class: "lbl" }, "Sentence length"),
+    h("div", { class: "lslen", role: "group", "aria-label": "Sentence length" }, Object.entries(LS_LEN).map(([k, v]) => h("button", { type: "button", class: "chip" + (LS.len === k ? " on" : ""), onclick: () => { LS.len = k; try { localStorage.setItem("ls-len", k); } catch { } lsIntro(); } }, v[2]))),
+    h("div", { class: "note" }, T("{n} sentences with native audio fit the length and voice filter", { n: lsPool().length }) + (heard ? " · " + T("{n} heard so far", { n: heard }) : "") + (due ? " · " + T("{n} to review today", { n: due }) : "")),
+    h("button", { class: "btn primary block", type: "button", onclick: lsStart }, T("Start ({n} sentences)", { n: LS_SIZE })),
+    typeof apiKey === "function" && apiKey() ? null : h("div", { class: "note" }, "Without an API key, word glosses from the dictionary are shown but no translation of the whole sentence.")));
 }
 async function lsStart() {
   await READY; await lsSrs(); const ids = await lsBuild();
-  if (!ids.length) { toast("Inga meningar passar röstfiltret och längden"); return; }
+  if (!ids.length) { toast(T("No sentences fit the voice filter and length")); return; }
   Object.assign(LS, { ids, i: 0, grades: {}, started: true, trErr: null });
   lsTranslate(ids); lsShowItem();
 }
@@ -1047,11 +1061,11 @@ function lsShowItem() {
   const area = $("#lsArea"); area.replaceChildren();
   area.append(lsDots(),
     h("div", { class: "lshid", id: "lsCard" }, h("div", { class: "stack", style: "gap:10px" },
-      h("button", { class: "lsplay", id: "lsPlayBtn", type: "button", "aria-label": "Spela", onclick: lsPlay }, "▶"),
-      h("div", { class: "note", id: "lsPlays" }, "Texten är dold. Lyssna så många gånger du vill."))),
-    h("div", { class: "segctl", id: "lsSpeed", role: "group", "aria-label": "Hastighet" }, [["1", "1×"], ["0.75", "0,75×"], ["0.5", "0,5×"]].map(([r, t]) => h("button", { type: "button", class: "chip", "data-r": r, onclick: () => lsSetSpeed(r) }, t))),
-    h("div", { class: "lbl", id: "lsQ" }, "Hur mycket uppfattade du?"),
-    h("div", { class: "rate4", id: "lsRate", role: "group", "aria-label": "Hur mycket uppfattade du?" }, LS_GRADES.map(([g, t, s]) => h("button", { type: "button", class: "g" + g, "data-g": g, onclick: () => lsGrade(g) }, t, h("small", null, s)))),
+      h("button", { class: "lsplay", id: "lsPlayBtn", type: "button", "aria-label": "Play", onclick: lsPlay }, "▶"),
+      h("div", { class: "note", id: "lsPlays" }, "The text is hidden. Listen as many times as you like."))),
+    h("div", { class: "segctl", id: "lsSpeed", role: "group", "aria-label": "Speed" }, [["1", "1×"], ["0.75", "0.75×"], ["0.5", "0.5×"]].map(([r, t]) => h("button", { type: "button", class: "chip", "data-r": r, onclick: () => lsSetSpeed(r) }, t))),
+    h("div", { class: "lbl", id: "lsQ" }, "How much did you catch?"),
+    h("div", { class: "rate4", id: "lsRate", role: "group", "aria-label": "How much did you catch?" }, LS_GRADES.map(([g, t, s]) => h("button", { type: "button", class: "g" + g, "data-g": g, onclick: () => lsGrade(g) }, t, h("small", null, s)))),
     h("div", { id: "lsReveal", class: "stack" }));
   lsSetSpeed(LS.speed);
   setTimeout(() => { if (curView() === "lyssna" && lsCur() === it && !LS.plays) lsPlay(); }, 250);
@@ -1062,9 +1076,9 @@ function lsGrade(g) {
 }
 async function lsReveal() {
   const it = lsCur(); if (!it) return; LS.revealed = true;
-  $("#lsQ").textContent = "Stämde det? Du kan ändra innan du går vidare.";
+  $("#lsQ").textContent = T("Was that right? You can change it before moving on.");
   const card = $("#lsCard"); card.classList.remove("lshid"); card.classList.add("card");
-  const gloss = h("div", { class: "lsgloss note" }, "Tryck på ett ord för att se vad det betyder.");
+  const gloss = h("div", { class: "lsgloss note" }, "Tap a word to see what it means.");
   const zh = h("div", { class: "lszh", lang: "zh-CN" });
   const fillZh = () => {
     zh.replaceChildren();
@@ -1072,21 +1086,21 @@ async function lsReveal() {
     for (const p of segment(it.zh)) {
       if (!p.w) { zh.append(p.t); continue; }
       const e = bestEntry(p.t);
-      const sp = h("span", { class: "w", onclick: () => { zh.querySelectorAll(".w.sel").forEach(x => x.classList.remove("sel")); sp.classList.add("sel"); gloss.replaceChildren(h("b", { lang: "zh-CN" }, p.t), " ", e ? pinyinText(e.p) : "", e ? " · " + cleanDefs(e.e) : " · finns inte i ordboken"); } }, p.t);
+      const sp = h("span", { class: "w", onclick: () => { zh.querySelectorAll(".w.sel").forEach(x => x.classList.remove("sel")); sp.classList.add("sel"); gloss.replaceChildren(h("b", { lang: "zh-CN" }, p.t), " ", e ? pinyinText(e.p) : "", e ? " · " + cleanDefs(e.e) : " · " + T("not in the dictionary")); } }, p.t);
       zh.append(sp);
     }
   };
   fillZh(); if (typeof loadDict === "function" && !(typeof DICT !== "undefined" && DICT.ready)) loadDict().then(fillZh).catch(() => { });
   const sv = h("div", { class: "svl" });
-  const setSv = () => { sv.textContent = it.sv || (typeof apiKey === "function" && apiKey() ? (LS.trErr ? "Översättningen misslyckades." : "Översätter…") : ""); };
+  const setSv = () => { sv.textContent = it.sv || (typeof apiKey === "function" && apiKey() ? (LS.trErr ? T("The translation failed.") : T("Translating…")) : ""); };
   setSv(); if (lsTrPromise) lsTrPromise.then(setSv);
   card.replaceChildren(h("div", { class: "stack", style: "gap:6px;text-align:center;width:100%" },
     zh, h("div", { class: "pyl" }, pyNode(MA.parsePinyin(it.pinyin))), sv,
     h("div", { class: "row", style: "justify-content:center" },
-      h("button", { class: "chip", type: "button", id: "lsPlayBtn2", onclick: lsPlay }, "▶ Lyssna igen"),
-      h("button", { class: "chip", type: "button", onclick: () => lsToShadow([it.id], "Från Lyssna") }, "说 Skugga den")),
-    h("div", { class: "note" }, it.voice ? it.voice : "", it.credit && !it.voice ? it.credit : "")), gloss);
-  $("#lsReveal").replaceChildren(h("button", { class: "btn primary block", type: "button", onclick: lsNext }, LS.i + 1 < LS.ids.length ? "Nästa ›" : "Klar"));
+      h("button", { class: "chip", type: "button", id: "lsPlayBtn2", onclick: lsPlay }, "▶ Listen again"),
+      h("button", { class: "chip", type: "button", onclick: () => lsToShadow([it.id], T("From Listen")) }, "说 Shadow it")),
+    h("div", { class: "note" }, it.voice ? vLabel(it.voice) : "", it.credit && !it.voice ? it.credit : "")), gloss);
+  $("#lsReveal").replaceChildren(h("button", { class: "btn primary block", type: "button", onclick: lsNext }, LS.i + 1 < LS.ids.length ? T("Next ›") : T("Done")));
 }
 async function lsNext() {
   const it = lsCur(); if (!it || !LS.pick) return;
@@ -1096,6 +1110,7 @@ async function lsNext() {
   S[it.id] = cardToData(F.next(prev, t, rating).card); S[it.id].g = g; S[it.id].plays = LS.plays;
   DB.put("kv", S, "lsrs").catch(() => { });
   try { Store.appendLog({ k: "listen", h: it.zh, r: g, t: +t }); } catch { }
+  Mandapp.activity.record("listen");
   LS.grades[it.id] = g; LS.i++; lsShowItem(); window.scrollTo(0, 0);
 }
 function lsToShadow(ids, title) {
@@ -1108,13 +1123,13 @@ function lsSummary() {
   const area = $("#lsArea"); area.replaceChildren();
   const cnt = g => Object.values(LS.grades).filter(x => x === g).length;
   const hard = LS.ids.filter(id => LS.grades[id] && LS.grades[id] <= 2);
-  area.append(h("div", { class: "done card" }, h("b", null, "Omgången är klar"),
-    h("div", { class: "tiles", style: "grid-template-columns:repeat(4,1fr)" }, LS_GRADES.map(([g, t]) => h("div", { class: "tile" }, h("b", null, cnt(g)), t))),
+  area.append(h("div", { class: "done card" }, h("b", null, "The round is done"),
+    h("div", { class: "tiles", style: "grid-template-columns:repeat(4,1fr)" }, LS_GRADES.map(([g, t]) => h("div", { class: "tile" }, h("b", null, cnt(g)), T(t)))),
     h("div", { class: "stack" },
-      hard.length ? h("button", { class: "btn primary block", type: "button", onclick: () => lsToShadow(hard, "Svåra från Lyssna") }, "Skugga de " + hard.length + " svåra") : null,
-      h("button", { class: hard.length ? "btn block" : "btn primary block", type: "button", onclick: lsStart }, "Ny omgång"),
-      h("button", { class: "btn block", type: "button", onclick: lsIntro }, "Byt längd"))));
-  area.append(h("div", { class: "stack" }, LS.ids.map(id => { const it = ITEMS.find(i => i.id === id); if (!it) return null; const g = LS.grades[id]; return h("div", { class: "card", style: "padding:10px 12px" }, h("div", { class: "zh", lang: "zh-CN" }, it.zh), h("div", { class: "note mono" }, pyNode(MA.parsePinyin(it.pinyin))), it.sv ? h("div", { class: "note" }, it.sv) : null, g ? h("div", { class: "note" }, "Du uppfattade: " + LS_GRADES[g - 1][1].toLowerCase()) : null); })));
+      hard.length ? h("button", { class: "btn primary block", type: "button", onclick: () => lsToShadow(hard, T("Hard ones from Listen")) }, T("Shadow the {n} hard ones", { n: hard.length })) : null,
+      h("button", { class: hard.length ? "btn block" : "btn primary block", type: "button", onclick: lsStart }, "New round"),
+      h("button", { class: "btn block", type: "button", onclick: lsIntro }, "Change length"))));
+  area.append(h("div", { class: "stack" }, LS.ids.map(id => { const it = ITEMS.find(i => i.id === id); if (!it) return null; const g = LS.grades[id]; return h("div", { class: "card", style: "padding:10px 12px" }, h("div", { class: "zh", lang: "zh-CN" }, it.zh), h("div", { class: "note mono" }, pyNode(MA.parsePinyin(it.pinyin))), it.sv ? h("div", { class: "note" }, it.sv) : null, g ? h("div", { class: "note" }, T("You caught: {g}", { g: T(LS_GRADES[g - 1][1]).toLowerCase() })) : null); })));
 }
 async function lsShow() {
   await lsSrs();
@@ -1122,7 +1137,7 @@ async function lsShow() {
   lsIntro(); READY.then(() => { if (curView() === "lyssna" && !LS.started) lsIntro(); });
 }
 
-/* ---------- routing (styrs av huvudappen) ---------- */
+/* ---------- routing (driven by the main app) ---------- */
 function show(v, qs) {
   const q = qs ? new URLSearchParams(qs).get("q") : null; if (q && v === "ova") setTimeout(() => deepLink(q), 0);
   if (v === "ova" && qs && new URLSearchParams(qs).get("fri")) { PASS.on = false; renderDots(); history.replaceState(null, "", "#ova"); $("#pickBox").open = true; }
@@ -1132,7 +1147,7 @@ function show(v, qs) {
   if (v === "ova") { renderDots(); requestAnimationFrame(() => drawMimic()); }
   if (v !== "ova") stopPlayer();
 }
-// Stoppa allt ljud i spelaren: inspelning, loopläget och A–B-loopen. Körs när du lämnar Öva eller appen hamnar i bakgrunden.
+// Stop all audio in the player: recording, loop mode and the A–B loop. Runs when you leave Practice or the app goes to the background.
 function stopPlayer() {
   if (REC.on) stopRec(); if (CONT.on) contStop();
   if (AB.loop) { AB.loop = false; $("#loopBtn").classList.remove("on"); }
@@ -1153,10 +1168,10 @@ let READY_RES; const READY = new Promise(r => READY_RES = r);
   let last = null; try { last = localStorage.getItem("studio-cur"); } catch { }
   const lastIt = last && ITEMS.find(i => i.id === last && (i.audio || i.audioPath));
   await selectItem(lastIt ? lastIt.id : (practiceItems()[0] || ITEMS[0] || {}).id);
-  seedSentences().then(n => { READY_RES(); if (curView() === "skugga") renderHome(); if (n) { toast(n + " meningar med native-ljud tillagda"); if (!CUR || !(CUR.audio || CUR.audioPath)) { const P = practiceItems(); if (P[0]) selectItem(P[0].id); } else renderItemSel(); } fillNative(); });
+  seedSentences().then(n => { READY_RES(); if (curView() === "skugga") renderHome(); if (n) { toast(T("{n} sentences with native audio added", { n })); if (!CUR || !(CUR.audio || CUR.audioPath)) { const P = practiceItems(); if (P[0]) selectItem(P[0].id); } else renderItemSel(); } fillNative(); });
   try { const t = localStorage.getItem("mandapp-to-studio"); if (t) { localStorage.removeItem("mandapp-to-studio"); importText(t); } } catch { }
   SRS = (await DB.get("kv", "srs")) || {};
-  if (!window.isSecureContext) $("#recNote").textContent = "Mikrofonen kräver https.";
+  if (!window.isSecureContext) $("#recNote").textContent = T("The microphone requires https.");
   renderVoiceSel(); SK_READY = true; if (curView() === "skugga") renderHome(); if (curView() === "ova") renderDots();
 })();
 
