@@ -281,7 +281,7 @@ canvas{width:100%;display:block;background:var(--surface);border:1px solid var(-
 /* tabs */
 nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);z-index:20;
   padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
-nav.tabs .in{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr)}
+nav.tabs .in{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(var(--tabs,4),1fr)}
 nav.tabs a{text-decoration:none;color:var(--muted);text-align:center;font-size:.72rem;padding:8px 2px 10px;position:relative}
 nav.tabs a i{display:block;font-style:normal;font-family:var(--han);font-size:1.3rem;line-height:1.2}
 nav.tabs a.on{color:var(--accent);font-weight:600}
@@ -827,20 +827,10 @@ function parseJsonText(t) {
   if (a >= 0 && b > a) { try { return JSON.parse(t.slice(a, b + 1)); } catch { } }
   throw { code: "invalid_json" };
 }
-async function claudeJson(prompt, opts) {
+// Low-level call to the Messages API: sends the body as is (model, system, tools, messages …), maps errors to codes and returns the
+// raw response. Used by claudeJson and by modules that need tool use (the teacher).
+async function claudeCall(body, tier) {
   const key = apiKey(); if (!key) throw { code: "no_key" };
-  const tier = opts.modelTier || "quick";
-  const model = MODELS[tier] || MODELS.quick;
-  const content = [];
-  const imgs = opts.images ? (Array.isArray(opts.images) ? opts.images : [opts.images]) : [];
-  for (const f of imgs) content.push(await imageBlock(f));
-  content.push({ type: "text", text: prompt });
-  const body = {
-    model, max_tokens: 16000,
-    system: "You are part of a Chinese learning app. Always answer with valid JSON only, in the exact shape the task gives, with no text around it and no code fences.",
-    messages: [{ role: "user", content }],
-    output_config: { effort: "low" }
-  };
   const headers = { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" };
   const send = async (b, hd) => {
     let r; try { r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: hd, body: JSON.stringify(b) }); } catch { throw { code: "network" }; }
@@ -865,6 +855,23 @@ async function claudeJson(prompt, opts) {
     if (/image/i.test(em)) throw { code: "image_rejected" };
     throw { code: "bad_request", detail: em };
   }
+  return j;
+}
+async function claudeJson(prompt, opts) {
+  const key = apiKey(); if (!key) throw { code: "no_key" };
+  const tier = opts.modelTier || "quick";
+  const model = MODELS[tier] || MODELS.quick;
+  const content = [];
+  const imgs = opts.images ? (Array.isArray(opts.images) ? opts.images : [opts.images]) : [];
+  for (const f of imgs) content.push(await imageBlock(f));
+  content.push({ type: "text", text: prompt });
+  const body = {
+    model, max_tokens: 16000,
+    system: "You are part of a Chinese learning app. Always answer with valid JSON only, in the exact shape the task gives, with no text around it and no code fences.",
+    messages: [{ role: "user", content }],
+    output_config: { effort: "low" }
+  };
+  const j = await claudeCall(body, tier);
   if (j.stop_reason === "refusal") throw { code: "refused" };
   const text = (j.content || []).filter(c => c.type === "text").map(c => c.text).join("");
   if (!text.trim()) throw { code: "empty_completion" };
@@ -1741,7 +1748,8 @@ Mandapp.app = {
   h, $, toast, openSheet, closeSheet, STATE, Store, kv: idb, loadDict, lookup, bestEntry, cleanDefs, pinyinNode, pinyinText, speak, speakBtn, zhText, segment,
   hsk: () => HSK, profile: () => STATE.profile, saveProfile: p => Store.saveProfile(p), hasClaude: () => !!STATE.sample,
   claude: (prompt, opts) => { if (!STATE.sample) return Promise.reject({ code: "no_key" }); return STATE.sample.json(prompt, opts || {}); },
-  sampleMsg, explainIn, profileSummary, dayKey, fmtIvl, words: () => [...STATE.words.values()], SK: () => window.SK,
+  sampleMsg, explainIn, profileSummary, dayKey, fmtIvl, models: MODELS,
+  claudeCall: (body, tier) => { if (!STATE.sample) return Promise.reject({ code: "no_key" }); countCall(); return claudeCall(body, tier); }, words: () => [...STATE.words.values()], SK: () => window.SK,
   addWord: (hanzi, extra) => addWord(hanzi, extra).then(w => { onWordsChanged(); return w; }), hasWord: hanzi => STATE.byHanzi.has(hanzi), refreshHome: () => renderHomeCards()
 };
 const skView = (id, title, extra) => Object.assign({ id, title, tab: "skugga" }, extra || {});
@@ -1803,6 +1811,7 @@ initStorage().then(async () => { await MOD.boot(Mandapp.app); route(); loadDict(
 <script src="modules/placement.js"></script>
 <script src="modules/week.js"></script>
 <script src="modules/teacher.js"></script>
+<script src="modules/teacher-chat.js"></script>
 <script src="modules/idiom.js"></script>
 </body>
 </html>

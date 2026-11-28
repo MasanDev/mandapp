@@ -1,0 +1,169 @@
+/* Teacher tab: chat with Claude as your teacher. Claude can call read-only tools that look at your profile, activity,
+   word bank, the dictionary and the native sentences, so the answers are about you. Nothing is changed by the tools.
+   The conversation is stored in this browser (localStorage) and sent to Claude with each new question (prompt-cached).
+   Tool loop: send → if Claude asks for tools, run them here and send all results back in one message → repeat (max 8 rounds). */
+(function () {
+  "use strict";
+  const t = (s, v) => window.t(s, v);
+  const KEY = "mandapp-teacher-chat-v1";
+  const MAX_ROUNDS = 8;
+  let ctx = null, el = null, busy = false, status = "";
+
+  const SYSTEM = `You are the learner's Chinese teacher inside Mandapp, a study app for Mandarin (simplified characters, pinyin with tone marks).
+You can look at the learner's data with tools: their profile and placement result, what they studied (activity log and this week's plan), their word bank (with review status and how often they forgot each word), the CC-CEDICT dictionary, and the app's native-speaker sentences. Use the tools whenever the answer depends on the learner; do not guess their level, words or progress. You cannot change anything in the app.
+How to teach:
+- Be concrete and brief: a few short paragraphs or a short list. Chinese examples always with pinyin (tone marks) and a translation.
+- Pitch Chinese at the learner's level; mostly words they know or are learning.
+- When you suggest practice, link to it in the app with markdown links: [shadow 银行](#ova?q=银行) (sentences with a word in the shadow player), [Listen first](#lyssna), [Tone pairs](#tonpar), [Topic](#amne), [Review](#repetera), [Idiom of the day](#idiom). Only these links.
+- If asked to quiz, ask one question at a time and wait for the answer.
+- Each user message starts with a line in brackets from the app with the date and the reply language. Follow it; never mention it.`;
+
+  const TOOLS = [
+    { name: "get_learner", description: "The learner's profile: level, placement test result, goals, focus, minutes per day, interests, and this week's exercise plan with progress.", input_schema: { type: "object", properties: {}, additionalProperties: false } },
+    { name: "get_activity", description: "What the learner did per day (shadowed sentences, listening clips, tone pair answers, texts read, cards reviewed, new words, idioms) for the last N days.", input_schema: { type: "object", properties: { days: { type: "integer", description: "1–60, default 14" } }, additionalProperties: false } },
+    { name: "search_words", description: "Search the learner's word bank. Returns words with pinyin, meaning, HSK level, review state (new/learning/review), times forgotten (lapses) and days until due. Empty query lists the most recent words.", input_schema: { type: "object", properties: { query: { type: "string", description: "characters, pinyin without tones, or English; empty for all" }, sort: { type: "string", enum: ["recent", "hardest", "due"], description: "default recent" }, limit: { type: "integer", description: "1–50, default 20" } }, additionalProperties: false } },
+    { name: "lookup_dictionary", description: "Look up a Chinese word in CC-CEDICT: pinyin and English definitions, and whether it is in the learner's word bank.", input_schema: { type: "object", properties: { word: { type: "string" } }, required: ["word"], additionalProperties: false } },
+    { name: "find_sentences", description: "Find native-speaker sentences (with real audio in the app) that contain a word. Good for examples the learner can shadow.", input_schema: { type: "object", properties: { word: { type: "string" }, limit: { type: "integer", description: "1–10, default 5" } }, required: ["word"], additionalProperties: false } }
+  ];
+
+  /* ---------- tools (read only) ---------- */
+  const DAY = 86400000;
+  const stateName = w => { const s = w.card && w.card.state; return s === 0 || s == null ? "new" : s === 2 ? "review" : "learning"; };
+  const wordRow = w => ({ hanzi: w.hanzi, pinyin: w.pinyin || w.pinyinMarked || "", meaning: (w.sv || w.defs || "").slice(0, 80), hsk: w.hsk || null, state: stateName(w), lapses: (w.card && w.card.lapses) || 0, dueInDays: w.card && w.card.due ? Math.round((new Date(w.card.due) - Date.now()) / DAY) : null, suspended: !!w.suspended, marked: !!w.flagged });
+  const RUN = {
+    get_learner() {
+      const p = ctx.profile() || {}; const plan = Mandapp.week ? Mandapp.week.plan() : null; const week = Mandapp.activity.thisWeek();
+      return { summary: ctx.profileSummary(), level: p.level, placement: p.placement ? { date: p.placement.date, summary: p.placement.summary } : null, goals: p.goals || "", goalDate: p.goalDate || "", focus: p.focus || [], minutesPerDay: p.minutesPerDay || null, daysPerWeek: p.daysPerWeek || null, interests: p.interests || "", newWordsPerDay: p.newPerDay,
+        thisWeek: plan ? plan.goals.map(g => ({ exercise: g.type, done: week[g.type] || 0, target: g.target })) : [], daysStudiedThisWeek: Mandapp.week ? Mandapp.week.daysStudied() : null, wordBankSize: ctx.words().length };
+    },
+    get_activity({ days }) {
+      const n = Math.max(1, Math.min(60, days || 14)); const from = Mandapp.activity.day(Date.now() - (n - 1) * DAY);
+      return Object.fromEntries(Object.entries(Mandapp.activity.all()).filter(([d]) => d >= from).sort());
+    },
+    search_words({ query, sort, limit }) {
+      const q = String(query || "").trim().toLowerCase(); const n = Math.max(1, Math.min(50, limit || 20));
+      let ws = ctx.words();
+      if (q) ws = ws.filter(w => w.hanzi.includes(q) || (w.pinyin || "").toLowerCase().replace(/[0-9\s]/g, "").includes(q.replace(/\s/g, "")) || (w.sv || "").toLowerCase().includes(q) || (w.defs || "").toLowerCase().includes(q));
+      if (sort === "hardest") ws = ws.slice().sort((a, b) => ((b.card && b.card.lapses) || 0) - ((a.card && a.card.lapses) || 0));
+      else if (sort === "due") ws = ws.filter(w => w.card && w.card.due && !w.suspended).sort((a, b) => new Date(a.card.due) - new Date(b.card.due));
+      else ws = ws.slice().sort((a, b) => (b.added || 0) - (a.added || 0));
+      return { total: ws.length, words: ws.slice(0, n).map(wordRow) };
+    },
+    async lookup_dictionary({ word }) {
+      await ctx.loadDict().catch(() => { });
+      const es = ctx.lookup(String(word || "")).slice(0, 4).map(e => ({ traditional: e.t, pinyin: ctx.pinyinText ? ctx.pinyinText(e.p) : e.p, definitions: ctx.cleanDefs(e.e) }));
+      return { word, found: es.length > 0, entries: es, inWordBank: ctx.hasWord(word), hsk: (ctx.hsk() || {})[word] || null };
+    },
+    async find_sentences({ word, limit }) {
+      const SK = ctx.SK && ctx.SK(); if (!SK || !SK.sentences) return { sentences: [] };
+      if (SK.whenReady) await Promise.race([SK.whenReady(), new Promise(r => setTimeout(r, 8000))]);
+      const n = Math.max(1, Math.min(10, limit || 5)); const w = String(word || "");
+      const hits = SK.sentences().filter(i => i.zh.includes(w)).sort((a, b) => a.zh.length - b.zh.length);
+      return { total: hits.length, sentences: hits.slice(0, n).map(i => ({ zh: i.zh, pinyin: i.pinyin, translation: i.sv || "" })), shadowLink: hits.length ? "#ova?q=" + encodeURIComponent(w) : null };
+    }
+  };
+  const TOOL_STATUS = { get_learner: "Looking at your profile…", get_activity: "Looking at what you studied…", search_words: "Looking in your word bank…", lookup_dictionary: "Checking the dictionary…", find_sentences: "Finding native sentences…" };
+
+  /* ---------- conversation ---------- */
+  const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || "null") || { messages: [] }; } catch { return { messages: [] }; } };
+  const save = d => { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) { console.warn("teacher chat save", e); } };
+
+  async function ask(text) {
+    if (busy || !text.trim()) return;
+    if (!ctx.hasClaude()) { ctx.toast(ctx.sampleMsg({ code: "no_key" })); return; }
+    busy = true; const d = load();
+    const lang = I18N.explainLang() === "zh" ? "simple Simplified Chinese at the learner's level" : "English";
+    d.messages.push({ role: "user", content: [{ type: "text", text: `[app: ${new Date().toDateString()}; reply in ${lang}]` }, { type: "text", text: text.trim() }] });
+    save(d); setStatus("Thinking…"); draw();
+    try {
+      for (let round = 0; round < MAX_ROUNDS; round++) {
+        const j = await ctx.claudeCall({ model: ctx.models.default, max_tokens: 16000, system: SYSTEM, tools: TOOLS, messages: d.messages, output_config: { effort: "low" }, cache_control: { type: "ephemeral" } }, "default");
+        d.messages.push({ role: "assistant", content: j.content || [] }); save(d);
+        if (j.stop_reason === "refusal") { d.notice = "refused"; break; }
+        if (j.stop_reason !== "tool_use") break;
+        const uses = (j.content || []).filter(b => b.type === "tool_use");
+        setStatus(TOOL_STATUS[uses[0] && uses[0].name] || "Thinking…");
+        const results = await Promise.all(uses.map(async u => {
+          try { const out = await RUN[u.name](u.input || {}); return { type: "tool_result", tool_use_id: u.id, content: JSON.stringify(out) }; }
+          catch (e) { return { type: "tool_result", tool_use_id: u.id, content: "Error: " + (e && e.message || e), is_error: true }; }
+        }));
+        d.messages.push({ role: "user", content: results }); save(d);
+      }
+      // a conversation must not end on tool results: if the round limit was hit, say so instead of leaving it open
+      const last = d.messages[d.messages.length - 1];
+      if (last.role === "user") { d.messages.push({ role: "assistant", content: [{ type: "text", text: t("I looked up a lot and ran out of steps. Ask again, a bit more narrowly.") }] }); save(d); }
+    } catch (e) {
+      // drop the unanswered turn so the history stays valid, and show the error
+      const dd = load(); const open = m => m.role === "user" || (m.content || []).some(b => b.type === "tool_use");
+      while (dd.messages.length && open(dd.messages[dd.messages.length - 1])) dd.messages.pop();
+      save(dd); ctx.toast(ctx.sampleMsg(e)); if (el) el.dataset.draft = text;
+    }
+    busy = false; setStatus(""); draw();
+  }
+
+  /* ---------- UI ---------- */
+  function setStatus(s) { status = s; const n = el && el.querySelector("#tcStatus"); if (n) { n.textContent = s ? t(s) : ""; n.hidden = !s; } }
+  // tiny markdown: **bold**, line breaks, lists, and links to app views only
+  function md(text) {
+    const h = ctx.h; const box = h("div", { class: "tcmd", "data-noi18n": "" });
+    for (const para of String(text).split(/\n{2,}/)) {
+      const lines = para.split("\n"); const isList = lines.every(l => /^\s*([-*•]|\d+\.)\s+/.test(l));
+      const wrap = isList ? h("ul", { style: "margin:4px 0;padding-left:20px" }) : h("p", { style: "margin:4px 0" });
+      lines.forEach((l, i) => {
+        const target = isList ? h("li") : wrap; if (isList) wrap.append(target); else if (i) wrap.append(h("br"));
+        const s = isList ? l.replace(/^\s*([-*•]|\d+\.)\s+/, "") : l;
+        const re = /\[([^\]]+)\]\((#[a-z]+(?:\?q=[^)\s]*)?)\)|\*\*([^*]+)\*\*/g; let k = 0, m;
+        while ((m = re.exec(s))) { target.append(s.slice(k, m.index)); if (m[1]) target.append(h("a", { href: m[2] }, m[1])); else target.append(h("b", null, m[3])); k = re.lastIndex; }
+        target.append(s.slice(k));
+      });
+      box.append(wrap);
+    }
+    return box;
+  }
+  function bubbles() {
+    const h = ctx.h; const out = [];
+    for (const m of load().messages) {
+      const texts = (m.content || []).filter(b => b.type === "text").map(b => b.text);
+      if (m.role === "user") { if (texts.length > 1 || (texts[0] && !texts[0].startsWith("[app:"))) out.push(h("div", { class: "tcb me", "data-noi18n": "" }, texts.filter(x => !x.startsWith("[app:")).join("\n"))); }
+      else if (texts.join("").trim()) out.push(h("div", { class: "tcb" }, md(texts.join("\n\n"))));
+    }
+    return out;
+  }
+  const SUGGEST = ["What should I study today?", "Which of my words do I keep forgetting?", "Quiz me on my hard words", "Explain the difference between 了 and 过"];
+  function draw() {
+    if (!el || el.hidden && !busy) return; const h = ctx.h;
+    const input = h("textarea", { rows: 2, placeholder: t("Ask your teacher…"), style: "flex:1;min-height:44px;resize:vertical", onkeydown: e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } } });
+    if (el.dataset.draft) { input.value = el.dataset.draft; delete el.dataset.draft; }
+    const send = () => { const v = input.value; if (!v.trim() || busy) return; input.value = ""; ask(v); };
+    const msgs = bubbles();
+    el.replaceChildren(...[
+      !ctx.hasClaude() ? h("div", { class: "card note" }, ctx.sampleMsg({ code: "no_key" })) : null,
+      msgs.length ? null : h("div", { class: "card stack" }, h("b", null, t("Your teacher")),
+        h("div", { class: "note" }, "Ask anything about Chinese or your studies. The teacher can see your level, your words and what you have practised, but cannot change anything."),
+        h("div", { class: "row", style: "flex-wrap:wrap;gap:6px" }, SUGGEST.map(s => h("button", { class: "chip", type: "button", onclick: () => ask(t(s)) }, s)))),
+      h("div", { class: "stack", id: "tcList", style: "gap:8px" }, msgs),
+      h("div", { class: "note thinking", id: "tcStatus", hidden: !status || null }, status ? t(status) : ""),
+      h("div", { class: "row", style: "gap:6px;align-items:flex-end;position:sticky;bottom:calc(var(--tabh, 64px) + 8px)" }, input, h("button", { class: "btn primary", type: "button", disabled: busy || null, onclick: send }, "Send")),
+      msgs.length ? h("button", { class: "btn ghost", type: "button", style: "align-self:center", onclick: () => { if (busy) return; save({ messages: [] }); draw(); } }, "New conversation") : null].filter(Boolean));
+    requestAnimationFrame(() => { const l = el.querySelector("#tcList"); if (l && l.lastChild && (busy || msgs.length)) l.lastChild.scrollIntoView({ block: "end" }); });
+  }
+
+  const css = document.createElement("style");
+  css.textContent = ".tcb{font:inherit;font-size:.98rem;box-sizing:border-box;width:fit-content;overflow-wrap:anywhere;padding:10px 12px;border-radius:14px;background:var(--card,#fff);border:1px solid var(--line,#dde2ea);max-width:92%;line-height:1.55;white-space:normal}.tcb.me{align-self:flex-end;background:var(--accent,#2346A8);color:#fff;border-color:transparent;white-space:pre-wrap}.tcb a{font-weight:600}";
+  document.head.append(css);
+
+  Mandapp.modules.register({
+    id: "chat",
+    tab: { label: "Teacher", icon: "师", order: 25, view: "teacher" },
+    views: [{ id: "teacher", title: "Teacher", render(host, qs, c) { ctx = c; el = host; host.classList.add("stack"); draw(); } }],
+    init(c) { ctx = c; }
+  });
+
+  I18N.add("zh", {
+    "Teacher": "老师", "Your teacher": "你的老师", "Ask your teacher…": "问问老师…", "Send": "发送", "New conversation": "新对话", "Thinking…": "思考中…",
+    "Ask anything about Chinese or your studies. The teacher can see your level, your words and what you have practised, but cannot change anything.": "可以问任何关于中文或学习的问题。老师能看到你的水平、你的词和你练习过的内容，但不能修改任何东西。",
+    "What should I study today?": "我今天应该学什么？", "Which of my words do I keep forgetting?": "我总是忘记哪些词？", "Quiz me on my hard words": "用我的难词考考我", "Explain the difference between 了 and 过": "解释一下“了”和“过”的区别",
+    "Looking at your profile…": "正在查看你的资料…", "Looking at what you studied…": "正在查看你的学习记录…", "Looking in your word bank…": "正在查看你的词库…", "Checking the dictionary…": "正在查词典…", "Finding native sentences…": "正在查找母语句子…",
+    "I looked up a lot and ran out of steps. Ask again, a bit more narrowly.": "我查了很多，步骤用完了。请把问题问得具体一点再试。"
+  });
+})();
