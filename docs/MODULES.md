@@ -45,6 +45,7 @@ end of the main script in `index.html`; new parts live in their own file.
 | `segment(text)`, `pinyinNode(p)`, `pinyinText(p)`, `zhText(text)` | Chinese text helpers |
 | `speak(text)`, `speakBtn(text)` | read aloud with the device voice |
 | `hasClaude()`, `claude(prompt, { modelTier })` | Claude with the learner's key; answers JSON. `modelTier`: `quick`, `default`, `complex` |
+| `claudeCall(body, tier)`, `models` | a raw Messages API request (for tool use): you pass `model`, `system`, `tools`, `messages` …, it returns the response JSON and throws `{ code }` like `claude`. See `modules/teacher-chat.js` for a tool loop |
 | `sampleMsg(error)` | a readable error message for a failed Claude call |
 | `profileSummary()`, `explainIn()` | text to put in prompts: the learner, and the language explanations should be in |
 | `kv` | a small IndexedDB key/value store: `await kv.get(key)`, `await kv.set(key, value)` (prefix keys with the module id) |
