@@ -77,6 +77,7 @@
   function saveAbout(extra) {
     const A = S.about; const p = Object.assign({}, ctx.profile() || {});
     Object.assign(p, { minutesPerDay: A.minutesPerDay, daysPerWeek: A.daysPerWeek, focus: A.focus || [], goals: (A.goals || "").trim(), goalDate: A.goalDate || "", interests: (A.interests || "").trim() }, extra || {});
+    if (Mandapp.week) Mandapp.week.reset();
     return ctx.saveProfile(p).catch(e => console.warn("placement save", e));
   }
 
@@ -299,7 +300,7 @@ Write a short, warm and concrete comment (3–4 sentences) in ${lang}: what the 
       if (S.step === "result") return showResult();
       ({ about, vocab: vocabShow, listen: listenShow, read: readShow, tones: tonesShow })[S.step]();
     } }],
-    home: { order: 5, render(host, c) {
+    home: { order: 0.5, render(host, c) {
       const p = c.profile() || {}; let later = false; try { later = localStorage.getItem("mandapp-placement-later") === c.dayKey(); } catch { }
       if (p.placement || later) return false;
       host.append(h2(c, "div", { class: "card stack" },
