@@ -229,7 +229,7 @@ How to teach:
 
   Mandapp.modules.register({
     id: "chat",
-    tab: { label: "Teacher", icon: "师", order: 25, view: "teacher" },
+    tab: { label: "Teacher", icon: "师", order: 7, view: "teacher", highlight: true },
     views: [{ id: "teacher", title: "Teacher", render(host, qs, c) { ctx = c; el = host; host.classList.add("stack"); draw(); } }],
     init(c) { ctx = c; }
   });
