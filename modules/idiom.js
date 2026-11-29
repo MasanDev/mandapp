@@ -109,7 +109,7 @@ Answer only with JSON: {"idioms":[ ...7 objects in day order... ]}`, { modelTier
 
   Mandapp.modules.register({
     id: "idiom",
-    views: [{ id: "idiom", title: "Idiom of the day", tab: "skugga", render: view }],
+    views: [{ id: "idiom", title: "Idiom of the day", tab: "hem", render: view }],
     home: { order: 2, render: homeCard },
     activities: [{ type: "idiom", label: "Learn an idiom", unit: "idioms", href: "#idiom", perDay: () => 1 }],
     init(c) { ctx = c; prepare().catch(() => { }); }

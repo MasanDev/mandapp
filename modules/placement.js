@@ -37,7 +37,7 @@
     const steps = ["About you", "Vocabulary", "Listening", "Reading", "Tones"];
     return h("div", { class: "stack", style: "gap:6px" },
       h("div", { class: "row", style: "justify-content:space-between;align-items:center" }, h("span", { class: "lbl" }, t("Step {a} of {b}", { a: n, b: steps.length }) + " · " + t(steps[n - 1])),
-        h("a", { href: "#skugga", class: "note", onclick: () => audio.pause() }, "Cancel")),
+        h("a", { href: "#hem", class: "note", onclick: () => audio.pause() }, "Cancel")),
       h("div", { class: "progress" }, h("div", { class: "bar", style: "width:" + Math.round((n - 1) / steps.length * 100) + "%" })),
       title ? h("h2", { style: "margin:4px 0 0" }, title) : null);
   }
@@ -72,7 +72,7 @@
       h("label", { class: "lbl" }, "Goal date (optional)"), date,
       h("label", { class: "lbl" }, "Interests (used in texts and example sentences)"), ints,
       h("button", { class: "btn primary block", type: "button", onclick: () => { S.step = "vocab"; vocabNext(); } }, "Start the test"),
-      h("button", { class: "btn block", type: "button", onclick: () => { saveAbout(); ctx.toast(t("Saved")); location.hash = "skugga"; } }, "Only save this, skip the test")));
+      h("button", { class: "btn block", type: "button", onclick: () => { saveAbout(); ctx.toast(t("Saved")); location.hash = "hem"; } }, "Only save this, skip the test")));
   }
   function saveAbout(extra) {
     const A = S.about; const p = Object.assign({}, ctx.profile() || {});
@@ -284,7 +284,7 @@ Write a short, warm and concrete comment (3–4 sentences) in ${lang}: what the 
         P.tones ? tile(P.tones.pct + " %", "Tones", t("{a} of {b}", { a: Math.round(P.tones.pct * P.tones.n / 100), b: P.tones.n })) : null),
       P.vocab && P.vocab.falseYes >= 50 ? h("div", { class: "note" }, "You said yes to many made-up words, so the vocabulary estimate is uncertain.") : null,
       h("div", { class: "card stack" }, h("div", { class: "note" }, "The app now uses this level for texts, example sentences and new words. It is adjusted as you study, and you can redo the test at any time."), comment, ask),
-      h("a", { class: "btn primary block", href: "#skugga", style: "text-decoration:none;text-align:center" }, "Go to the start screen"),
+      h("a", { class: "btn primary block", href: "#hem", style: "text-decoration:none;text-align:center" }, "Go to the start screen"),
       h("button", { class: "btn ghost block", type: "button", onclick: () => { S = fresh(); about(); } }, "Redo the test"));
   }
 
@@ -314,7 +314,7 @@ Write a short, warm and concrete comment (3–4 sentences) in ${lang}: what the 
       // first visit: offer the placement test right away (only once, and only for a brand-new learner)
       let offered = false; try { offered = !!localStorage.getItem("mandapp-placement-offered"); } catch { }
       const p = c.profile() || {};
-      if (!offered && !p.placement && !c.words().length && (!location.hash || location.hash === "#skugga")) {
+      if (!offered && !p.placement && !c.words().length && (!location.hash || location.hash === "#hem")) {
         try { localStorage.setItem("mandapp-placement-offered", "1"); } catch { }
         location.hash = "placement";
       }

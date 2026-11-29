@@ -1,7 +1,7 @@
 # Modules
 
 Every part of Mandapp registers itself with `Mandapp.modules` (`core/modules.js`). The tab bar, the router and the cards on
-the Shadow start screen are built from that registry. The built-in parts (Shadow, Topic, Review, Words) are registered at the
+the Home start screen are built from that registry. The built-in parts (Shadow, Topic, Review, Words) are registered at the
 end of the main script in `index.html`; new parts live in their own file.
 
 ## Adding an exercise
@@ -15,7 +15,7 @@ end of the main script in `index.html`; new parts live in their own file.
   "use strict";
   Mandapp.modules.register({
     id: "idiom",                                     // unique id
-    tab: { label: "Idiom", icon: "成", order: 50 },   // optional: own tab in the bottom bar (order: Shadow 10, Topic 20, Review 30, Words 40)
+    tab: { label: "Idiom", icon: "成", order: 50 },   // optional: own tab in the bottom bar (order: Home 5, Shadow 10, Topic 20, Teacher 25, Review 30, Words 40)
     views: [{                                         // pages, opened with #<view id>
       id: "idiom", title: "Idiom of the day",
       tab: "idiom",                                   // which tab is highlighted (default: the module's own tab, if any)
@@ -71,7 +71,7 @@ every activity type that declares one of:
 
 ## Start screen order
 
-Home cards are sorted by `home.order`: teacher's comment 0, placement prompt 0.5, this week 1, idiom of the day 2, then today's session.
+The start screen is the Home tab (`#hem`, the default view). It shows only the modules' home cards, sorted by `home.order`: teacher's comment 0, placement prompt 0.5, this week 1, idiom of the day 2. Today's shadow session stays on the Shadow tab.
 
 ## Language
 

@@ -550,6 +550,7 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 8px);background:var(--
 </div>
 
 <nav class="tabs" aria-label="Main menu"><div class="in">
+  <a href="#hem" data-v="hem"><i>家</i>Home</a>
   <a href="#skugga" data-v="skugga"><i>声</i>Shadow</a>
   <a href="#amne" data-v="amne"><i>题</i>Topic</a>
   <a href="#repetera" data-v="repetera"><i>复</i>Review<span class="badge" id="dueBadge" hidden></span></a>
@@ -1758,9 +1759,13 @@ Mandapp.app = {
   addWord: (hanzi, extra) => addWord(hanzi, extra).then(w => { onWordsChanged(); return w; }), hasWord: hanzi => STATE.byHanzi.has(hanzi),
   wordByHanzi: hanzi => STATE.byHanzi.get(hanzi) || null, saveWord: w => Store.saveWord(w).then(() => onWordsChanged()), deleteWord: id => Store.deleteWord(id).then(() => onWordsChanged()), refreshHome: () => renderHomeCards()
 };
+// the start screen: the week at a glance (teacher's comment, this week's exercises, idiom of the day), built from the
+// modules' home cards; tapping an exercise row opens that exercise
+MOD.register({ id: "hem", tab: { label: "Home", icon: "家", order: 5 },
+  views: [{ id: "hem", title: "Mandapp", render: () => renderHomeCards() }] });
 const skView = (id, title, extra) => Object.assign({ id, title, tab: "skugga" }, extra || {});
 MOD.register({ id: "skugga", tab: { label: "Shadow", icon: "声", order: 10 },
-  views: [skView("skugga", "Shadow", { render: () => renderHomeCards() }), skView("ova", "Shadow", { focus: true }), skView("tonpar", "Tone pairs"), skView("bibliotek", "Library"), skView("lyssna", "Listen first"), skView("hor", "Ear training"), skView("stat", "Pronunciation")],
+  views: [skView("skugga", "Shadow"), skView("ova", "Shadow", { focus: true }), skView("tonpar", "Tone pairs"), skView("bibliotek", "Library"), skView("lyssna", "Listen first"), skView("hor", "Ear training"), skView("stat", "Pronunciation")],
   activities: [{ type: "shadow", label: "Shadow sentences", unit: "sentences", href: "#ova", perMin: 1.5, weight: 3, focus: ["speaking", "tones", "listening"] },
     { type: "listen", label: "Listen first", unit: "clips", href: "#lyssna", perMin: 1.2, weight: 2, focus: ["listening"] },
     { type: "tonepairs", label: "Tone pairs", unit: "rounds", href: "#tonpar", perMin: 2, weight: 0.5, focus: ["tones", "speaking"] }] });
@@ -1774,9 +1779,9 @@ MOD.register({ id: "repetera", tab: { label: "Review", icon: "复", order: 30, b
 MOD.register({ id: "ord", tab: { label: "Words", icon: "词", order: 40 },
   views: [{ id: "ord", title: "Words", render: () => renderWords() }, { id: "lagg-till", title: "Words", tab: "ord", render: () => { loadDict().catch(() => { }); } },
     { id: "statistik", title: "Words", tab: "ord", render: () => { (window.SK && SK.syncPron ? SK.syncPron().catch(() => { }) : Promise.resolve()).then(renderStats); } }] });
-// cards that modules put on the Shadow start screen (above today's session)
+// cards that modules put on the Home start screen
 function renderHomeCards() {
-  let host = $("#homeCards"); if (!host) { host = h("div", { id: "homeCards", class: "stack" }); const pc = $("#passCard"); pc.parentNode.insertBefore(host, pc); }
+  const sec = MOD.section("hem"); let host = $("#homeCards"); if (!host) { host = h("div", { id: "homeCards", class: "stack" }); sec.append(host); }
   host.replaceChildren();
   for (const m of MOD.homeCards()) { const el = h("div"); try { const r = m.home.render(el, Mandapp.app); if (r === false) continue; } catch (e) { console.warn("home", m.id, e); continue; } if (el.childNodes.length) host.append(el); }
 }
@@ -1784,7 +1789,7 @@ let lastView = null;
 function route() {
   let [v, qs] = location.hash.slice(1).split("?");
   if (v === "idag") v = "amne";
-  if (!MOD.hasView(v)) v = "skugga";
+  if (!MOD.hasView(v)) v = "hem";
   const V = MOD.view(v); const el = MOD.section(v);
   document.querySelectorAll(".app > section.view, body > section.view").forEach(s => { s.hidden = s !== el; });
   document.querySelectorAll("nav.tabs a").forEach(a => a.classList.toggle("on", a.dataset.v === V.tab));
@@ -1799,10 +1804,11 @@ window.addEventListener("hashchange", route);
 window.addEventListener("langchange", () => { MOD.buildTabs(); onWordsChanged(); updateSubtitle(); route(); });
 function onWordsChanged() {
   const n = dueCountForBadge(); const b = $("#dueBadge"); if (b) { b.textContent = n; b.hidden = !n; }
-  const v = location.hash.slice(1).split("?")[0] || "skugga";
+  const v = location.hash.slice(1).split("?")[0] || "hem";
   if (v === "ord" && !sheetEls) renderWords();
   if (v === "repetera" && !RV.sessionStarted) renderReview();
-  if (v === "skugga" && window.SK) { SK.show("skugga"); renderHomeCards(); }
+  if (v === "skugga" && window.SK) SK.show("skugga");
+  if (v === "hem") renderHomeCards();
 }
 setInterval(() => { const n = dueCountForBadge(); const b = $("#dueBadge"); if (b) { b.textContent = n; b.hidden = !n; } }, 60000);
 

@@ -34,7 +34,7 @@ Your previous comment (do not repeat it): ${d.text || "none"}.
 Write 2–3 sentences in ${lang}: notice something concrete they did, and suggest the single most useful next step today based on what is behind in the week plan and their focus. Warm and direct, no exclamation overload, no generic praise.
 Answer only with JSON: {"comment":"...","link":"one of: ova, lyssna, tonpar, amne, repetera, idiom, or empty"}`, { modelTier: "quick" });
       const text = String((j && j.comment) || "").trim();
-      if (text) { save({ date: today, sig, text, link: (j.link || "").replace(/[^a-z]/g, ""), lang: I18N.lang(), seen: false }); if (location.hash === "" || location.hash.startsWith("#skugga")) ctx.refreshHome(); }
+      if (text) { save({ date: today, sig, text, link: (j.link || "").replace(/[^a-z]/g, ""), lang: I18N.lang(), seen: false }); if (location.hash === "" || location.hash.startsWith("#hem")) ctx.refreshHome(); }
     } catch (e) { console.warn("teacher", e); save(Object.assign(load(), { date: today })); }
     finally { busy = false; }
   }
