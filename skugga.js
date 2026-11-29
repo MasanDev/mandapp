@@ -790,27 +790,48 @@ async function showPair(k) {
 }
 const tpAudio = new Audio();
 function playTp(zh) { return new Promise(res => { tpAudio.src = "audio/tonpar/" + encodeURIComponent(zh) + ".mp3"; tpAudio.onended = res; tpAudio.onerror = () => { speak(zh).then(res); }; tpAudio.play().catch(() => speak(zh).then(res)); }); }
-async function pairQuiz(keys) {
+const ROUND = 10;   // words per listening round, so a round has a clear end
+async function pairQuiz(keys, only) {
   const tp = await tonparData(); const area = $("#tpArea"); area.replaceChildren();
-  const pool = keys.flatMap(k => (tp[k] || []).map(w => [k, w])); if (!pool.length) return;
-  let done = 0, right = 0;
+  const all = only || keys.flatMap(k => (tp[k] || []).map(w => [k, w])); if (!all.length) return;
+  const round = all.slice().sort(() => Math.random() - 0.5).slice(0, ROUND);   // no repeats within a round
+  const title = only ? T("Missed words") : keys.length > 1 ? T("Mixed tone pairs") : T("Tone pair {k}", { k: pairLabel(keys[0]) });
+  let i = 0, right = 0; const missed = [];
+  const summary = () => {
+    area.replaceChildren(); const n = i;
+    area.append(h("div", { class: "card stack" },
+      h("b", null, title),
+      h("div", { style: "font-size:1.6rem;font-weight:700" }, T("{a} of {b} correct", { a: right, b: n })),
+      missed.length ? h("div", { class: "lbl" }, "Missed") : h("div", { class: "ok" }, n ? T("All correct!") : ""),
+      ...missed.map(([k, w]) => h("div", { class: "item" },
+        h("div", { style: "min-width:0;flex:1" }, h("span", { class: "zh" }, w.zh), " ", pyNode(MA.parsePinyin(w.pinyin)), " ", pairIcon(k), h("div", { class: "note" }, w.en)),
+        h("button", { class: "chip", "aria-label": "Listen", onclick: () => playTp(w.zh) }, "▶"))),
+      h("div", { class: "row", style: "flex-wrap:wrap" },
+        missed.length ? h("button", { class: "btn primary", onclick: () => pairQuiz(keys, missed.slice()) }, "Practise the missed words") : null,
+        h("button", { class: missed.length ? "btn" : "btn primary", onclick: () => pairQuiz(keys) }, "New round"),
+        h("button", { class: "btn", onclick: () => { area.replaceChildren(); renderTonpar(); } }, "Back to tone pairs"))));
+    area.scrollIntoView({ block: "start" });
+  };
   const next = () => {
+    if (i >= round.length) return summary();
     area.replaceChildren();
-    const [k, w] = pool[Math.floor(Math.random() * pool.length)];
+    const [k, w] = round[i];
     const pick = [0, 0];
-    area.append(h("div", { class: "row", style: "justify-content:space-between" }, h("b", null, keys.length > 1 ? T("Mixed tone pairs") : T("Tone pair {k}", { k: pairLabel(keys[0]) })), h("span", { class: "note mono" }, done ? T("{a}/{b} correct", { a: right, b: done }) : "")));
+    area.append(h("div", { class: "row", style: "justify-content:space-between" }, h("b", null, title), h("span", { class: "note mono" }, T("Word {a} of {b}", { a: i + 1, b: round.length }) + (i ? " · " + T("{a} correct", { a: right }) : ""))));
+    area.append(h("div", { class: "bar" }, h("i", { style: "width:" + Math.round(i / round.length * 100) + "%" })));
     area.append(h("button", { class: "btn primary block", onclick: () => playTp(w.zh) }, "▶ Listen again"));
-    const rows = [0, 1].map(i => { const r = h("div", { class: "toneopts" }); [1, 2, 3, 4, 5].forEach(t => { if (i === 0 && t === 5) { r.append(h("span")); return; } r.append(h("button", { "aria-label": T("Tone {n}", { n: t === 5 ? 0 : t }), onclick: ev => { pick[i] = t; [...r.children].forEach(b => b.classList && b.classList.toggle("sel", b === ev.currentTarget)); } }, toneFace(t))); }); return r; });
+    const rows = [0, 1].map(j => { const r = h("div", { class: "toneopts" }); [1, 2, 3, 4, 5].forEach(t => { if (j === 0 && t === 5) { r.append(h("span")); return; } r.append(h("button", { "aria-label": T("Tone {n}", { n: t === 5 ? 0 : t }), onclick: ev => { pick[j] = t; [...r.children].forEach(b => b.classList && b.classList.toggle("sel", b === ev.currentTarget)); } }, toneFace(t))); }); return r; });
     area.append(h("label", { class: "lbl" }, "First syllable"), rows[0], h("label", { class: "lbl" }, "Second syllable"), rows[1]);
     const chk = h("button", { class: "btn block" }, "Check");
     chk.onclick = async () => {
       if (!pick[0] || !pick[1]) { toast(T("Choose both tones")); return; }
       Mandapp.activity.record("tonepairs");
-      const ans = [+k[0], +k[1]]; const ok = pick[0] === ans[0] && pick[1] === ans[1]; done++; if (ok) right++;
-      rows.forEach((r, i) => [...r.children].forEach((b, idx) => { if (!b.classList) return; const t = idx + 1; b.classList.remove("sel"); if (t === ans[i]) b.classList.add("right"); else if (t === pick[i]) b.classList.add("wrong"); }));
+      const ans = [+k[0], +k[1]]; const ok = pick[0] === ans[0] && pick[1] === ans[1]; i++; if (ok) right++; else missed.push([k, w]);
+      rows.forEach((r, j) => [...r.children].forEach((b, idx) => { if (!b.classList) return; const t = idx + 1; b.classList.remove("sel"); if (t === ans[j]) b.classList.add("right"); else if (t === pick[j]) b.classList.add("wrong"); }));
       await bumpListen(s => { s.tp = s.tp || {}; const o = s.tp[k] = s.tp[k] || { n: 0, ok: 0 }; o.n++; if (ok) o.ok++; if (!ok) { s.tpConf = s.tpConf || {}; const c = pairLabel(k) + "→" + pick[0] + "+" + (pick[1] === 5 ? 0 : pick[1]); s.tpConf[c] = (s.tpConf[c] || 0) + 1; } });
       area.append(h("div", { class: "card" }, h("div", { class: ok ? "ok" : "bad" }, ok ? T("Correct!") : T("It was {w}.", { w: pairLabel(k) }), " ", pairIcon(k)), h("div", null, h("span", { class: "zh", style: "font-size:1.4rem" }, w.zh), " ", pyNode(MA.parsePinyin(w.pinyin)), " ", h("span", { class: "note" }, w.en)), k === "33" ? h("div", { class: "note" }, "Two third tones: the first is pronounced as a second tone.") : null));
-      chk.replaceWith(h("div", { class: "row" }, h("button", { class: "btn primary", onclick: next }, "Next"), h("button", { class: "btn", onclick: () => { area.replaceChildren(); renderTonpar(); } }, "Finish")));
+      const last = i >= round.length;
+      chk.replaceWith(h("div", { class: "row" }, h("button", { class: "btn primary", onclick: next }, last ? "See result" : "Next"), last ? null : h("button", { class: "btn", onclick: summary }, "Finish")));
     };
     area.append(chk);
     setTimeout(() => playTp(w.zh), 150);
