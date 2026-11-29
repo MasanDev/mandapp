@@ -647,7 +647,7 @@ function nextListen() {
     const syls = MA.parsePinyin(py); const ans = syls.map(s => s.tone); const pick = syls.map(() => 0);
     const play = h("button", { class: "btn primary block", onclick: () => playWord(zh) }, "▶ Listen");
     area.append(play);
-    const rows = syls.map((s, i) => { const r = h("div", { class: "toneopts" }); [1, 2, 3, 4, 5].forEach(t => r.append(h("button", { onclick: ev => { pick[i] = t; [...r.children].forEach(b => b.classList.toggle("sel", b === ev.target)); } }, t === 5 ? "0" : t))); return r; });
+    const rows = syls.map((s, i) => { const r = h("div", { class: "toneopts" }); [1, 2, 3, 4, 5].forEach(t => r.append(h("button", { "aria-label": T("Tone {n}", { n: t === 5 ? 0 : t }), onclick: ev => { pick[i] = t; [...r.children].forEach(b => b.classList.toggle("sel", b === ev.currentTarget)); } }, toneFace(t)))); return r; });
     rows.forEach((r, i) => area.append(h("label", { class: "lbl" }, T("Syllable {n}", { n: i + 1 })), r));
     const check = h("button", { class: "btn block" }, "Check");
     check.onclick = async () => {
@@ -744,6 +744,16 @@ async function ensureItem(w, src) {
 }
 const pairKey = py => { const s = MA.parsePinyin(py); return s.length === 2 ? "" + s[0].tone + s[1].tone : null; };
 const pairLabel = k => k[0] + "+" + (k[1] === "5" ? "0" : k[1]);
+// a small picture of each tone's pitch contour (Chao numbers: 1 = 55, 2 = 35, 3 = 214, 4 = 51, neutral = short dot), coloured like the tone
+const TONE_PATH = { 1: "M3 4H21", 2: "M3 11L21 4", 3: "M3 12C7 21 12 21 21 6", 4: "M3 4L21 18" };
+function toneIcon(t) {
+  t = +t === 0 ? 5 : +t; const sp = document.createElement("span"); sp.className = "tn t" + t; sp.setAttribute("aria-hidden", "true");
+  sp.innerHTML = '<svg viewBox="0 0 24 22" width="1.6em" height="1.45em">' + (t === 5 ? '<circle cx="12" cy="15" r="3" fill="currentColor"/>' : '<path d="' + TONE_PATH[t] + '" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>') + "</svg>";
+  return sp;
+}
+const pairIcon = k => h("span", { class: "tnpair" }, toneIcon(k[0]), toneIcon(k[1]));
+// a tone answer button's face: the contour plus a small number
+const toneFace = t => [toneIcon(t), h("small", null, t === 5 ? "0" : String(t))];
 async function pairStats() {
   // Ear training only: spoken tone pairs are not judged automatically (the analysis was not reliable).
   const L = await getListenStats(); return { listen: L.tp || {} };
@@ -751,21 +761,21 @@ async function pairStats() {
 let tpSel = null;
 async function renderTonpar() {
   const tp = await tonparData(); const st = await pairStats(); const g = $("#tpGrid"); g.replaceChildren(h("div"));
-  [1, 2, 3, 4, 5].forEach(t => g.append(h("div", { class: "hd t" + t }, t === 5 ? "+0" : "+" + t)));
+  [1, 2, 3, 4, 5].forEach(t => g.append(h("div", { class: "hd", title: t === 5 ? "+0" : "+" + t }, toneIcon(t))));
   for (const a of [1, 2, 3, 4]) {
-    g.append(h("div", { class: "hd t" + a }, a + "+"));
+    g.append(h("div", { class: "hd", title: a + "+" }, toneIcon(a)));
     for (const b of [1, 2, 3, 4, 5]) {
       const k = "" + a + b; const li = st.listen[k];
       const n = li ? li.n : 0, ok = li ? li.ok : 0; const pc = n ? ok / n : null;
       const bg = pc == null ? "" : pc >= 0.8 ? "background:var(--good-soft)" : pc >= 0.5 ? "background:var(--warn-soft)" : "background:var(--bad-soft)";
-      g.append(h("button", { class: tpSel === k ? "sel" : "", style: bg, "aria-label": T("Tone pair {k}", { k: pairLabel(k) }), onclick: () => { tpSel = k; renderTonpar(); showPair(k); } }, h("b", null, pairLabel(k)), h("small", null, pc == null ? T.n("{n} word", "{n} words", (tp[k] || []).length) : Math.round(pc * 100) + " %")));
+      g.append(h("button", { class: tpSel === k ? "sel" : "", style: bg, "aria-label": T("Tone pair {k}", { k: pairLabel(k) }), onclick: () => { tpSel = k; renderTonpar(); showPair(k); } }, h("b", null, pairIcon(k)), h("small", { class: "mono" }, pairLabel(k)), h("small", null, pc == null ? T.n("{n} word", "{n} words", (tp[k] || []).length) : Math.round(pc * 100) + " %")));
     }
   }
   if (tpSel && !$("#tpArea").childNodes.length) showPair(tpSel);
 }
 async function showPair(k) {
   const tp = await tonparData(); const words = tp[k] || []; const area = $("#tpArea"); area.replaceChildren();
-  area.append(h("h2", null, T("Tone pair {k}", { k: pairLabel(k) }) + (k === "33" ? " " + T("(pronounced 2+3)") : "")));
+  area.append(h("h2", null, T("Tone pair {k}", { k: pairLabel(k) }) + (k === "33" ? " " + T("(pronounced 2+3)") : ""), " ", pairIcon(k)));
   area.append(h("div", { class: "row" },
     h("button", { class: "btn primary", onclick: () => pairQuiz([k]) }, "Listening test for the pair"),
     h("button", { class: "btn", onclick: async ev => { ev.target.disabled = true; let first = null; for (const w of words) { const it = await ensureItem(w, "tonpar " + pairLabel(k)); first = first || it; } toast(T.n("{n} word in the library", "{n} words in the library", words.length)); ev.target.disabled = false; if (first) { await selectItem(first.id); location.hash = "ova"; } } }, "Shadow all")));
@@ -790,7 +800,7 @@ async function pairQuiz(keys) {
     const pick = [0, 0];
     area.append(h("div", { class: "row", style: "justify-content:space-between" }, h("b", null, keys.length > 1 ? T("Mixed tone pairs") : T("Tone pair {k}", { k: pairLabel(keys[0]) })), h("span", { class: "note mono" }, done ? T("{a}/{b} correct", { a: right, b: done }) : "")));
     area.append(h("button", { class: "btn primary block", onclick: () => playTp(w.zh) }, "▶ Listen again"));
-    const rows = [0, 1].map(i => { const r = h("div", { class: "toneopts" }); [1, 2, 3, 4, 5].forEach(t => { if (i === 0 && t === 5) { r.append(h("span")); return; } r.append(h("button", { onclick: ev => { pick[i] = t; [...r.children].forEach(b => b.classList && b.classList.toggle("sel", b === ev.target)); } }, t === 5 ? "0" : t)); }); return r; });
+    const rows = [0, 1].map(i => { const r = h("div", { class: "toneopts" }); [1, 2, 3, 4, 5].forEach(t => { if (i === 0 && t === 5) { r.append(h("span")); return; } r.append(h("button", { "aria-label": T("Tone {n}", { n: t === 5 ? 0 : t }), onclick: ev => { pick[i] = t; [...r.children].forEach(b => b.classList && b.classList.toggle("sel", b === ev.currentTarget)); } }, toneFace(t))); }); return r; });
     area.append(h("label", { class: "lbl" }, "First syllable"), rows[0], h("label", { class: "lbl" }, "Second syllable"), rows[1]);
     const chk = h("button", { class: "btn block" }, "Check");
     chk.onclick = async () => {
@@ -799,7 +809,7 @@ async function pairQuiz(keys) {
       const ans = [+k[0], +k[1]]; const ok = pick[0] === ans[0] && pick[1] === ans[1]; done++; if (ok) right++;
       rows.forEach((r, i) => [...r.children].forEach((b, idx) => { if (!b.classList) return; const t = idx + 1; b.classList.remove("sel"); if (t === ans[i]) b.classList.add("right"); else if (t === pick[i]) b.classList.add("wrong"); }));
       await bumpListen(s => { s.tp = s.tp || {}; const o = s.tp[k] = s.tp[k] || { n: 0, ok: 0 }; o.n++; if (ok) o.ok++; if (!ok) { s.tpConf = s.tpConf || {}; const c = pairLabel(k) + "→" + pick[0] + "+" + (pick[1] === 5 ? 0 : pick[1]); s.tpConf[c] = (s.tpConf[c] || 0) + 1; } });
-      area.append(h("div", { class: "card" }, h("div", { class: ok ? "ok" : "bad" }, ok ? T("Correct!") : T("It was {w}.", { w: pairLabel(k) })), h("div", null, h("span", { class: "zh", style: "font-size:1.4rem" }, w.zh), " ", pyNode(MA.parsePinyin(w.pinyin)), " ", h("span", { class: "note" }, w.en)), k === "33" ? h("div", { class: "note" }, "Two third tones: the first is pronounced as a second tone.") : null));
+      area.append(h("div", { class: "card" }, h("div", { class: ok ? "ok" : "bad" }, ok ? T("Correct!") : T("It was {w}.", { w: pairLabel(k) }), " ", pairIcon(k)), h("div", null, h("span", { class: "zh", style: "font-size:1.4rem" }, w.zh), " ", pyNode(MA.parsePinyin(w.pinyin)), " ", h("span", { class: "note" }, w.en)), k === "33" ? h("div", { class: "note" }, "Two third tones: the first is pronounced as a second tone.") : null));
       chk.replaceWith(h("div", { class: "row" }, h("button", { class: "btn primary", onclick: next }, "Next"), h("button", { class: "btn", onclick: () => { area.replaceChildren(); renderTonpar(); } }, "Finish")));
     };
     area.append(chk);
