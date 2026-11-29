@@ -25,18 +25,21 @@
 Build a short course that makes them able to get through this situation for real. Pitch it at their level; it is fine to be a bit above it for the words that the situation needs.
 - title: short English name; zh: short Chinese name; goal: one sentence, what they will be able to do.
 - words: the 12 most useful words for this situation that they probably do not know yet${mine.length ? " (they already have: " + mine.join("、") + ")" : ""}; note = short tip in ${ctx.explainIn()} or empty.
-- phrases: 10 phrases, a mix of what the learner will say (role "say") and what they will hear from others (role "hear"), in the order the situation usually goes.
+- people: ${Mandapp.style.PEOPLE_ASK}
+- phrases: 10 phrases, a mix of what the learner will say (role "say") and what they will hear from others (role "hear"), in the order the situation usually goes. Phrases are spoken language: what people really say there, not textbook sentences.
 - customs: 3 or 4 cultural norms or practical customs for this situation in China (short title, 1–3 sentences in ${ctx.explainIn()}).
-- dialogue: a realistic dialogue of 8–10 lines, A = the learner, B = the other person (several B speakers are fine), using the words and phrases.
+- dialogue: a realistic dialogue of 8–12 lines between A (the learner) and the people (who = their id), using the words and phrases. ${Mandapp.style.DIALOGUE}
+${Mandapp.style.examples(4)}
 - realLife: one concrete suggestion for trying this situation for real (or as close as possible), in ${ctx.explainIn()}.
-Answer only with JSON: {"title":"...","zh":"...","goal":"...","words":[{"hanzi":"...","pinyin":"with tone marks","gloss":"short English meaning","note":"..."}],"phrases":[{"zh":"...","pinyin":"with tone marks","sv":"English","role":"say"}],"customs":[{"title":"...","text":"..."}],"dialogue":[{"who":"A","zh":"...","sv":"English"}],"realLife":"..."}`, { modelTier: "default" });
+Answer only with JSON: {"title":"...","zh":"...","goal":"...","words":[{"hanzi":"...","pinyin":"with tone marks","gloss":"short English meaning","note":"..."}],"phrases":[{"zh":"...","pinyin":"with tone marks","sv":"English","role":"say"}],"customs":[{"title":"...","text":"..."}],${Mandapp.style.PEOPLE},"dialogue":[{"who":"A","zh":"...","sv":"English","style":"optional"}],"realLife":"..."}`, { modelTier: "default" });
     const words = (Array.isArray(j && j.words) ? j.words : []).filter(x => x && x.hanzi).slice(0, 16).map(x => ({ hanzi: str(x.hanzi, 12).trim(), pinyin: str(x.pinyin, 60), sv: str(x.gloss || x.sv, 120), note: str(x.note, 200) }));
     if (!words.length) throw { code: "invalid_json" };
+    const people = Mandapp.style.people(j.people); if (Mandapp.voice) Mandapp.voice.cast(people);
     return {
       id: "sc" + Date.now().toString(36), situation: str(situation, 200), title: str(j.title, 60) || str(situation, 60), zh: str(j.zh, 30), goal: str(j.goal, 200), created: Mandapp.activity.day(), status: "active",
       words, phrases: (Array.isArray(j.phrases) ? j.phrases : []).filter(x => x && x.zh).slice(0, 14).map(x => ({ zh: str(x.zh, 80), pinyin: str(x.pinyin, 160), sv: str(x.sv, 160), role: x.role === "hear" ? "hear" : "say" })),
       customs: (Array.isArray(j.customs) ? j.customs : []).filter(x => x && x.text).slice(0, 5).map(x => ({ title: str(x.title, 80), text: str(x.text, 500) })),
-      dialogue: (Array.isArray(j.dialogue) ? j.dialogue : []).filter(x => x && x.zh).slice(0, 14).map(x => ({ who: x.who === "A" ? "A" : "B", zh: str(x.zh, 120), sv: str(x.sv, 200) })),
+      people, dialogue: (Array.isArray(j.dialogue) ? j.dialogue : []).filter(x => x && x.zh).slice(0, 16).map(x => ({ who: Mandapp.style.whoOf(x.who, people), zh: str(x.zh, 140), sv: str(x.sv, 200), style: Mandapp.voice && Mandapp.voice.STYLES.includes(x.style) ? x.style : "" })),
       realLife: str(j.realLife, 300), steps: {}, quizBest: null
     };
   }
@@ -130,9 +133,11 @@ Answer only with JSON: {"hanzi":"...","pinyin":"with tone marks","gloss":"short 
         h("button", { class: "ib" + (has ? " done" : ""), type: "button", disabled: has || null, "aria-label": t("Add {w} to the word bank", { w: w.hanzi }), onclick: async () => { await c.addWord(w.hanzi, { sv: w.sv, source: "scene: " + s.title, pinyinMarked: w.pinyin }); redraw(); } }, has ? "✓" : "+"),
         h("button", { class: "ib", type: "button", "aria-label": t("Replace {w} with another word", { w: w.hanzi }), onclick: async ev => { ev.currentTarget.disabled = true; try { await regenWord(s, i); } catch (e) { c.toast(c.sampleMsg(e)); } redraw(); } }, "↻"));
     });
+    const ppl = s.people || [];   // personas (older scenes have none: the other person then gets a default voice)
+    const personOf = who => ppl.find(p => p.id === who);
     const phraseRows = s.phrases.map(p => h("div", { class: "wrow" },
       h("div", { style: "min-width:0" }, h("div", { class: "lbl" }, p.role === "hear" ? "You hear" : "You say"), h("div", { "data-noi18n": "" }, c.zhText(p.zh)), h("small", { "data-noi18n": "" }, p.sv)),
-      h("button", { class: "ib", type: "button", "aria-label": t("Read aloud"), onclick: () => c.speak(p.zh) }, "▶")));
+      h("button", { class: "ib", type: "button", "aria-label": t("Read aloud"), onclick: () => Mandapp.style.speakLine(c, { who: p.role === "hear" ? ((ppl[0] || {}).id || "B") : "A", zh: p.zh }, ppl) }, "▶")));
     const nNative = (() => { const sk = c.SK && c.SK(); return sk && sk.topicCount ? sk.topicCount(s.words.map(w => w.hanzi)) : 0; })();
     const learn = step("learn", 0, STEPS[0][1], [
       h("div", { class: "lbl", style: "margin-top:6px" }, t("Words ({n})", { n: s.words.length })), h("div", null, wordRows),
@@ -146,12 +151,14 @@ Answer only with JSON: {"hanzi":"...","pinyin":"with tone marks","gloss":"short 
     // 3 dialogue: listen, then role-play with your own lines hidden
     let hide = false; const lines = h("div");
     const drawLines = () => lines.replaceChildren(...s.dialogue.map(d => h("div", { class: "wrow" },
-      h("div", { style: "min-width:0" }, h("div", { class: "lbl" }, d.who === "A" ? "You" : "The other person"),
+      h("div", { style: "min-width:0" }, h("div", { class: "lbl" }, d.who === "A" ? t("You") : (Mandapp.style.label(personOf(d.who)) || t("The other person"))),
         d.who === "A" && hide ? h("details", null, h("summary", { class: "small" }, "Say it, then check"), h("div", { "data-noi18n": "" }, c.zhText(d.zh)), h("small", { "data-noi18n": "" }, d.sv)) : h("div", null, h("div", { "data-noi18n": "" }, c.zhText(d.zh)), h("small", { "data-noi18n": "" }, d.sv))),
-      h("button", { class: "ib", type: "button", "aria-label": t("Read aloud"), onclick: () => c.speak(d.zh) }, "▶"))));
+      h("button", { class: "ib", type: "button", "aria-label": t("Read aloud"), onclick: () => Mandapp.style.speakLine(c, d, ppl) }, "▶"))));
     drawLines();
-    const playAll = async ev => { const b = ev.currentTarget; b.disabled = true; for (const d of s.dialogue) { if (!(hide && d.who === "A")) await c.speak(d.zh); await new Promise(r => setTimeout(r, hide && d.who === "A" ? 3500 : 400)); } b.disabled = false; };
-    const dialogue = step("dialogue", 2, STEPS[2][1], [
+    const playAll = async ev => { const b = ev.currentTarget; b.disabled = true; for (const d of s.dialogue) { if (!(hide && d.who === "A")) await Mandapp.style.speakLine(c, d, ppl); await new Promise(r => setTimeout(r, hide && d.who === "A" ? 3500 : 400)); } b.disabled = false; };
+    const cast = ppl.length ? h("div", { class: "ctx", style: "margin-top:6px" }, h("div", { class: "lbl" }, "Who you will meet"),
+      ...ppl.map(p => h("div", { class: "small", "data-noi18n": "" }, Mandapp.style.describe(p) + (Mandapp.voice && Mandapp.voice.on() && p.voice ? " · 🔊 " + Mandapp.voice.name(p.voice) : "")))) : null;
+    const dialogue = step("dialogue", 2, STEPS[2][1], [cast,
       h("div", { class: "row", style: "margin:6px 0;flex-wrap:wrap" }, h("button", { class: "btn", type: "button", onclick: playAll }, "▶ Play the dialogue"),
         h("button", { class: "chip", type: "button", onclick: ev => { hide = !hide; ev.currentTarget.classList.toggle("on", hide); drawLines(); } }, "Role-play: hide my lines")),
       lines,
@@ -236,7 +243,7 @@ Answer only with JSON: {"hanzi":"...","pinyin":"with tone marks","gloss":"short 
 
   I18N.add("zh", {
     "Scenes": "场景", "Scene": "场景", "Your scene": "你的场景", "Scene steps": "场景步骤", "steps": "步",
-    "Learn the words and phrases": "学词语和句子", "Know the customs": "了解习俗", "Listen and speak": "听和说", "Check yourself": "自测",
+    "Learn the words and phrases": "学词语和句子", "Know the customs": "了解习俗", "Listen and speak": "听和说", "Who you will meet": "你会遇到的人", "Check yourself": "自测",
     "Order food in a restaurant": "在饭馆点菜", "Take a taxi": "打车", "Play a game of mahjong": "打一局麻将", "Shop at a market and bargain": "在市场买东西、讲价", "Check in at a hotel": "在酒店办入住", "Introduce yourself at a dinner": "在饭局上自我介绍", "See a doctor": "看医生", "Buy a train ticket": "买火车票", "Sing at KTV": "去KTV唱歌", "Ask for directions": "问路",
     "e.g. order food in a Sichuan restaurant with friends": "例如：和朋友在川菜馆点菜", "Write a situation first.": "请先写一个场景。", "Claude is building your scene… (up to a minute)": "Claude 正在为你准备场景…（最多一分钟）", "Build the scene": "生成场景",
     "Learn Chinese one real situation at a time. Each scene is a short, intensive course; when you finish it, go and try it for real. Scenes soon start to overlap.": "一次学会一个真实场景。每个场景都是一个短而密集的小课程；学完就去现实里试一试。场景之间很快就会有重叠。",

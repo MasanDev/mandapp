@@ -937,12 +937,20 @@ Answer only with JSON in exactly this shape:
 let zhVoice = null;
 function pickVoice() { try { const vs = speechSynthesis.getVoices(); zhVoice = vs.find(v => /zh[-_]CN/i.test(v.lang)) || vs.find(v => /^zh/i.test(v.lang)) || null; } catch { } }
 if ("speechSynthesis" in window) { pickVoice(); try { speechSynthesis.onvoiceschanged = pickVoice; } catch { } }
-function speak(text) {
-  try {
-    if (!("speechSynthesis" in window)) { toast(t("Read-aloud is not supported here")); return; }
-    const u = new SpeechSynthesisUtterance(text); u.lang = "zh-CN"; if (zhVoice) u.voice = zhVoice; u.rate = 0.85;
-    speechSynthesis.cancel(); speechSynthesis.speak(u);
-  } catch { toast(t("Read-aloud did not work")); }
+// speak(text, { person, role, style }) → Promise that resolves when done. Azure voices if a key is set (modules/voice.js), else the device voice.
+function deviceSpeak(text) {
+  return new Promise(res => {
+    try {
+      if (!("speechSynthesis" in window)) { toast(t("Read-aloud is not supported here")); res(); return; }
+      const u = new SpeechSynthesisUtterance(text); u.lang = "zh-CN"; if (zhVoice) u.voice = zhVoice; u.rate = 0.85; u.onend = res; u.onerror = res;
+      speechSynthesis.cancel(); speechSynthesis.speak(u);
+    } catch { toast(t("Read-aloud did not work")); res(); }
+  });
+}
+function speak(text, o) {
+  const V = window.Mandapp && Mandapp.voice;
+  if (V && V.on()) { try { speechSynthesis.cancel(); } catch { } return V.speak(text, o).catch(e => { toast(V.msg(e)); return deviceSpeak(text); }); }
+  return deviceSpeak(text);
 }
 const speakBtn = text => h("button", { class: "chip", type: "button", "aria-label": "Listen", onclick: ev => { ev.stopPropagation(); speak(text); } }, "▶");
 
@@ -1265,7 +1273,7 @@ function renderPickList(out, words, source) {
 
 /* ============ TOPIC (Today I will + Read a text) ============ */
 // One field for both "Today I will…" and "Read a text". Every word, phrase and line can be regenerated one at a time (↻).
-const AM = { want: new Set(["words", "phrases", "dialogue"]), topic: "", words: [], phrases: [], dialogue: [], text: null, rejected: new Set(), tab: "words" };
+const AM = { want: new Set(["words", "phrases", "dialogue"]), topic: "", words: [], phrases: [], dialogue: [], people: [], text: null, rejected: new Set(), tab: "words" };
 $("#wantChips").addEventListener("click", e => { const b = e.target.closest("[data-k]"); if (!b) return; const k = b.dataset.k; if (AM.want.has(k)) AM.want.delete(k); else AM.want.add(k); b.classList.toggle("on", AM.want.has(k)); $("#lenRow").hidden = !AM.want.has("text"); });
 function renderRecent() {
   const box = $("#recentBox"); box.replaceChildren(); const hist = (STATE.profile.todayHistory || []).slice(0, 6); if (!hist.length) return;
@@ -1277,8 +1285,8 @@ const avoidList = () => [...new Set([...AM.words.map(w => w.hanzi), ...AM.reject
 function genIdag(text, parts) {
   const mine = bankList(400); const asks = [], form = [];
   if (parts.includes("words")) { asks.push("Give the 12 most useful words and expressions for the situation that the learner probably does not know yet. Skip basic HSK 1–3 words" + (mine.length ? " and these words the learner already has: " + mine.join("、") : "") + "."); form.push('"words":[{"hanzi":"...","pinyin":"with tone marks","gloss":"short English meaning","note":"short tip in ' + explainIn() + ', or empty"}]'); }
-  if (parts.includes("phrases")) { asks.push("Give 4 phrases the learner can say."); form.push('"phrases":[{"zh":"...","sv":"English translation"}]'); }
-  if (parts.includes("dialogue")) { asks.push("Give a short realistic dialogue with 6 lines (A = the learner, B = the other person)."); form.push('"dialogue":[{"who":"A","zh":"...","sv":"English translation"}]'); }
+  if (parts.includes("phrases")) { asks.push("Give 4 phrases the learner can say, the way people really say them."); form.push('"phrases":[{"zh":"...","sv":"English translation"}]'); }
+  if (parts.includes("dialogue")) { asks.push("Give a short realistic dialogue with 6–8 lines between A (the learner) and the other person (who = B). " + Mandapp.style.PEOPLE_ASK + " " + Mandapp.style.DIALOGUE + " " + Mandapp.style.examples(3)); form.push(Mandapp.style.PEOPLE, '"dialogue":[{"who":"A","zh":"...","sv":"English translation","style":"optional"}]'); }
   return STATE.sample.json(
 `Someone learning Mandarin Chinese writes what they will do today or want to be able to talk about: «${text}». ${profileSummary()}.
 ${asks.join("\n")}
@@ -1290,23 +1298,25 @@ function genText(topic, len) {
   return STATE.sample.json(
 `Write a coherent, interesting text in Simplified Chinese for someone learning Mandarin. ${profileSummary()}.
 Topic: ${topic}. Length: about ${len} characters.
+${Mandapp.style.TEXT}
 Important (Hacking Chinese: read texts where 95–98 % of the words are known): use mainly words at the learner's level${known.length ? " and words the learner already knows, for example: " + known.join("、") : ""}.${learning.length ? " Weave in as many as possible of these words the learner is learning: " + learning.join("、") + "." : ""} Avoid rare words.
 Also give an English translation and 3 comprehension questions in Chinese with short answers.
-Answer only with JSON: {"title":"Chinese title","text":"...","sv":"English translation","questions":[{"q":"...","a":"..."}]}`, { modelTier: "default" }).then(r => Object.assign(r || {}, { learning }));
+Answer only with JSON: {"genre":"short English name of the genre, e.g. news article","title":"Chinese title","text":"...","sv":"English translation","questions":[{"q":"...","a":"..."}]}`, { modelTier: "default" }).then(r => Object.assign(r || {}, { learning }));
 }
 $("#btnGen").onclick = async () => {
   const text = $("#topicText").value.trim(); const note = $("#genNote");
   if (!text) { note.textContent = t("Write what you will do or read about first."); return; }
   if (!STATE.sample) { note.textContent = t(NEED_KEY); return; }
   if (!AM.want.size) { note.textContent = t("Choose at least one thing to get back."); return; }
-  Object.assign(AM, { topic: text, words: [], phrases: [], dialogue: [], text: null, rejected: new Set() });
+  Object.assign(AM, { topic: text, words: [], phrases: [], dialogue: [], people: [], text: null, rejected: new Set() });
   $("#btnGen").disabled = true; note.textContent = t("Claude is thinking… (can take up to a minute)"); $("#genOut").replaceChildren();
   await loadDict().catch(() => { });
   const jobs = []; const parts = ["words", "phrases", "dialogue"].filter(k => AM.want.has(k));
   if (parts.length) jobs.push(genIdag(text, parts).then(r => {
     AM.words = (Array.isArray(r.words) ? r.words : []).filter(x => x && x.hanzi).map(cleanWord);
     AM.phrases = (Array.isArray(r.phrases) ? r.phrases : []).filter(x => x && x.zh).map(x => ({ zh: String(x.zh), sv: String(x.sv || "") }));
-    AM.dialogue = (Array.isArray(r.dialogue) ? r.dialogue : []).filter(x => x && x.zh).map(x => ({ who: x.who === "B" ? "B" : "A", zh: String(x.zh), sv: String(x.sv || "") }));
+    AM.people = Mandapp.style.people(r.people); if (Mandapp.voice) Mandapp.voice.cast(AM.people);
+    AM.dialogue = (Array.isArray(r.dialogue) ? r.dialogue : []).filter(x => x && x.zh).map(x => ({ who: Mandapp.style.whoOf(x.who, AM.people), zh: String(x.zh), sv: String(x.sv || ""), style: String(x.style || "") }));
   }));
   if (AM.want.has("text")) jobs.push(genText(text, +$("#lasLen").value).then(r => { AM.text = r; Store.appendLog({ k: "read", h: String(r.title || ""), n: String(r.text || "").length, t: now() }); Mandapp.activity.record("readText"); }));
   const res = await Promise.allSettled(jobs); const err = res.find(r => r.status === "rejected");
@@ -1358,14 +1368,14 @@ Current phrases: ${AM.phrases.map(p => p.zh).join(" / ")}.
 Give 1 new phrase the learner can say in the situation, unlike any of them.
 Answer only with JSON: {"zh":"...","sv":"English translation"}`
     : `Someone learning Mandarin Chinese is preparing for: «${AM.topic}». ${profileSummary()}.
-Dialogue (A = the learner, B = the other person):
+Dialogue (A = the learner${AM.people.map(p => ", " + p.id + " = " + Mandapp.style.describe(p)).join("")}):
 ${AM.dialogue.map((d, k) => (k + 1) + ". " + d.who + ": " + d.zh).join("\n")}
-Rewrite line ${i + 1} (${old.who}) so that it says something different but still fits between the lines before and after.
+Rewrite line ${i + 1} (${old.who}) so that it says something different but still fits between the lines before and after. Keep it real spoken Mandarin (口语), in character for the speaker.
 Answer only with JSON: {"zh":"...","sv":"English translation"}`;
   try {
     const r = await STATE.sample.json(prompt, { modelTier: "quick" });
     if (!r || !r.zh) throw { code: "invalid_json" };
-    arr[i] = kind === "phrases" ? { zh: String(r.zh), sv: String(r.sv || "") } : { who: old.who, zh: String(r.zh), sv: String(r.sv || "") };
+    arr[i] = kind === "phrases" ? { zh: String(r.zh), sv: String(r.sv || "") } : { who: old.who, zh: String(r.zh), sv: String(r.sv || ""), style: old.style || "" };
   } catch (e) { arr[i] = old; toast(sampleMsg(e)); }
   renderGen();
 }
@@ -1384,8 +1394,8 @@ function wordRow(w, i) {
 function lineRow(kind, x, i) {
   if (x.loading) return h("div", { class: "wrow" }, h("div", { class: "shim" }), h("span", { class: "ib" }, "▶"), h("span", { class: "ib" }, "↻"));
   return h("div", { class: "wrow" },
-    h("div", { style: "min-width:0" }, kind === "dialogue" ? h("div", { class: "lbl" }, x.who === "A" ? "You" : "The other person") : null, zhText(x.zh), h("small", null, x.sv)),
-    h("button", { class: "ib", type: "button", "aria-label": "Read aloud", onclick: () => speak(x.zh) }, "▶"),
+    h("div", { style: "min-width:0" }, kind === "dialogue" ? h("div", { class: "lbl" }, x.who === "A" ? t("You") : (Mandapp.style.label(AM.people.find(p => p.id === x.who)) || t("The other person"))) : null, zhText(x.zh), h("small", null, x.sv)),
+    h("button", { class: "ib", type: "button", "aria-label": "Read aloud", onclick: () => kind === "dialogue" ? Mandapp.style.speakLine(Mandapp.app, x, AM.people) : speak(x.zh, { role: "learner" }) }, "▶"),
     h("button", { class: "ib", type: "button", "aria-label": "Replace the line", onclick: () => regenLine(kind, i) }, "↻"));
 }
 function renderGen() {
@@ -1405,11 +1415,12 @@ function renderGen() {
     out.append(h("div", { class: "stickybar" }, h("button", { class: "btn block", type: "button", disabled: !n, onclick: () => SK.startTopic(ws, AM.topic) }, "Shadow the topic"), h("small", null, n ? t.n("{n} native sentence contains the words", "{n} native sentences contain the words", n) : t("No native sentences contain the words yet"))));
   } else if (AM.tab === "phrases" || AM.tab === "dialogue") {
     AM[AM.tab].forEach((x, i) => body.append(lineRow(AM.tab, x, i))); out.append(body);
-    out.append(h("div", { class: "note" }, "▶ reads aloud with the device voice. Shadow only uses real recordings."));
+    if (AM.tab === "dialogue" && AM.people.length) out.append(h("div", { class: "note", "data-noi18n": "" }, AM.people.map(p => Mandapp.style.describe(p)).join(" / ")));
+    out.append(h("div", { class: "note" }, Mandapp.voice && Mandapp.voice.on() ? "▶ reads aloud with Azure voices. Shadow only uses real recordings." : "▶ reads aloud with the device voice (add an Azure key in Settings for natural voices). Shadow only uses real recordings."));
   } else if (AM.tab === "text") {
     const r = AM.text; const text = String(r.text || ""); const used = (r.learning || []).filter(wd => text.includes(wd));
     out.append(h("div", { class: "card stack" },
-      h("div", { class: "row", style: "justify-content:space-between" }, h("b", { class: "zh", style: "font-size:1.15rem" }, String(r.title || "")), h("button", { class: "chip", type: "button", onclick: () => speak(text) }, "▶ Read aloud")),
+      h("div", { class: "row", style: "justify-content:space-between" }, h("b", { class: "zh", style: "font-size:1.15rem" }, String(r.title || "")), h("button", { class: "chip", type: "button", onclick: () => speak(text, { role: /news|新闻/i.test(String(r.genre || "")) ? "news" : "" }) }, "▶ Read aloud")),
       h("div", { style: "font-size:1.15rem;line-height:2" }, zhText(text)),
       used.length ? h("div", { class: "note" }, t("Words from your word bank in the text:") + " ", h("span", { class: "zh" }, used.join("、"))) : null,
       (() => { const d = h("details", null, h("summary", { class: "small" }, "Show translation")); d.append(h("div", { class: "small muted", style: "margin-top:6px" }, String(r.sv || ""))); return d; })()));
@@ -1685,6 +1696,7 @@ function openSettings() {
     h("label", { class: "lbl", for: "sLang" }, "Language / 语言"), langSel, explainRow,
     h("label", { class: "lbl", for: "sKey" }, "Anthropic API key"), keyIn,
     h("div", { class: "row" }, keyTest, keyDel), keyNote,
+    Mandapp.voice ? Mandapp.voice.settings(Mandapp.app) : null,
     h("label", { class: "lbl", for: "sLevel" }, "Level"), level,
     h("a", { class: "btn", href: p.placement ? "#placement?new=1" : "#placement", style: "text-decoration:none;text-align:center", onclick: () => closeSheet() }, p.placement ? "Redo the placement test" : "Take the placement test"),
     h("label", { class: "lbl", for: "sInt" }, "Interests (used in example sentences)"), interests,
@@ -1708,7 +1720,7 @@ function openSettings() {
     h("div", { class: "row" },
       h("button", { class: "btn", type: "button", onclick: () => { closeSheet(); exportToStudio(); } }, "Send words to Shadow")),
     h("div", { class: "note" }, "Adds words you marked with Shadow or ★ (otherwise the latest 30) plus their example sentences to the Shadow library."),
-    h("div", { class: "note" }, t("Storage: only this browser on this device. Export a backup now and then.") + " " + t("Read-aloud:") + " " + (zhVoice ? zhVoice.name : t("no Chinese voice found on the device")) + ".")
+    h("div", { class: "note" }, t("Storage: only this browser on this device. Export a backup now and then.") + " " + t("Read-aloud:") + " " + (Mandapp.voice && Mandapp.voice.on() ? "Azure" : zhVoice ? zhVoice.name : t("no Chinese voice found on the device")) + ".")
   );
   openSheet(box);
 }
@@ -1821,6 +1833,8 @@ if ("serviceWorker" in navigator && location.protocol === "https:") navigator.se
 initStorage().then(async () => { await MOD.boot(Mandapp.app); route(); loadDict().catch(() => { }); }).catch(e => { console.error(e); showBanner(t("The app could not start its storage.")); });
 </script>
 <!-- modules: one file per exercise, registered with Mandapp.modules (see docs/MODULES.md) -->
+<script src="modules/voice.js"></script>
+<script src="modules/style.js"></script>
 <script src="modules/placement.js"></script>
 <script src="modules/week.js"></script>
 <script src="modules/teacher.js"></script>
