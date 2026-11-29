@@ -173,7 +173,7 @@ How to teach:
     const d = load();
     for (const m of d.messages) {
       const texts = (m.content || []).filter(b => b.type === "text").map(b => b.text);
-      if (m.role === "user") { if (texts.length > 1 || (texts[0] && !texts[0].startsWith("[app:"))) out.push(h("div", { class: "tcb me", "data-noi18n": "" }, texts.filter(x => !x.startsWith("[app:")).join("\n"))); }
+      if (m.role === "user") { if (texts.length > 1 || (texts[0] && !texts[0].startsWith("[app:"))) out.push(h("div", { class: "tcb tcme", "data-noi18n": "" }, texts.filter(x => !x.startsWith("[app:")).join("\n"))); }
       else {
         if (texts.join("").trim()) out.push(h("div", { class: "tcb" }, md(texts.join("\n\n"))));
         for (const u of (m.content || []).filter(b => b.type === "tool_use" && (REG.get(b.name) || {}).write)) out.push(changeCard(u, d));
@@ -213,14 +213,17 @@ How to teach:
         h("div", { class: "row", style: "flex-wrap:wrap;gap:6px" }, SUGGEST.map(s => h("button", { class: "chip", type: "button", onclick: () => ask(t(s)) }, s)))),
       h("div", { class: "stack", id: "tcList", style: "gap:8px" }, msgs),
       h("div", { class: "note thinking", id: "tcStatus", hidden: !status || null }, status ? t(status) : ""),
-      h("div", { class: "row", style: "gap:6px;align-items:flex-end;position:sticky;bottom:calc(var(--tabh, 64px) + 8px)" }, input, h("button", { class: "btn primary", type: "button", disabled: busy || null, onclick: send }, "Send")),
+      h("div", { class: "row tcin" }, input, h("button", { class: "btn primary", type: "button", disabled: busy || null, onclick: send }, "Send")),
       msgs.length ? h("button", { class: "btn ghost", type: "button", style: "align-self:center", onclick: newConversation }, "New conversation") : null,
       Mandapp.memory ? h("a", { href: "#memory", class: "note", style: "align-self:center" }, t("What the teacher remembers ({n})", { n: Mandapp.memory.list().length })) : null].filter(Boolean));
     requestAnimationFrame(() => { const l = el.querySelector("#tcList"); if (l && l.lastChild && (busy || msgs.length)) l.lastChild.scrollIntoView({ block: "end" }); });
   }
 
   const css = document.createElement("style");
-  css.textContent = ".tcb{font:inherit;font-size:.98rem;box-sizing:border-box;width:fit-content;overflow-wrap:anywhere;padding:10px 12px;border-radius:14px;background:var(--card,#fff);border:1px solid var(--line,#dde2ea);max-width:92%;line-height:1.55;white-space:normal}.tcb.me{align-self:flex-end;background:var(--accent,#2346A8);color:#fff;border-color:transparent;white-space:pre-wrap}.tcb a{font-weight:600}";
+  // colours come from the app's theme tokens (--surface/--fg/--accent), so light and dark both work
+  css.textContent = ".tcb{font:inherit;font-size:.98rem;box-sizing:border-box;width:fit-content;height:auto;overflow-wrap:anywhere;padding:10px 12px;border-radius:14px;background:var(--surface);color:var(--fg);border:1px solid var(--line);max-width:92%;line-height:1.55;white-space:normal;scroll-margin-bottom:120px}"
+    + ".tcb.tcme{align-self:flex-end;background:var(--accent);color:var(--on-accent);border-color:transparent;white-space:pre-wrap}.tcb a{font-weight:600}"
+    + ".tcin{gap:6px;align-items:flex-end;position:sticky;bottom:calc(var(--tabh, 64px) + env(safe-area-inset-bottom, 0px));z-index:5;background:var(--bg);padding:8px 0;margin:0 -2px;box-shadow:0 -10px 12px -6px var(--bg)}";
   document.head.append(css);
 
   Mandapp.modules.register({

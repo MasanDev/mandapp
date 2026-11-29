@@ -12,25 +12,45 @@
   const exerciseTypes = Mandapp.modules.activityTypes().filter(a => a.perMin || a.perDay).map(a => a.type);
   const reg = tool => Mandapp.teacherTools && Mandapp.teacherTools.register(Object.assign({ write: true }, tool));
 
+  // a word the learner already knows: a review card that is due in two months (counts as known everywhere in the app)
+  const KNOWN_DAYS = 60, DAY = 864e5;
+  const knownCard = (card) => { const n = Date.now(); return Object.assign({}, card || {}, { state: 2, stability: KNOWN_DAYS, difficulty: 5, elapsed_days: 0, scheduled_days: KNOWN_DAYS, learning_steps: 0, reps: Math.max(1, (card && card.reps) || 0), lapses: (card && card.lapses) || 0, due: n + KNOWN_DAYS * DAY, last_review: n }); };
+  const isKnown = w => w && w.card && w.card.state === 2;
+
   reg({
     name: "add_words",
-    description: `Add words to the learner's word bank (they then appear as new cards in Review). At most ${MAX_ADD} per call. Words already in the bank are skipped. Requires the learner's approval.`,
-    input_schema: { type: "object", properties: { words: { type: "array", maxItems: MAX_ADD, items: { type: "object", properties: { hanzi: { type: "string", description: "simplified characters" }, meaning: { type: "string", description: "short English meaning" } }, required: ["hanzi"], additionalProperties: false } } }, required: ["words"], additionalProperties: false },
+    description: `Add words to the learner's word bank. Normally they appear as new cards in Review. With known: true they are saved as words the learner already knows (not shown as new cards; first review in about ${KNOWN_DAYS} days), and words already in the bank are marked as known too; use this when the learner says they already know words. At most ${MAX_ADD} per call. Requires the learner's approval.`,
+    input_schema: { type: "object", properties: { words: { type: "array", maxItems: MAX_ADD, items: { type: "object", properties: { hanzi: { type: "string", description: "simplified characters" }, meaning: { type: "string", description: "short English meaning" } }, required: ["hanzi"], additionalProperties: false } }, known: { type: "boolean", description: "true if the learner already knows these words" } }, required: ["words"], additionalProperties: false },
     describe(i, ctx) {
-      const ws = (i.words || []).map(w => String(w.hanzi || "").trim()).filter(isHan); const fresh = ws.filter(w => !ctx.hasWord(w));
+      const ws = [...new Set((i.words || []).map(w => String(w.hanzi || "").trim()).filter(isHan))]; const fresh = ws.filter(w => !ctx.hasWord(w));
+      if (i.known) {
+        const upd = ws.filter(w => ctx.hasWord(w) && !isKnown(ctx.wordByHanzi(w)));
+        return [fresh.length ? t("Add {n} words you already know: {list}", { n: fresh.length, list: list(fresh, 12) }) : "", upd.length ? t("Mark {n} words in your word bank as known: {list}", { n: upd.length, list: list(upd, 12) }) : ""].filter(Boolean).join(" · ") || t("These words are already known in your word bank");
+      }
       return t("Add {n} words to your word bank: {list}", { n: fresh.length, list: list(fresh, 12) }) + (fresh.length < ws.length ? " " + t("({n} already there)", { n: ws.length - fresh.length }) : "");
     },
     async apply(i, ctx) {
       const ws = (i.words || []).filter(w => isHan(String(w.hanzi || "").trim()));
       if (ws.length > MAX_ADD) throw new Error("at most " + MAX_ADD + " words per change");
-      const added = [], skipped = [];
+      const added = [], skipped = [], marked = [], prev = {};
       for (const w of ws) {
-        const hz = w.hanzi.trim(); if (ctx.hasWord(hz)) { skipped.push(hz); continue; }
-        const nw = await ctx.addWord(hz, { sv: String(w.meaning || "").slice(0, 120), source: "teacher" }); if (nw && nw.id) added.push({ id: nw.id, hanzi: hz });
+        const hz = w.hanzi.trim();
+        if (ctx.hasWord(hz)) {
+          const ex = ctx.wordByHanzi(hz);
+          if (i.known && ex && !isKnown(ex) && !(ex.id in prev)) { prev[ex.id] = ex.card ? JSON.parse(JSON.stringify(ex.card)) : null; ex.card = knownCard(ex.card); await ctx.saveWord(ex); marked.push(hz); }
+          else skipped.push(hz);
+          continue;
+        }
+        const nw = await ctx.addWord(hz, { sv: String(w.meaning || "").slice(0, 120), source: "teacher" });
+        if (nw && nw.id) { if (i.known) { nw.card = knownCard(nw.card); await ctx.saveWord(nw); } added.push({ id: nw.id, hanzi: hz }); }
       }
-      return { result: { added: added.map(a => a.hanzi), skippedAlreadyThere: skipped }, undo: added.length ? { ids: added.map(a => a.id) } : null };
+      const undo = added.length || marked.length ? { ids: added.map(a => a.id), prev } : null;
+      return { result: i.known ? { addedAsKnown: added.map(a => a.hanzi), markedKnown: marked, alreadyThere: skipped } : { added: added.map(a => a.hanzi), skippedAlreadyThere: skipped }, undo };
     },
-    async revert(u, ctx) { for (const id of (u && u.ids) || []) await ctx.deleteWord(id); }
+    async revert(u, ctx) {
+      for (const id of (u && u.ids) || []) await ctx.deleteWord(id);
+      for (const [id, card] of Object.entries((u && u.prev) || {})) { const w = ctx.words().find(x => x.id === id); if (w) { w.card = card; await ctx.saveWord(w); } }
+    }
   });
 
   reg({
@@ -89,6 +109,7 @@
 
   I18N.add("zh", {
     "Add {n} words to your word bank: {list}": "把 {n} 个词加入你的词库：{list}", "({n} already there)": "（{n} 个已经有了）",
+    "Add {n} words you already know: {list}": "把 {n} 个你已经认识的词加入词库：{list}", "Mark {n} words in your word bank as known: {list}": "把词库里的 {n} 个词标为已认识：{list}", "These words are already known in your word bank": "这些词在词库里已经是已认识的",
     "Mark {n} words for extra practice: {list}": "把 {n} 个词标记为额外练习：{list}", "Remove the extra-practice mark from {n} words: {list}": "取消 {n} 个词的额外练习标记：{list}",
     "This week's target for {e}: {a} → {b}": "本周“{e}”的目标：{a} → {b}", "Change your settings:": "修改你的设置：",
     "Goal date": "目标日期", "Interests": "兴趣", "Focus": "重点", "Minutes per day": "每天几分钟", "Days per week": "每周几天"
