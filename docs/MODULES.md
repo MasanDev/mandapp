@@ -97,6 +97,13 @@ Mandapp.teacherTools.register({ name: "add_words", write: true, description: "â€
 Write tools never run without approval, should check their input themselves (limits, ranges), and must not delete
 anything the learner made. The built-in write tools are in `modules/teacher-write.js`.
 
+## Results
+
+`modules/results.js` gives the teacher `get_results`: how the learner did in each exercise, weakest first, with app links
+(tone pairs per pair and mix-ups, ear training, shadowing and Listen-first ratings, word review). The shadow part supplies
+its numbers through `SK().results()`. A new exercise that keeps scores can add its own read tool the same way.
+`#tonpar?q=31` opens tone pair 3+1.
+
 ## Memory
 
 `Mandapp.memory` (`modules/memory.js`) holds short notes about the learner: `list()`, `add(text, source)`, `remove(id)`,

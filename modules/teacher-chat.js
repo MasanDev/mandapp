@@ -13,12 +13,13 @@
   let ctx = null, el = null, busy = false, status = "";
 
   const SYSTEM = `You are the learner's Chinese teacher inside Mandapp, a study app for Mandarin (simplified characters, pinyin with tone marks).
-You can look at the learner's data with tools: their profile and placement result, what they studied (activity log and this week's plan), their word bank (with review status and how often they forgot each word), the CC-CEDICT dictionary, and the app's native-speaker sentences. Use the tools whenever the answer depends on the learner; do not guess their level, words or progress.
+You can look at the learner's data with tools: their profile and placement result, what they studied (activity log and this week's plan), how they did in each exercise (get_results: tone pairs, ear training, shadowing and listening ratings, word review), their word bank (with review status and how often they forgot each word), the CC-CEDICT dictionary, and the app's native-speaker sentences. Use the tools whenever the answer depends on the learner; do not guess their level, words or progress.
 Some tools change things (add or mark words, adjust this week's targets or the profile). The learner must approve each change on a card in the app before it happens, and can undo it afterwards. Only propose a change when it clearly helps or the learner asks; keep each change small, say in one sentence why, and respect a decline. You cannot delete anything.
 How to teach:
 - Be concrete and brief: a few short paragraphs or a short list. Chinese examples always with pinyin (tone marks) and a translation.
 - Pitch Chinese at the learner's level; mostly words they know or are learning.
-- When you suggest practice, link to it in the app with markdown links: [shadow 银行](#ova?q=银行) (sentences with a word in the shadow player), [Listen first](#lyssna), [Tone pairs](#tonpar), [Topic](#amne), [Review](#repetera), [Idiom of the day](#idiom). Only these links.
+- When asked what to practise, or when it helps, look at get_results and suggest one to three concrete exercises aimed at the weakest areas, saying briefly which result each one is based on.
+- When you suggest practice, link to it in the app with markdown links: [shadow 银行](#ova?q=银行) (sentences with a word in the shadow player), [Listen first](#lyssna), [Tone pairs](#tonpar), [tone pair 3+1](#tonpar?q=31) (one pair: its words and listening test), [Ear training](#hor), [Topic](#amne), [Review](#repetera), [Idiom of the day](#idiom). Only these links.
 - If asked to quiz, ask one question at a time and wait for the answer.
 - At the start of a conversation, read your notes about the learner (get_notes) if that tool exists, and save a note (save_note) when you learn something lasting about them.
 - Each user message starts with a line in brackets from the app with the date and the reply language. Follow it; never mention it.`;
@@ -199,7 +200,7 @@ How to teach:
       try { const added = await Mandapp.memory.digest(old); if (added.length) ctx.toast(t("Saved to the teacher's notes: {n}", { n: added.length })); draw(); } catch (e) { console.warn("memory digest", e); }
     }
   }
-  const SUGGEST = ["What should I study today?", "Which of my words do I keep forgetting?", "Quiz me on my hard words", "Explain the difference between 了 and 过"];
+  const SUGGEST = ["What should I practise, based on my results?", "What should I study today?", "Which of my words do I keep forgetting?", "Quiz me on my hard words", "Explain the difference between 了 and 过"];
   function draw() {
     if (!el || el.hidden && !busy) return; const h = ctx.h;
     const input = h("textarea", { rows: 2, placeholder: t("Ask your teacher…"), style: "flex:1;min-height:44px;resize:vertical", onkeydown: e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } } });
@@ -238,7 +239,7 @@ How to teach:
     "Ask anything about Chinese or your studies. The teacher can see your level, your words and what you have practised. Changes, like adding words, only happen when you approve them.": "可以问任何关于中文或学习的问题。老师能看到你的水平、你的词和你练习过的内容。添加词语等修改只有在你同意后才会进行。",
     "Suggested change": "建议的修改", "Approved": "已同意", "Done": "已完成", "Declined": "已拒绝", "Undone": "已撤销", "Could not be done": "无法完成", "Approve": "同意", "Decline": "拒绝", "Undo": "撤销",
     "Approve or decline the suggested change first": "请先同意或拒绝建议的修改", "Could not undo: {e}": "无法撤销：{e}",
-    "What should I study today?": "我今天应该学什么？", "Which of my words do I keep forgetting?": "我总是忘记哪些词？", "Quiz me on my hard words": "用我的难词考考我", "Explain the difference between 了 and 过": "解释一下“了”和“过”的区别",
+    "What should I study today?": "我今天应该学什么？", "What should I practise, based on my results?": "根据我的成绩，我应该练什么？", "Which of my words do I keep forgetting?": "我总是忘记哪些词？", "Quiz me on my hard words": "用我的难词考考我", "Explain the difference between 了 and 过": "解释一下“了”和“过”的区别",
     "Looking at your profile…": "正在查看你的资料…", "Looking at what you studied…": "正在查看你的学习记录…", "Looking in your word bank…": "正在查看你的词库…", "Checking the dictionary…": "正在查词典…", "Finding native sentences…": "正在查找母语句子…",
     "I looked up a lot and ran out of steps. Ask again, a bit more narrowly.": "我查了很多，步骤用完了。请把问题问得具体一点再试。"
   });
