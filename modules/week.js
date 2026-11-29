@@ -68,7 +68,13 @@
     home: { order: 1, render },
     init(ctx) {
       // Mandapp.week.reset() is called by the placement test, so new time/focus gives a new plan for the current week
-      Mandapp.week = { plan: () => plan(ctx), reset() { try { localStorage.removeItem(KEY); } catch { } }, daysStudied };
+      Mandapp.week = { plan: () => plan(ctx), reset() { try { localStorage.removeItem(KEY); } catch { } }, daysStudied,
+        // change one target in this week's plan; returns the previous target (null if the exercise had none)
+        setTarget(type, target) {
+          const P = plan(ctx); const g = P.goals.find(x => x.type === type); const prev = g ? g.target : null;
+          if (target == null || target <= 0) P.goals = P.goals.filter(x => x.type !== type); else if (g) g.target = target; else P.goals.push({ type, target });
+          try { localStorage.setItem(KEY, JSON.stringify(P)); } catch { } return prev;
+        } };
     }
   });
 

@@ -79,3 +79,20 @@ Write all text in English. Text passed to `h()` or written in HTML is translated
 key in the dictionary. Text built from parts needs a template: `t("Added {w}", { w })`, and plurals `t.n("{n} word", "{n} words", n)`.
 Add the Chinese strings with `I18N.add("zh", {...})`. `I18N.lang()` is the current language, and the `langchange` event fires
 when it changes. Elements with `data-noi18n` are never translated (use it for user content).
+
+## Teacher tools
+
+The Teacher tab (`modules/teacher-chat.js`) sends every tool in `Mandapp.teacherTools` to Claude. A module can add its own:
+
+```js
+Mandapp.teacherTools.register({ name: "get_idioms", description: "…", input_schema: { type: "object", properties: {}, additionalProperties: false },
+  run(input, ctx) { return { … }; } });                                   // read tool: runs at once
+
+Mandapp.teacherTools.register({ name: "add_words", write: true, description: "…", input_schema: { … },
+  describe(input, ctx) { return "Add 3 words: …"; },                     // text on the approval card (built locally)
+  async apply(input, ctx) { return { result: { … }, undo: { … } }; },    // runs only after the learner presses Approve
+  async revert(undo, ctx) { … } });                                       // the Undo button
+```
+
+Write tools never run without approval, should check their input themselves (limits, ranges), and must not delete
+anything the learner made. The built-in write tools are in `modules/teacher-write.js`.
