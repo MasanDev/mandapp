@@ -4,7 +4,7 @@
 I18N.add("en", { toner: "tones" });
 I18N.add("zh", {
   // tabs and view titles
-  "Shadow": "跟读", "Topic": "主题", "Review": "复习", "Words": "词汇", "Library": "素材库", "Tone pairs": "声调组合",
+  "Shadow": "跟读", "Home": "首页", "Topic": "主题", "Review": "复习", "Words": "词汇", "Library": "素材库", "Tone pairs": "声调组合",
   "Listen first": "先听后读", "Ear training": "听力训练", "Pronunciation": "发音", "Main menu": "主菜单",
   "Shadow sentences": "跟读句子", "Read a text": "读一篇文章", "Review cards": "复习卡片", "Learn new words": "学习新词",
   "Profile and settings": "个人资料和设置", "Settings and memory": "设置和记忆", "loading…": "加载中…",

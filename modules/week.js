@@ -49,7 +49,7 @@
       return h("a", { class: "hrow", href: a.href || "#skugga", style: "text-decoration:none;color:inherit;display:block" },
         h("div", { class: "row", style: "justify-content:space-between;align-items:baseline" },
           h("span", null, (ok ? "✓ " : "") + t(a.label)),
-          h("span", { class: "cnt mono" }, t("{a} / {b}", { a: n, b: g.target }))),
+          h("span", { class: "cnt mono" }, t("{a} / {b}", { a: n, b: g.target }), h("span", { "aria-hidden": "true", style: "margin-left:8px;color:var(--muted)" }, "›"))),
         h("div", { class: "progress", style: "margin-top:4px" }, h("div", { class: "bar", style: "width:" + pct + "%" + (ok ? ";background:var(--ok, #2a8a4a)" : "") })));
     });
     if (!rows.length) return false;
