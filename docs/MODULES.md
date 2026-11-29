@@ -15,7 +15,7 @@ end of the main script in `index.html`; new parts live in their own file.
   "use strict";
   Mandapp.modules.register({
     id: "idiom",                                     // unique id
-    tab: { label: "Idiom", icon: "成", order: 50 },   // optional: own tab in the bottom bar (order: Home 5, Shadow 10, Topic 20, Teacher 25, Review 30, Words 40)
+    tab: { label: "Idiom", icon: "成", order: 50 },   // optional: own tab in the bottom bar (order: Home 5, Teacher 7, Shadow 10, Topic 20, Review 30, Words 40; highlight: true draws a box around it)
     views: [{                                         // pages, opened with #<view id>
       id: "idiom", title: "Idiom of the day",
       tab: "idiom",                                   // which tab is highlighted (default: the module's own tab, if any)
