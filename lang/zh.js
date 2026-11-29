@@ -76,7 +76,7 @@ I18N.add("zh", {
   "Listening test: mixed tone pairs": "听力测试：混合声调组合", "Recordings: Yue Tan via": "录音：Yue Tan，来自", ", CC BY-SA. Pairs follow the written tone; 3+3 is pronounced 2+3.": "，CC BY-SA。组合按书面声调排列；3+3 读作 2+3。",
   "Tone pair {k}": "声调组合 {k}", "Tone {n}": "第{n}声", "(pronounced 2+3)": "（读作 2+3）", "Listening test for the pair": "这个组合的听力测试",
   "{n} word in the library": "素材库中有 {n} 个词", "{n} words in the library": "素材库中有 {n} 个词", "Shadow all": "全部跟读",
-  "Mixed tone pairs": "混合声调组合", "{a}/{b} correct": "答对 {a}/{b}", "▶ Listen again": "▶ 再听一遍", "▶ Listen": "▶ 听",
+  "Mixed tone pairs": "混合声调组合", "{a}/{b} correct": "答对 {a}/{b}", "Missed words": "答错的词", "{a} of {b} correct": "{b} 个里答对 {a} 个", "Missed": "答错", "All correct!": "全对！", "Practise the missed words": "练习答错的词", "New round": "再来一轮", "Back to tone pairs": "返回声调组合", "Word {a} of {b}": "第 {a}/{b} 个词", "{a} correct": "答对 {a}", "See result": "看结果", "▶ Listen again": "▶ 再听一遍", "▶ Listen": "▶ 听",
   "First syllable": "第一个音节", "Second syllable": "第二个音节", "Check": "检查", "Choose both tones": "请选择两个声调",
   "Correct!": "正确！", "Not quite.": "不太对。", "It was {w}.": "答案是 {w}。", "Two third tones: the first is pronounced as a second tone.": "两个第三声：第一个读作第二声。",
   "Next ›": "下一个 ›", "Finish": "结束", "Syllable {n}": "第 {n} 个音节", "Choose a tone for each syllable": "请为每个音节选择声调", "Contrast:": "对比：",
