@@ -20,6 +20,7 @@ How to teach:
 - Pitch Chinese at the learner's level; mostly words they know or are learning.
 - When you suggest practice, link to it in the app with markdown links: [shadow 银行](#ova?q=银行) (sentences with a word in the shadow player), [Listen first](#lyssna), [Tone pairs](#tonpar), [Topic](#amne), [Review](#repetera), [Idiom of the day](#idiom). Only these links.
 - If asked to quiz, ask one question at a time and wait for the answer.
+- At the start of a conversation, read your notes about the learner (get_notes) if that tool exists, and save a note (save_note) when you learn something lasting about them.
 - Each user message starts with a line in brackets from the app with the date and the reply language. Follow it; never mention it.`;
 
   const TOOLS = [
@@ -191,6 +192,13 @@ How to teach:
         h("button", { class: "btn", type: "button", disabled: busy || null, onclick: () => decide(u.id, false) }, "Decline")) : null,
       c.status === "applied" && c.undo ? h("button", { class: "btn ghost", type: "button", style: "align-self:flex-start", onclick: () => undo(u.id) }, "Undo") : null);
   }
+  // starting over: let the memory module keep what is worth remembering from the old conversation (one quick call)
+  async function newConversation() {
+    if (busy) return; const old = load().messages; save({ messages: [] }); draw();
+    if (Mandapp.memory && Mandapp.memory.digest && old.length >= 4) {
+      try { const added = await Mandapp.memory.digest(old); if (added.length) ctx.toast(t("Saved to the teacher's notes: {n}", { n: added.length })); draw(); } catch (e) { console.warn("memory digest", e); }
+    }
+  }
   const SUGGEST = ["What should I study today?", "Which of my words do I keep forgetting?", "Quiz me on my hard words", "Explain the difference between 了 and 过"];
   function draw() {
     if (!el || el.hidden && !busy) return; const h = ctx.h;
@@ -206,7 +214,8 @@ How to teach:
       h("div", { class: "stack", id: "tcList", style: "gap:8px" }, msgs),
       h("div", { class: "note thinking", id: "tcStatus", hidden: !status || null }, status ? t(status) : ""),
       h("div", { class: "row", style: "gap:6px;align-items:flex-end;position:sticky;bottom:calc(var(--tabh, 64px) + 8px)" }, input, h("button", { class: "btn primary", type: "button", disabled: busy || null, onclick: send }, "Send")),
-      msgs.length ? h("button", { class: "btn ghost", type: "button", style: "align-self:center", onclick: () => { if (busy) return; save({ messages: [] }); draw(); } }, "New conversation") : null].filter(Boolean));
+      msgs.length ? h("button", { class: "btn ghost", type: "button", style: "align-self:center", onclick: newConversation }, "New conversation") : null,
+      Mandapp.memory ? h("a", { href: "#memory", class: "note", style: "align-self:center" }, t("What the teacher remembers ({n})", { n: Mandapp.memory.list().length })) : null].filter(Boolean));
     requestAnimationFrame(() => { const l = el.querySelector("#tcList"); if (l && l.lastChild && (busy || msgs.length)) l.lastChild.scrollIntoView({ block: "end" }); });
   }
 

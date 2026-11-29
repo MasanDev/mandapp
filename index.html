@@ -904,6 +904,7 @@ function profileSummary() {
   if (p.focus && p.focus.length) parts.push("Focus: " + p.focus.join(", "));
   const hard = [...STATE.words.values()].filter(w => (w.card?.lapses || 0) >= 2).sort((a, b) => b.card.lapses - a.card.lapses).slice(0, 8).map(w => w.hanzi);
   if (hard.length) parts.push("Words the learner often forgets: " + hard.join("、"));
+  const notes = window.Mandapp && Mandapp.memory ? Mandapp.memory.summary() : ""; if (notes) parts.push("Teacher's notes about the learner: " + notes);
   return parts.join(". ");
 }
 // Which language Claude writes explanations in. Translations and short meanings are always English.
@@ -1708,7 +1709,7 @@ function openSettings() {
 }
 async function exportData() {
   const logs = await Store.allLogs().catch(() => ({}));
-  const data = JSON.stringify({ app: "mandapp", version: 1, exported: new Date().toISOString(), profile: STATE.profile, words: [...STATE.words.values()], logs, activity: Mandapp.activity.all() }, null, 1);
+  const data = JSON.stringify({ app: "mandapp", version: 1, exported: new Date().toISOString(), profile: STATE.profile, words: [...STATE.words.values()], logs, activity: Mandapp.activity.all(), memory: Mandapp.memory ? Mandapp.memory.list() : [] }, null, 1);
   const name = "mandapp-backup-" + dayKey() + ".json";
   if (STATE.downloads) { try { await STATE.downloads.save({ filename: name, data }); toast(t("Backup saved")); return; } catch (e) { if (e && e.code === "cancelled") return; } }
   // fallback: show text to copy
@@ -1815,5 +1816,6 @@ initStorage().then(async () => { await MOD.boot(Mandapp.app); route(); loadDict(
 <script src="modules/teacher-chat.js"></script>
 <script src="modules/idiom.js"></script>
 <script src="modules/teacher-write.js"></script>
+<script src="modules/memory.js"></script>
 </body>
 </html>
