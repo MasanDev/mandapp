@@ -96,3 +96,8 @@ Mandapp.teacherTools.register({ name: "add_words", write: true, description: "â€
 
 Write tools never run without approval, should check their input themselves (limits, ranges), and must not delete
 anything the learner made. The built-in write tools are in `modules/teacher-write.js`.
+
+## Memory
+
+`Mandapp.memory` (`modules/memory.js`) holds short notes about the learner: `list()`, `add(text, source)`, `remove(id)`,
+`summary()`. The summary is part of `ctx.profileSummary()`, so every prompt that uses it sees the notes.
