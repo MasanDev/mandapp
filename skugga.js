@@ -1016,7 +1016,26 @@ async function syncPron() {
 }
 window.SK = { show, countWith, topicCount, startTopic, syncPron, importText: t => importText(t), ready: () => SK_READY,
   // for modules (e.g. the placement test): sentences with native audio, and their audio as a Blob
-  sentences: () => ITEMS.filter(i => i.audio || i.audioPath), whenReady: () => READY, audio: async it => { await ensureAudio(it); return it.audio || null; } };
+  sentences: () => ITEMS.filter(i => i.audio || i.audioPath), whenReady: () => READY, audio: async it => { await ensureAudio(it); return it.audio || null; },
+  results: () => results() };
+// A compact summary of how the learner did in the shadow part, for the teacher (get_results): weakest first.
+async function results() {
+  await READY; const pct = o => o && o.n ? Math.round(o.ok / o.n * 100) : null;
+  const L = await getListenStats(); const byId = new Map(ITEMS.map(i => [i.id, i]));
+  const rows = (obj, label) => Object.entries(obj || {}).map(([k, o]) => ({ [label]: k, answered: o.n, correctPct: pct(o) })).filter(r => r.answered).sort((a, b) => a.correctPct - b.correctPct || b.answered - a.answered);
+  const top = (obj, n) => Object.entries(obj || {}).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, c]) => ({ mixup: k, times: c }));
+  const tp = rows(L.tp, "pair").map(r => Object.assign(r, { pair: pairLabel(r.pair), link: "#tonpar?q=" + r.pair }));
+  const sent = (S, n, keep) => Object.entries(S || {}).filter(([id, c]) => byId.has(id) && keep(c)).sort((a, b) => (b[1].lapses || 0) - (a[1].lapses || 0) || (a[1].g || 9) - (b[1].g || 9)).slice(0, n).map(([id, c]) => ({ zh: byId.get(id).zh, lastGrade: c.g || null, timesForgotten: c.lapses || 0 }));
+  const gradeCount = (S, names) => { const out = {}; for (const c of Object.values(S || {})) if (c.g) out[names[c.g] || c.g] = (out[names[c.g] || c.g] || 0) + 1; return out; };
+  const LSR = await lsSrs(); const now = Date.now();
+  return {
+    tonePairs: { note: "Listening test: hear a two-syllable word, pick both tones. Weakest pairs first.", pairs: tp.slice(0, 20), commonMixups: top(L.tpConf, 6), notTriedYet: 20 - tp.length },
+    singleTones: { note: "Ear training: pick the tone of each syllable.", tones: rows(L.tones, "tone").map(r => Object.assign(r, { tone: r.tone === "5" ? "neutral" : r.tone })), commonMixups: top(L.conf, 5), link: "#hor" },
+    soundContrasts: { note: "Ear training: tell similar syllables apart.", contrasts: rows(L.pairs, "contrast"), link: "#hor" },
+    shadowing: { note: "Self-rated after shadowing a native sentence (Hard / OK / Easy).", sentencesPractised: Object.keys(SRS).length, dueNow: Object.values(SRS).filter(c => c.due <= now).length, lastGrades: gradeCount(SRS, { 1: "hard", 3: "ok", 4: "easy" }), hardest: sent(SRS, 8, c => c.g === 1 || (c.lapses || 0) > 0), link: "#skugga" },
+    listenFirst: { note: "Listening comprehension: hear a sentence, then rate how much you understood (Again / Hard / Good / Easy).", sentencesHeard: Object.keys(LSR).length, lastGrades: gradeCount(LSR, { 1: "again", 2: "hard", 3: "good", 4: "easy" }), hardest: sent(LSR, 8, c => (c.g || 9) <= 2), link: "#lyssna" }
+  };
+}
 $("#fromBank").onclick = () => exportToStudio();
 
 /* ---------- LISTEN FIRST, READ LATER ---------- */
@@ -1173,7 +1192,7 @@ function show(v, qs) {
   const q = qs ? new URLSearchParams(qs).get("q") : null; if (q && v === "ova") setTimeout(() => deepLink(q), 0);
   if (v === "ova" && qs && new URLSearchParams(qs).get("fri")) { PASS.on = false; renderDots(); history.replaceState(null, "", "#ova"); $("#pickBox").open = true; }
   if (v === "bibliotek") { renderLib(); if (!$("#tqList").childNodes.length) tqSearch(); }
-  if (v === "tonpar") renderTonpar(); if (v === "lyssna") lsShow(); else lsEl.pause(); if (v === "stat") renderStats(); if (v === "hor") nextListen();
+  if (v === "tonpar") { renderTonpar(); const q = new URLSearchParams(location.hash.split("?")[1] || "").get("q"); if (/^[1-4][1-5]$/.test(q || "")) { tpSel = q; showPair(q).then(() => { const a = $("#tpArea"); if (a) a.scrollIntoView({ block: "start" }); }); } } if (v === "lyssna") lsShow(); else lsEl.pause(); if (v === "stat") renderStats(); if (v === "hor") nextListen();
   if (v === "skugga") renderHome();
   if (v === "ova") { renderDots(); requestAnimationFrame(() => drawMimic()); }
   if (v !== "ova") stopPlayer();
