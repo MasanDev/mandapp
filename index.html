@@ -1124,10 +1124,10 @@ function renderReview() {
   } else {
     card.append(h("div", { class: "py" }, wordPinyinNode(w), " ", speakBtn(w.hanzi)));
     card.append(h("div", { class: "mean" }, w.sv ? h("div", null, w.sv) : null, h("span", { class: "en" }, w.defs), w.hsk ? h("span", { class: "chip", style: "margin-top:4px" }, "HSK " + w.hsk) : null));
+    card.append(gradeButtons(w));   // right under the meaning, so grading needs no scrolling
     card.append(sentenceBox(w));
     if (w.collocations && w.collocations.length) card.append(h("div", { class: "ctx" }, h("div", { class: "lblrow" }, h("span", null, "Common combinations")), zhText(w.collocations.join(" · "), w.hanzi)));
     if (w.note) card.append(h("div", { class: "note" }, w.note));
-    card.append(gradeButtons(w));
     card.append(h("div", { class: "row", style: "justify-content:center" },
       h("button", { class: "chip", type: "button", onclick: async () => { w.flagged = !w.flagged; await Store.saveWord(w).catch(handleDbError); toast(t(w.flagged ? "Marked for later" : "Mark removed")); renderReview(); } }, w.flagged ? "★ Marked" : "☆ Mark for later"),
       h("button", { class: "chip", type: "button", onclick: async () => { w.shadow = !w.shadow; await Store.saveWord(w).catch(handleDbError); toast(t(w.shadow ? "Will be added to Shadow from Library" : "Removed from Shadow")); renderReview(); } }, w.shadow ? "To shadow ✓" : "Shadow")));
