@@ -227,7 +227,7 @@ Answer only with JSON: {"hanzi":"...","pinyin":"with tone marks","gloss":"short 
     activities: [{ type: "scene", label: "Scene steps", unit: "steps", href: "#scenes", perDay: () => 1, focus: ["speaking", "vocabulary"] }],
     init(c) { ctx = c; load(); }
   });
-  Mandapp.scenes = { list: async () => { await load(); return S; }, create };
+  Mandapp.scenes = { list: async () => { await load(); return S; }, create, ideas: () => IDEAS.slice(), steps: STEPS.length, stepsDone };
 
   const css = document.createElement("style");
   css.textContent = ".scrow{display:flex;align-items:center;gap:10px;text-decoration:none;color:inherit}.scdots{display:inline-flex;gap:4px;flex:none}.scdots i{width:9px;height:9px;border-radius:50%;background:var(--sunk);border:1px solid var(--line)}.scdots i.d{background:var(--good);border-color:var(--good)}"

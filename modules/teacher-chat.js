@@ -224,18 +224,37 @@ How to teach:
   // colours come from the app's theme tokens (--surface/--fg/--accent), so light and dark both work
   css.textContent = ".tcb{font:inherit;font-size:.98rem;box-sizing:border-box;width:fit-content;height:auto;overflow-wrap:anywhere;padding:10px 12px;border-radius:14px;background:var(--surface);color:var(--fg);border:1px solid var(--line);max-width:92%;line-height:1.55;white-space:normal;scroll-margin-bottom:120px}"
     + ".tcb.tcme{align-self:flex-end;background:var(--accent);color:var(--on-accent);border-color:transparent;white-space:pre-wrap}.tcb a{font-weight:600}"
-    + ".tcin{gap:6px;align-items:flex-end;position:sticky;bottom:calc(var(--tabh, 64px) + env(safe-area-inset-bottom, 0px));z-index:5;background:var(--bg);padding:8px 0;margin:0 -2px;box-shadow:0 -10px 12px -6px var(--bg)}";
+    + ".tcin{gap:6px;align-items:flex-end;position:sticky;bottom:calc(var(--tabh, 64px) + env(safe-area-inset-bottom, 0px));z-index:5;background:var(--bg);padding:8px 0;margin:0 -2px;box-shadow:0 -10px 12px -6px var(--bg)}"
+    + ".tfab{position:fixed;z-index:19;right:calc(14px + env(safe-area-inset-right, 0px));bottom:calc(76px + env(safe-area-inset-bottom, 0px));display:flex;align-items:center;gap:7px;height:50px;min-width:50px;box-sizing:border-box;padding:0 3px;border-radius:999px;background:var(--surface);color:var(--seal);border:2px solid var(--seal);box-shadow:0 6px 16px -6px rgba(10,20,40,.45);text-decoration:none;font-weight:600;font-size:.88rem}"
+    + ".tfab i{font-style:normal;font-family:var(--han);font-weight:700;font-size:1.35rem;width:40px;height:40px;display:grid;place-items:center;flex:none}"
+    + ".tfab.tip{background:var(--seal);color:#fff;padding-right:16px}.tfab.tip i{background:#fff;color:var(--seal);border-radius:50%;width:38px;height:38px;font-size:1.15rem}"
+    + "@media (min-width:600px){.tfab{right:calc(50% - 280px + 14px)}}"
+    + "body:has(.tfab:not([hidden])) .app{padding-bottom:calc(144px + env(safe-area-inset-bottom, 0px))}";
   document.head.append(css);
+
+  /* The teacher lives in a round button in the bottom-right corner (not a tab, so it never looks selected). It grows into
+     a "New tip" label while the teacher's comment on Home is unread; then it opens Home, otherwise the chat. Hidden in the
+     chat itself and in full-screen exercises. */
+  let fab = null;
+  function updateFab() {
+    if (!fab) { fab = document.createElement("a"); fab.className = "tfab"; fab.setAttribute("aria-label", t("Teacher")); document.body.append(fab); }
+    const v = location.hash.slice(1).split("?")[0] || "hem";
+    const tip = !!(Mandapp.teacherNote && Mandapp.teacherNote.hasNew()) && v !== "hem";
+    fab.hidden = v === "teacher" || document.body.classList.contains("focus");
+    fab.href = tip ? "#hem" : "#teacher"; fab.classList.toggle("tip", tip);
+    const i = document.createElement("i"); i.textContent = "师";
+    fab.replaceChildren(i); if (tip) fab.append(document.createTextNode(t("New tip")));
+  }
+  ["hashchange", "teachernote", "langchange"].forEach(e => window.addEventListener(e, () => setTimeout(updateFab, 0)));
 
   Mandapp.modules.register({
     id: "chat",
-    tab: { label: "Teacher", icon: "师", order: 7, view: "teacher", highlight: true },
     views: [{ id: "teacher", title: "Teacher", render(host, qs, c) { ctx = c; el = host; host.classList.add("stack"); draw(); } }],
-    init(c) { ctx = c; }
+    init(c) { ctx = c; updateFab(); }
   });
 
   I18N.add("zh", {
-    "Teacher": "老师", "Your teacher": "你的老师", "Ask your teacher…": "问问老师…", "Send": "发送", "New conversation": "新对话", "Thinking…": "思考中…",
+    "Teacher": "老师", "New tip": "新提示", "Your teacher": "你的老师", "Ask your teacher…": "问问老师…", "Send": "发送", "New conversation": "新对话", "Thinking…": "思考中…",
     "Ask anything about Chinese or your studies. The teacher can see your level, your words and what you have practised. Changes, like adding words, only happen when you approve them.": "可以问任何关于中文或学习的问题。老师能看到你的水平、你的词和你练习过的内容。添加词语等修改只有在你同意后才会进行。",
     "Suggested change": "建议的修改", "Approved": "已同意", "Done": "已完成", "Declined": "已拒绝", "Undone": "已撤销", "Could not be done": "无法完成", "Approve": "同意", "Decline": "拒绝", "Undo": "撤销",
     "Approve or decline the suggested change first": "请先同意或拒绝建议的修改", "Could not undo: {e}": "无法撤销：{e}",

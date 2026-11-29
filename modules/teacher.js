@@ -7,7 +7,7 @@
   const KEY = "mandapp-teacher-v1";
   let ctx = null, busy = false;
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || "null") || {}; } catch { return {}; } };
-  const save = d => { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch { } };
+  const save = d => { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch { } window.dispatchEvent(new Event("teachernote")); };
   // a fingerprint of everything done so far: a new comment is only worth writing if it changed
   function signature() { const all = Mandapp.activity.all(); let n = 0; for (const v of Object.values(all)) for (const x of Object.values(v)) n += x; return Object.keys(all).length + ":" + n; }
 
@@ -52,6 +52,8 @@ Answer only with JSON: {"comment":"...","link":"one of: ova, lyssna, tonpar, amn
       d.link && LINKS[d.link] ? h("a", { class: "btn", href: "#" + d.link, style: "text-decoration:none;text-align:center;align-self:flex-start", onclick: () => save(Object.assign(load(), { seen: true })) }, t(LINKS[d.link]) + " ›") : null));
   }
 
+  // the corner teacher button (teacher-chat.js) shows "New tip" while a comment is unread
+  Mandapp.teacherNote = { hasNew: () => { const d = load(); return !!(d.text && !d.seen); } };
   Mandapp.modules.register({ id: "teacher", home: { order: 0, render: home }, init(c) { ctx = c; setTimeout(maybeWrite, 1500); } });
   I18N.add("zh", { "From your teacher": "老师的话" });
 })();

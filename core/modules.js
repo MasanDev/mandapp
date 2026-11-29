@@ -39,7 +39,6 @@
       bar.replaceChildren(...M.tabs().map(m => {
         const a = document.createElement("a"); a.href = "#" + (m.tab.view || m.id); a.dataset.v = m.id;
         const i = document.createElement("i"); i.textContent = m.tab.icon || "·"; a.append(i, document.createTextNode(window.t ? t(m.tab.label) : m.tab.label));
-        if (m.tab.highlight) a.classList.add("hl");
         if (m.tab.badgeId) { const b = document.createElement("span"); b.className = "badge"; b.id = m.tab.badgeId; b.hidden = true; a.append(b); }
         return a;
       }));
