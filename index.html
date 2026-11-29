@@ -254,6 +254,10 @@ canvas{width:100%;display:block;background:var(--surface);border:1px solid var(-
 .tpgrid .hd{display:grid;place-items:center;color:var(--muted);font:600 .72rem var(--mono)}
 .tpgrid button{border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:8px 0;line-height:1.15}
 .tpgrid button b{display:block;font:600 .9rem var(--mono)}
+.tpgrid button small{display:block}.tpgrid button small.mono{font-size:.68rem;color:var(--muted)}
+.tn{display:inline-flex;vertical-align:middle}.tn svg{display:block}.tnpair{display:inline-flex;gap:1px;justify-content:center}
+.toneopts button{display:flex;flex-direction:column;align-items:center;gap:0;line-height:1.1}.toneopts button small{font-size:.68rem;color:var(--muted)}
+.toneopts button.sel .tn,.toneopts button.sel small{color:var(--on-accent)}
 .tpgrid button small{color:var(--muted);font-size:.66rem}
 .tpgrid button.sel{outline:2px solid var(--accent);outline-offset:1px}
 

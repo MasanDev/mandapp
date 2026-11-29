@@ -74,7 +74,7 @@ I18N.add("zh", {
   // tone pairs, ear training, library
   "All 20 tone pairs with real recordings of common words. Tap a pair to listen, shadow or take a listening test. The colour shows how sure you are (speaking and hearing).": "全部 20 种声调组合，配有常用词的真人录音。点一个组合来听、跟读或做听力测试。颜色表示你的熟练程度（说和听）。",
   "Listening test: mixed tone pairs": "听力测试：混合声调组合", "Recordings: Yue Tan via": "录音：Yue Tan，来自", ", CC BY-SA. Pairs follow the written tone; 3+3 is pronounced 2+3.": "，CC BY-SA。组合按书面声调排列；3+3 读作 2+3。",
-  "Tone pair {k}": "声调组合 {k}", "(pronounced 2+3)": "（读作 2+3）", "Listening test for the pair": "这个组合的听力测试",
+  "Tone pair {k}": "声调组合 {k}", "Tone {n}": "第{n}声", "(pronounced 2+3)": "（读作 2+3）", "Listening test for the pair": "这个组合的听力测试",
   "{n} word in the library": "素材库中有 {n} 个词", "{n} words in the library": "素材库中有 {n} 个词", "Shadow all": "全部跟读",
   "Mixed tone pairs": "混合声调组合", "{a}/{b} correct": "答对 {a}/{b}", "▶ Listen again": "▶ 再听一遍", "▶ Listen": "▶ 听",
   "First syllable": "第一个音节", "Second syllable": "第二个音节", "Check": "检查", "Choose both tones": "请选择两个声调",
