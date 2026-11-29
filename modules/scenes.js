@@ -1,0 +1,254 @@
+/* Scenes: learning in small, real situations ("pocket learning"). The learner names a situation (a restaurant, a game of
+   mahjong, a taxi ride), Claude builds a short intensive course for it: key words, phrases you say and hear, customs, a
+   dialogue and a tip for trying it for real. Four steps (learn, customs, listen and speak, check yourself), then the scene
+   is "handled" and joins the collection. Words go into the normal word bank (FSRS) and phrases/dialogue lines into the
+   shadow library, like everything else in the app. Stored in IndexedDB (kv "scenes-v1"). */
+(function () {
+  "use strict";
+  const t = (s, v) => window.t(s, v);
+  const KEY = "scenes-v1";
+  const STEPS = [["learn", "Learn the words and phrases"], ["customs", "Know the customs"], ["dialogue", "Listen and speak"], ["quiz", "Check yourself"]];
+  const IDEAS = ["Order food in a restaurant", "Take a taxi", "Play a game of mahjong", "Shop at a market and bargain", "Check in at a hotel", "Introduce yourself at a dinner", "See a doctor", "Buy a train ticket", "Sing at KTV", "Ask for directions"];
+  let ctx = null, S = [], loaded = null, busy = false;
+  const load = () => loaded || (loaded = ctx.kv.get(KEY).then(v => { S = Array.isArray(v) ? v : []; }).catch(() => { S = []; }));
+  const save = () => ctx.kv.set(KEY, S).catch(e => console.warn("scenes save", e));
+  const byId = id => S.find(s => s.id === id);
+  const stepsDone = s => STEPS.filter(([k]) => s.steps && s.steps[k]).length;
+  const str = (x, n) => String(x == null ? "" : x).slice(0, n || 400);
+
+  /* ---------- generation ---------- */
+  async function generate(situation) {
+    await ctx.loadDict().catch(() => { });
+    const mine = ctx.words().map(w => w.hanzi).slice(0, 300);
+    const j = await ctx.claude(
+`A Mandarin learner wants to handle one real-life situation, as a small intensive "scene": «${situation}». ${ctx.profileSummary()}.
+Build a short course that makes them able to get through this situation for real. Pitch it at their level; it is fine to be a bit above it for the words that the situation needs.
+- title: short English name; zh: short Chinese name; goal: one sentence, what they will be able to do.
+- words: the 12 most useful words for this situation that they probably do not know yet${mine.length ? " (they already have: " + mine.join("、") + ")" : ""}; note = short tip in ${ctx.explainIn()} or empty.
+- phrases: 10 phrases, a mix of what the learner will say (role "say") and what they will hear from others (role "hear"), in the order the situation usually goes.
+- customs: 3 or 4 cultural norms or practical customs for this situation in China (short title, 1–3 sentences in ${ctx.explainIn()}).
+- dialogue: a realistic dialogue of 8–10 lines, A = the learner, B = the other person (several B speakers are fine), using the words and phrases.
+- realLife: one concrete suggestion for trying this situation for real (or as close as possible), in ${ctx.explainIn()}.
+Answer only with JSON: {"title":"...","zh":"...","goal":"...","words":[{"hanzi":"...","pinyin":"with tone marks","gloss":"short English meaning","note":"..."}],"phrases":[{"zh":"...","pinyin":"with tone marks","sv":"English","role":"say"}],"customs":[{"title":"...","text":"..."}],"dialogue":[{"who":"A","zh":"...","sv":"English"}],"realLife":"..."}`, { modelTier: "default" });
+    const words = (Array.isArray(j && j.words) ? j.words : []).filter(x => x && x.hanzi).slice(0, 16).map(x => ({ hanzi: str(x.hanzi, 12).trim(), pinyin: str(x.pinyin, 60), sv: str(x.gloss || x.sv, 120), note: str(x.note, 200) }));
+    if (!words.length) throw { code: "invalid_json" };
+    return {
+      id: "sc" + Date.now().toString(36), situation: str(situation, 200), title: str(j.title, 60) || str(situation, 60), zh: str(j.zh, 30), goal: str(j.goal, 200), created: Mandapp.activity.day(), status: "active",
+      words, phrases: (Array.isArray(j.phrases) ? j.phrases : []).filter(x => x && x.zh).slice(0, 14).map(x => ({ zh: str(x.zh, 80), pinyin: str(x.pinyin, 160), sv: str(x.sv, 160), role: x.role === "hear" ? "hear" : "say" })),
+      customs: (Array.isArray(j.customs) ? j.customs : []).filter(x => x && x.text).slice(0, 5).map(x => ({ title: str(x.title, 80), text: str(x.text, 500) })),
+      dialogue: (Array.isArray(j.dialogue) ? j.dialogue : []).filter(x => x && x.zh).slice(0, 14).map(x => ({ who: x.who === "A" ? "A" : "B", zh: str(x.zh, 120), sv: str(x.sv, 200) })),
+      realLife: str(j.realLife, 300), steps: {}, quizBest: null
+    };
+  }
+  async function create(situation) { await load(); const s = await generate(situation); S.unshift(s); await save(); return s; }
+
+  async function regenWord(s, i) {
+    const old = s.words[i]; const avoid = s.words.map(w => w.hanzi).concat(ctx.words().map(w => w.hanzi).slice(0, 300));
+    const j = await ctx.claude(`A Mandarin learner is preparing for this situation: «${s.situation}». ${ctx.profileSummary()}.
+Give 1 other useful word for it that they probably do not know, none of: ${avoid.join("、")}.
+Answer only with JSON: {"hanzi":"...","pinyin":"with tone marks","gloss":"short English meaning","note":"short tip in ${ctx.explainIn()}, or empty"}`, { modelTier: "quick" });
+    if (!j || !j.hanzi) throw { code: "invalid_json" };
+    s.words[i] = { hanzi: str(j.hanzi, 12).trim(), pinyin: str(j.pinyin, 60), sv: str(j.gloss, 120), note: str(j.note, 200) }; await save(); return old;
+  }
+
+  /* ---------- saving into the rest of the app ---------- */
+  async function addAll(s) {
+    let words = 0;
+    for (const w of s.words) if (!ctx.hasWord(w.hanzi)) { await ctx.addWord(w.hanzi, { sv: w.sv, source: "scene: " + s.title, pinyinMarked: w.pinyin }); words++; }
+    // phrases and dialogue lines go into the shadow library (needs dictionary pinyin per character)
+    await ctx.loadDict().catch(() => { });
+    const items = []; const seen = new Set();
+    for (const x of s.phrases.concat(s.dialogue)) { if (seen.has(x.zh)) continue; seen.add(x.zh); const p = ctx.sentencePinyin ? ctx.sentencePinyin(x.zh) : null; if (p) items.push({ zh: x.zh, pinyin: p, sv: x.sv }); }
+    const sk = ctx.SK && ctx.SK(); if (sk && sk.importText && items.length) await sk.importText(JSON.stringify({ app: "mandapp-studio-import", version: 1, items }));
+    return { words, phrases: items.length };
+  }
+  async function markStep(s, k) { if (s.steps[k]) return; s.steps[k] = Mandapp.activity.day(); Mandapp.activity.record("scene"); await save(); }
+
+  /* ---------- views ---------- */
+  function overlaps(s) {
+    const mine = new Set(s.words.map(w => w.hanzi)); const out = [];
+    for (const o of S) { if (o === s) continue; const n = o.words.filter(w => mine.has(w.hanzi)).length; if (n) out.push(t("{n} with {s}", { n, s: o.title })); }
+    return out;
+  }
+  function dots(c, s) { return c.h("span", { class: "scdots", "aria-label": t("{a} of {b} steps", { a: stepsDone(s), b: STEPS.length }) }, STEPS.map(([k]) => c.h("i", { class: s.steps && s.steps[k] ? "d" : "" }))); }
+
+  async function listView(el, qs, c) {
+    ctx = c; await load(); const h = c.h; el.classList.add("stack");
+    const active = S.filter(s => s.status !== "done"), done = S.filter(s => s.status === "done");
+    const input = h("textarea", { rows: 2, placeholder: t("e.g. order food in a Sichuan restaurant with friends"), "data-noi18n": "" });
+    if (qs) { const q = new URLSearchParams(qs).get("new"); if (q) input.value = q; }
+    const note = h("div", { class: "note" });
+    const go = async () => {
+      const v = input.value.trim(); if (!v) { note.textContent = t("Write a situation first."); return; }
+      if (!c.hasClaude()) { note.textContent = c.sampleMsg({ code: "no_key" }); return; }
+      if (busy) return; busy = true; btn.disabled = true; note.textContent = t("Claude is building your scene… (up to a minute)");
+      try { const s = await create(v); location.hash = "scene?q=" + s.id; } catch (e) { note.textContent = c.sampleMsg(e); } finally { busy = false; btn.disabled = false; }
+    };
+    const btn = h("button", { class: "btn primary", type: "button", onclick: go }, "Build the scene");
+    el.replaceChildren(...[
+      h("div", { class: "note" }, "Learn Chinese one real situation at a time. Each scene is a short, intensive course; when you finish it, go and try it for real. Scenes soon start to overlap."),
+      h("div", { class: "card stack" },
+        h("label", { class: "lbl" }, "New scene: which situation do you want to handle?"), input,
+        h("div", { class: "row", style: "flex-wrap:wrap;gap:6px" }, IDEAS.filter(x => !S.some(s => s.situation === t(x))).slice(0, 6).map(x => h("button", { class: "chip", type: "button", onclick: () => { input.value = t(x); } }, x))),
+        h("div", { class: "row" }, btn), note),
+      active.length ? h("div", { class: "lbl" }, "In progress") : null,
+      ...active.map(s => h("a", { class: "card scrow", href: "#scene?q=" + s.id },
+        h("div", { style: "min-width:0;flex:1" }, h("b", { "data-noi18n": "" }, s.title), " ", h("span", { class: "zh muted", "data-noi18n": "" }, s.zh), h("div", { class: "note", "data-noi18n": "" }, s.goal)),
+        dots(c, s))),
+      done.length ? h("div", { class: "lbl" }, t("Situations you can handle ({n})", { n: done.length })) : null,
+      done.length ? h("div", { class: "card", style: "padding:4px 14px" }, done.map(s => { const ov = overlaps(s); return h("a", { class: "scrow hrow", href: "#scene?q=" + s.id, style: "padding:10px 0" },
+        h("div", { style: "min-width:0;flex:1" }, h("span", null, "✓ "), h("b", { "data-noi18n": "" }, s.title), " ", h("span", { class: "zh muted", "data-noi18n": "" }, s.zh),
+          h("div", { class: "note" }, (s.realLife && s.triedForReal ? t("Tried for real") + " · " : "") + (ov.length ? t("Shares words:") + " " + ov.join(", ") : t("{n} words", { n: s.words.length })))),
+        h("span", { class: "muted" }, "›")); })) : null,
+      h("a", { href: "#amne", class: "note", style: "align-self:center" }, "Quick topic: words, a dialogue or a text for anything")
+    ].filter(Boolean));
+  }
+
+  async function sceneView(el, qs, c) {
+    ctx = c; await load(); const h = c.h; el.classList.add("stack");
+    const id = new URLSearchParams(qs || "").get("q"); const s = byId(id);
+    if (!s) { el.replaceChildren(h("div", { class: "card note" }, "This scene was not found."), h("a", { class: "btn", href: "#scenes" }, "‹ " + t("Scenes"))); return; }
+    const redraw = () => sceneView(el, qs, c);
+    const head = h("div", { class: "card stack", style: "gap:6px" },
+      h("div", { class: "row", style: "justify-content:space-between;align-items:baseline" }, h("b", { style: "font-size:1.15rem", "data-noi18n": "" }, s.title), dots(c, s)),
+      s.zh ? h("div", { class: "zh", style: "font-size:1.3rem", "data-noi18n": "" }, s.zh) : null,
+      h("div", { class: "note", "data-noi18n": "" }, s.goal),
+      s.status === "done" ? h("div", { class: "ok" }, t("You can handle this situation.")) : null);
+    const step = (k, n, label, body, doneLabel) => {
+      const ok = !!(s.steps && s.steps[k]);
+      const d = h("details", { class: "card scstep", open: !ok && STEPS.findIndex(([x]) => !(s.steps && s.steps[x])) === n ? true : null },
+        h("summary", null, h("span", { class: "scn" + (ok ? " d" : "") }, ok ? "✓" : String(n + 1)), " ", h("b", null, t(label))));
+      d.append(...body.filter(Boolean));
+      if (doneLabel && !ok) d.append(h("button", { class: "btn", type: "button", style: "margin-top:8px", onclick: async () => { await markStep(s, k); redraw(); } }, doneLabel));
+      return d;
+    };
+    // 1 words and phrases
+    const wordRows = s.words.map((w, i) => {
+      const has = c.hasWord(w.hanzi); const e = c.bestEntry ? c.bestEntry(w.hanzi) : null;
+      return h("div", { class: "wrow" },
+        h("div", { style: "min-width:0" }, h("div", { class: "w" }, h("span", { class: "hz zh", role: "button", tabindex: "0", title: t("Read aloud"), "data-noi18n": "", onclick: () => c.speak(w.hanzi) }, w.hanzi), " ", e ? c.pinyinNode(e.p, "p") : h("span", { class: "p" }, w.pinyin)), h("small", { "data-noi18n": "" }, w.sv + (w.note ? " · " + w.note : ""))),
+        h("button", { class: "ib" + (has ? " done" : ""), type: "button", disabled: has || null, "aria-label": t("Add {w} to the word bank", { w: w.hanzi }), onclick: async () => { await c.addWord(w.hanzi, { sv: w.sv, source: "scene: " + s.title, pinyinMarked: w.pinyin }); redraw(); } }, has ? "✓" : "+"),
+        h("button", { class: "ib", type: "button", "aria-label": t("Replace {w} with another word", { w: w.hanzi }), onclick: async ev => { ev.currentTarget.disabled = true; try { await regenWord(s, i); } catch (e) { c.toast(c.sampleMsg(e)); } redraw(); } }, "↻"));
+    });
+    const phraseRows = s.phrases.map(p => h("div", { class: "wrow" },
+      h("div", { style: "min-width:0" }, h("div", { class: "lbl" }, p.role === "hear" ? "You hear" : "You say"), h("div", { "data-noi18n": "" }, c.zhText(p.zh)), h("small", { "data-noi18n": "" }, p.sv)),
+      h("button", { class: "ib", type: "button", "aria-label": t("Read aloud"), onclick: () => c.speak(p.zh) }, "▶")));
+    const nNative = (() => { const sk = c.SK && c.SK(); return sk && sk.topicCount ? sk.topicCount(s.words.map(w => w.hanzi)) : 0; })();
+    const learn = step("learn", 0, STEPS[0][1], [
+      h("div", { class: "lbl", style: "margin-top:6px" }, t("Words ({n})", { n: s.words.length })), h("div", null, wordRows),
+      h("div", { class: "lbl", style: "margin-top:10px" }, t("Phrases ({n})", { n: s.phrases.length })), h("div", null, phraseRows),
+      h("div", { class: "row", style: "margin-top:8px;flex-wrap:wrap" },
+        h("button", { class: "btn primary", type: "button", onclick: async ev => { ev.currentTarget.disabled = true; const r = await addAll(s); c.toast(t("Added {a} words to Review and {b} phrases to the shadow library", { a: r.words, b: r.phrases })); await markStep(s, "learn"); redraw(); } }, s.steps.learn ? "Add any new ones again" : "Add all to Review and Shadow"),
+        h("a", { class: "btn", href: "#repetera", style: "text-decoration:none" }, "Review")),
+      h("div", { class: "note" }, "Tap a word to hear it. The words become cards in Review; phrases and dialogue lines go to the shadow library.")]);
+    // 2 customs
+    const customs = step("customs", 1, STEPS[1][1], s.customs.map(x => h("div", { class: "ctx", style: "margin-top:6px" }, h("b", { "data-noi18n": "" }, x.title), h("div", { class: "small", "data-noi18n": "" }, x.text))), t("Got it"));
+    // 3 dialogue: listen, then role-play with your own lines hidden
+    let hide = false; const lines = h("div");
+    const drawLines = () => lines.replaceChildren(...s.dialogue.map(d => h("div", { class: "wrow" },
+      h("div", { style: "min-width:0" }, h("div", { class: "lbl" }, d.who === "A" ? "You" : "The other person"),
+        d.who === "A" && hide ? h("details", null, h("summary", { class: "small" }, "Say it, then check"), h("div", { "data-noi18n": "" }, c.zhText(d.zh)), h("small", { "data-noi18n": "" }, d.sv)) : h("div", null, h("div", { "data-noi18n": "" }, c.zhText(d.zh)), h("small", { "data-noi18n": "" }, d.sv))),
+      h("button", { class: "ib", type: "button", "aria-label": t("Read aloud"), onclick: () => c.speak(d.zh) }, "▶"))));
+    drawLines();
+    const playAll = async ev => { const b = ev.currentTarget; b.disabled = true; for (const d of s.dialogue) { if (!(hide && d.who === "A")) await c.speak(d.zh); await new Promise(r => setTimeout(r, hide && d.who === "A" ? 3500 : 400)); } b.disabled = false; };
+    const dialogue = step("dialogue", 2, STEPS[2][1], [
+      h("div", { class: "row", style: "margin:6px 0;flex-wrap:wrap" }, h("button", { class: "btn", type: "button", onclick: playAll }, "▶ Play the dialogue"),
+        h("button", { class: "chip", type: "button", onclick: ev => { hide = !hide; ev.currentTarget.classList.toggle("on", hide); drawLines(); } }, "Role-play: hide my lines")),
+      lines,
+      h("div", { class: "note" }, "In role-play your lines are hidden and the player pauses so you can say them."),
+      nNative ? h("button", { class: "btn block", type: "button", style: "margin-top:6px", onclick: () => c.SK().startTopic(s.words.map(w => w.hanzi), s.title) }, t("Shadow {n} native sentences with these words", { n: Math.min(15, nNative) })) : null], t("I practised the dialogue"));
+    // 4 quiz
+    const quizBox = h("div", { class: "stack", id: "scQuiz", style: "margin-top:6px" });
+    const quiz = step("quiz", 3, STEPS[3][1], [h("div", { class: "note" }, t("Ten quick questions on the words and phrases. 8 right completes the step.") + (s.quizBest != null ? " " + t("Best so far: {n}/10", { n: s.quizBest }) : "")), quizBox,
+      h("button", { class: "btn primary", type: "button", onclick: () => runQuiz(c, s, quizBox, redraw) }, s.quizBest != null ? "Try again" : "Start")]);
+    // finish
+    const all = stepsDone(s) === STEPS.length;
+    const finish = h("div", { class: "card stack" },
+      s.status === "done"
+        ? [h("b", null, "Now try it for real"), s.realLife ? h("div", { "data-noi18n": "" }, s.realLife) : null,
+          s.triedForReal ? h("div", { class: "ok" }, t("Tried for real on {d}", { d: s.triedForReal })) : h("button", { class: "btn", type: "button", onclick: async () => { s.triedForReal = Mandapp.activity.day(); await save(); redraw(); } }, "I tried it for real")]
+        : [h("b", null, "Finish the scene"), h("div", { class: "note" }, all ? "All steps are done. Can you handle this situation now?" : t("Do the steps above first ({a} of {b} done).", { a: stepsDone(s), b: STEPS.length })),
+          h("button", { class: "btn primary", type: "button", disabled: !all || null, onclick: async () => { s.status = "done"; s.doneDate = Mandapp.activity.day(); await save(); c.toast(t("Scene done: {s}", { s: s.title })); redraw(); } }, "I can handle this")]);
+    el.replaceChildren(...[head, learn, customs, dialogue, quiz, finish,
+      h("div", { class: "row", style: "justify-content:space-between" }, h("a", { class: "btn", href: "#scenes", style: "text-decoration:none" }, "‹ " + t("Scenes")),
+        h("a", { class: "note", href: "#amne?q=" + encodeURIComponent(s.situation) }, "Read a text about it"),
+        h("button", { class: "btn ghost", type: "button", onclick: async e => { if (!e.currentTarget.dataset.arm) { e.currentTarget.dataset.arm = 1; e.currentTarget.textContent = t("Tap again to delete"); return; } S = S.filter(x => x !== s); await save(); location.hash = "scenes"; } }, "Delete"))].filter(Boolean));
+  }
+
+  function runQuiz(c, s, box, done) {
+    const h = c.h; const pool = s.words.map(w => ({ zh: w.hanzi, ans: w.sv })).concat(s.phrases.map(p => ({ zh: p.zh, ans: p.sv, hear: p.role === "hear" }))).filter(x => x.ans);
+    if (pool.length < 4) { box.replaceChildren(h("div", { class: "note" }, "Not enough material for a quiz.")); return; }
+    const qs = pool.slice().sort(() => Math.random() - 0.5).slice(0, 10); let i = 0, right = 0;
+    const next = () => {
+      if (i >= qs.length) {
+        const best = Math.max(s.quizBest || 0, right); s.quizBest = best; save();
+        box.replaceChildren(h("div", { class: right >= 8 ? "ok" : "bad" }, t("{a} of {b} right", { a: right, b: qs.length }) + (right >= 8 ? " · " + t("Step done!") : " · " + t("Review the words and try again."))));
+        if (right >= 8) markStep(s, "quiz").then(done); return;
+      }
+      const q = qs[i]; const opts = [q.ans].concat(pool.filter(x => x.ans !== q.ans).sort(() => Math.random() - 0.5).slice(0, 3).map(x => x.ans)).sort(() => Math.random() - 0.5);
+      const grid = h("div", { class: "stack", style: "gap:6px" });
+      opts.forEach(o => grid.append(h("button", { class: "btn", type: "button", style: "text-align:left", "data-noi18n": "", onclick: ev => {
+        if (grid.dataset.done) return; grid.dataset.done = 1; const ok = o === q.ans; if (ok) right++;
+        [...grid.children].forEach(b => { if (b.textContent === q.ans) b.style.borderColor = "var(--good)"; });
+        if (!ok) ev.currentTarget.style.borderColor = "var(--bad)";
+        setTimeout(() => { i++; next(); }, ok ? 600 : 1400);
+      } }, o)));
+      box.replaceChildren(h("div", { class: "progress" }, h("span", null, t("Question {a} of {b}", { a: i + 1, b: qs.length })), h("span", null, t("{n} right", { n: right }))),
+        h("div", { class: "row", style: "align-items:center" }, h("span", { class: "zh", style: "font-size:1.5rem", "data-noi18n": "" }, q.zh), h("button", { class: "ib", type: "button", "aria-label": t("Read aloud"), onclick: () => c.speak(q.zh) }, "▶")),
+        h("div", { class: "note" }, q.hear ? "Someone says this to you. What does it mean?" : "What does it mean?"), grid);
+      if (q.hear) c.speak(q.zh);
+    };
+    next();
+  }
+
+  function home(el, c) {
+    ctx = c; if (!loaded) { load().then(() => c.refreshHome && S.some(s => s.status !== "done") && c.refreshHome()); return false; }
+    const s = S.find(x => x.status !== "done"); if (!s) return false; const h = c.h;
+    el.append(h("a", { class: "card scrow", href: "#scene?q=" + s.id, style: "text-decoration:none;color:inherit" },
+      h("div", { style: "min-width:0;flex:1" }, h("div", { class: "lbl" }, "Your scene"), h("b", { "data-noi18n": "" }, s.title), " ", h("span", { class: "zh muted", "data-noi18n": "" }, s.zh),
+        h("div", { class: "note" }, t("{a} of {b} steps", { a: stepsDone(s), b: STEPS.length }))), dots(c, s), h("span", { class: "muted" }, "›")));
+  }
+
+  /* ---------- teacher tools ---------- */
+  if (Mandapp.teacherTools) {
+    Mandapp.teacherTools.register({ name: "get_scenes", status: "Looking at your scenes…", description: "The learner's scenes (small intensive courses for one real-life situation, e.g. a restaurant or a game of mahjong): title, status (active or done), which of the 4 steps are done, quiz score, whether they tried it for real, and the scene's words. Use it to suggest the next scene, ideally one that overlaps with finished ones. Link a scene as #scene?q=<id>.", input_schema: { type: "object", properties: {}, additionalProperties: false },
+      run: async (i, c) => { ctx = ctx || c; await load(); return { scenes: S.map(s => ({ id: s.id, title: s.title, zh: s.zh, situation: s.situation, status: s.status, created: s.created, done: s.doneDate || null, stepsDone: STEPS.filter(([k]) => s.steps[k]).map(([k]) => k), quizBest: s.quizBest, triedForReal: s.triedForReal || null, words: s.words.map(w => w.hanzi), link: "#scene?q=" + s.id })), ideasNotStarted: IDEAS.filter(x => !S.some(s => s.situation === x)) }; } });
+    Mandapp.teacherTools.register({ name: "create_scene", write: true, description: "Create a new scene for a real-life situation the learner wants to handle (builds a short course with words, phrases, customs and a dialogue; takes up to a minute). Requires approval.", input_schema: { type: "object", properties: { situation: { type: "string", description: "the situation in a short sentence, in English" } }, required: ["situation"], additionalProperties: false },
+      describe: i => t("Create a new scene: {s}", { s: str(i.situation, 120) }),
+      async apply(i, c) { ctx = ctx || c; const s = await create(str(i.situation, 200)); c.refreshHome && c.refreshHome(); return { result: { created: s.title, link: "#scene?q=" + s.id }, undo: { id: s.id } }; },
+      async revert(u) { await load(); S = S.filter(s => s.id !== (u && u.id)); await save(); } });
+  }
+
+  Mandapp.modules.register({
+    id: "scenes",
+    tab: { label: "Scenes", icon: "场", order: 20 },
+    views: [{ id: "scenes", title: "Scenes", render: listView }, { id: "scene", title: "Scene", tab: "scenes", render: sceneView }],
+    home: { order: 1.5, render: home },
+    activities: [{ type: "scene", label: "Scene steps", unit: "steps", href: "#scenes", perDay: () => 1, focus: ["speaking", "vocabulary"] }],
+    init(c) { ctx = c; load(); }
+  });
+  Mandapp.scenes = { list: async () => { await load(); return S; }, create };
+
+  const css = document.createElement("style");
+  css.textContent = ".scrow{display:flex;align-items:center;gap:10px;text-decoration:none;color:inherit}.scdots{display:inline-flex;gap:4px;flex:none}.scdots i{width:9px;height:9px;border-radius:50%;background:var(--sunk);border:1px solid var(--line)}.scdots i.d{background:var(--good);border-color:var(--good)}"
+    + ".scstep summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px}.scstep summary::-webkit-details-marker{display:none}.scn{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font:600 .8rem var(--mono);flex:none}.scn.d{background:var(--good);color:#fff}";
+  document.head.append(css);
+
+  I18N.add("zh", {
+    "Scenes": "场景", "Scene": "场景", "Your scene": "你的场景", "Scene steps": "场景步骤", "steps": "步",
+    "Learn the words and phrases": "学词语和句子", "Know the customs": "了解习俗", "Listen and speak": "听和说", "Check yourself": "自测",
+    "Order food in a restaurant": "在饭馆点菜", "Take a taxi": "打车", "Play a game of mahjong": "打一局麻将", "Shop at a market and bargain": "在市场买东西、讲价", "Check in at a hotel": "在酒店办入住", "Introduce yourself at a dinner": "在饭局上自我介绍", "See a doctor": "看医生", "Buy a train ticket": "买火车票", "Sing at KTV": "去KTV唱歌", "Ask for directions": "问路",
+    "e.g. order food in a Sichuan restaurant with friends": "例如：和朋友在川菜馆点菜", "Write a situation first.": "请先写一个场景。", "Claude is building your scene… (up to a minute)": "Claude 正在为你准备场景…（最多一分钟）", "Build the scene": "生成场景",
+    "Learn Chinese one real situation at a time. Each scene is a short, intensive course; when you finish it, go and try it for real. Scenes soon start to overlap.": "一次学会一个真实场景。每个场景都是一个短而密集的小课程；学完就去现实里试一试。场景之间很快就会有重叠。",
+    "New scene: which situation do you want to handle?": "新场景：你想应付哪个场景？", "In progress": "进行中", "Situations you can handle ({n})": "你能应付的场景（{n}）", "Tried for real": "已实际试过", "Shares words:": "共同词语：", "{n} with {s}": "与{s}共 {n} 个", "{n} words": "{n} 个词",
+    "Quick topic: words, a dialogue or a text for anything": "快速主题：任何话题的词语、对话或短文", "This scene was not found.": "找不到这个场景。", "You can handle this situation.": "你能应付这个场景了。",
+    "Words ({n})": "词语（{n}）", "Phrases ({n})": "句子（{n}）", "You hear": "你会听到", "You say": "你说", "Add all to Review and Shadow": "全部加入复习和跟读", "Add any new ones again": "再加入新的", "Tap a word to hear it. The words become cards in Review; phrases and dialogue lines go to the shadow library.": "点词语可以听发音。词语会成为复习卡片；句子和对话会加入跟读素材库。",
+    "Added {a} words to Review and {b} phrases to the shadow library": "已把 {a} 个词加入复习，{b} 个句子加入跟读素材库", "Got it": "明白了", "The other person": "对方", "You": "你", "Say it, then check": "先说，再看", "▶ Play the dialogue": "▶ 播放对话", "Role-play: hide my lines": "角色扮演：隐藏我的台词",
+    "In role-play your lines are hidden and the player pauses so you can say them.": "角色扮演时你的台词会被隐藏，播放会暂停让你说出来。", "Shadow {n} native sentences with these words": "跟读 {n} 个含这些词的母语句子", "I practised the dialogue": "我练过这段对话了",
+    "Ten quick questions on the words and phrases. 8 right completes the step.": "关于词语和句子的十道小题。答对 8 道即完成这一步。", "Best so far: {n}/10": "最好成绩：{n}/10", "Try again": "再试一次", "Start": "开始",
+    "Now try it for real": "现在去现实里试试", "I tried it for real": "我已经实际试过了", "Tried for real on {d}": "{d} 已实际试过", "Finish the scene": "完成场景", "All steps are done. Can you handle this situation now?": "所有步骤都完成了。你现在能应付这个场景吗？", "Do the steps above first ({a} of {b} done).": "请先完成上面的步骤（已完成 {a}/{b}）。", "I can handle this": "我能应付了", "Scene done: {s}": "完成场景：{s}",
+    "Read a text about it": "读一篇相关短文", "Delete": "删除", "Tap again to delete": "再点一次删除", "Not enough material for a quiz.": "内容不够出题。", "{a} of {b} right": "{b} 题答对 {a} 题", "Step done!": "这一步完成了！", "Review the words and try again.": "复习一下词语再试。",
+    "Question {a} of {b}": "第 {a}/{b} 题", "{n} right": "答对 {n}", "Someone says this to you. What does it mean?": "有人对你这么说。是什么意思？", "What does it mean?": "是什么意思？", "{a} of {b} steps": "{a}/{b} 步",
+    "Looking at your scenes…": "正在查看你的场景…", "Create a new scene: {s}": "新建场景：{s}", "Read aloud": "朗读"
+  });
+})();
