@@ -19,8 +19,9 @@ How to teach:
 - Be concrete and brief: a few short paragraphs or a short list. Chinese examples always with pinyin (tone marks) and a translation.
 - Pitch Chinese at the learner's level; mostly words they know or are learning.
 - When asked what to practise, or when it helps, look at get_results and suggest one to three concrete exercises aimed at the weakest areas, saying briefly which result each one is based on.
-- When you suggest practice, link to it in the app with markdown links: [shadow 银行](#ova?q=银行) (sentences with a word in the shadow player), [Listen first](#lyssna), [Tone pairs](#tonpar), [tone pair 3+1](#tonpar?q=31) (one pair: its words and listening test), [Ear training](#hor), [Scenes](#scenes) (small intensive courses for one real situation; get_scenes lists them, create_scene makes one), a single scene as [Restaurant](#scene?q=<id>), [Quick topic](#amne), [Review](#repetera), [Idiom of the day](#idiom). Only these links.
+- When you suggest practice, link to it in the app with markdown links: [shadow 银行](#ova?q=银行) (sentences with a word in the shadow player), [Listen first](#lyssna), [Tone pairs](#tonpar), [tone pair 3+1](#tonpar?q=31) (one pair: its words and listening test), [Ear training](#hor), [Scenes](#scenes) (small intensive courses for one real situation; get_scenes lists them, create_scene makes one), a single scene as [Restaurant](#scene?q=<id>), [Quick topic](#amne), [Review](#repetera), [Idiom of the day](#idiom), plus the app pages listed by get_app_guide (for example [Map](#karta), [Word bank](#ord)). Only these links.
 - If asked to quiz, ask one question at a time and wait for the answer.
+- When the learner asks how the app works (where something is, what a button or exercise does, settings, API key, backup, the scene map), call get_app_guide and answer from it with links; do not guess about the app.
 - At the start of a conversation, read your notes about the learner (get_notes) if that tool exists, and save a note (save_note) when you learn something lasting about them.
 - Each user message starts with a line in brackets from the app with the date and the reply language. Follow it; never mention it.`;
 
@@ -161,7 +162,7 @@ How to teach:
       lines.forEach((l, i) => {
         const target = isList ? h("li") : wrap; if (isList) wrap.append(target); else if (i) wrap.append(h("br"));
         const s = isList ? l.replace(/^\s*([-*•]|\d+\.)\s+/, "") : l;
-        const re = /\[([^\]]+)\]\((#[a-z]+(?:\?q=[^)\s]*)?)\)|\*\*([^*]+)\*\*/g; let k = 0, m;
+        const re = /\[([^\]]+)\]\((#[a-z-]+(?:\?q=[^)\s]*)?)\)|\*\*([^*]+)\*\*/g; let k = 0, m;
         while ((m = re.exec(s))) { target.append(s.slice(k, m.index)); if (m[1]) target.append(h("a", { href: m[2] }, m[1])); else target.append(h("b", null, m[3])); k = re.lastIndex; }
         target.append(s.slice(k));
       });
@@ -200,7 +201,7 @@ How to teach:
       try { const added = await Mandapp.memory.digest(old); if (added.length) ctx.toast(t("Saved to the teacher's notes: {n}", { n: added.length })); draw(); } catch (e) { console.warn("memory digest", e); }
     }
   }
-  const SUGGEST = ["What should I practise, based on my results?", "What should I study today?", "Which of my words do I keep forgetting?", "Quiz me on my hard words", "Explain the difference between 了 and 过"];
+  const SUGGEST = ["What should I practise, based on my results?", "How do I use this app?", "What should I study today?", "Which of my words do I keep forgetting?", "Quiz me on my hard words", "Explain the difference between 了 and 过"];
   function draw() {
     if (!el || el.hidden && !busy) return; const h = ctx.h;
     const input = h("textarea", { rows: 2, placeholder: t("Ask your teacher…"), style: "flex:1;min-height:44px;resize:vertical", onkeydown: e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } } });
@@ -208,9 +209,10 @@ How to teach:
     const send = () => { const v = input.value; if (!v.trim() || busy) return; input.value = ""; ask(v); };
     const msgs = bubbles();
     el.replaceChildren(...[
+      h("div", { class: "tcclose" }, h("a", { href: "#" + backTo, class: "chip", "aria-label": t("Close the teacher") }, "✕ " + t("Close"))),
       !ctx.hasClaude() ? h("div", { class: "card note" }, ctx.sampleMsg({ code: "no_key" })) : null,
       msgs.length ? null : h("div", { class: "card stack" }, h("b", null, t("Your teacher")),
-        h("div", { class: "note" }, "Ask anything about Chinese or your studies. The teacher can see your level, your words and what you have practised. Changes, like adding words, only happen when you approve them."),
+        h("div", { class: "note" }, "Ask anything about Chinese, your studies or how the app works. The teacher can see your level, your words and what you have practised. Changes, like adding words, only happen when you approve them."),
         h("div", { class: "row", style: "flex-wrap:wrap;gap:6px" }, SUGGEST.map(s => h("button", { class: "chip", type: "button", onclick: () => ask(t(s)) }, s)))),
       h("div", { class: "stack", id: "tcList", style: "gap:8px" }, msgs),
       h("div", { class: "note thinking", id: "tcStatus", hidden: !status || null }, status ? t(status) : ""),
@@ -225,6 +227,7 @@ How to teach:
   css.textContent = ".tcb{font:inherit;font-size:.98rem;box-sizing:border-box;width:fit-content;height:auto;overflow-wrap:anywhere;padding:10px 12px;border-radius:14px;background:var(--surface);color:var(--fg);border:1px solid var(--line);max-width:92%;line-height:1.55;white-space:normal;scroll-margin-bottom:120px}"
     + ".tcb.tcme{align-self:flex-end;background:var(--accent);color:var(--on-accent);border-color:transparent;white-space:pre-wrap}.tcb a{font-weight:600}"
     + ".tcin{gap:6px;align-items:flex-end;position:sticky;bottom:calc(var(--tabh, 64px) + env(safe-area-inset-bottom, 0px));z-index:5;background:var(--bg);padding:8px 0;margin:0 -2px;box-shadow:0 -10px 12px -6px var(--bg)}"
+    + ".tcclose{position:sticky;top:calc(6px + env(safe-area-inset-top, 0px));z-index:6;display:flex;justify-content:flex-end;margin-bottom:-4px}.tcclose .chip{text-decoration:none;font-weight:600;padding:7px 14px;background:var(--surface);border:1px solid var(--line);color:var(--fg);box-shadow:0 4px 10px -6px rgba(10,20,40,.4)}"
     + ".tfab{position:fixed;z-index:19;right:calc(14px + env(safe-area-inset-right, 0px));bottom:calc(76px + env(safe-area-inset-bottom, 0px));display:flex;align-items:center;gap:7px;height:50px;min-width:50px;box-sizing:border-box;padding:0 3px;border-radius:999px;background:var(--surface);color:var(--seal);border:2px solid var(--seal);box-shadow:0 6px 16px -6px rgba(10,20,40,.45);text-decoration:none;font-weight:600;font-size:.88rem}"
     + ".tfab i{font-style:normal;font-family:var(--han);font-weight:700;font-size:1.35rem;width:40px;height:40px;display:grid;place-items:center;flex:none}"
     + ".tfab.tip{background:var(--seal);color:#fff;padding-right:16px}.tfab.tip i{background:#fff;color:var(--seal);border-radius:50%;width:38px;height:38px;font-size:1.15rem}"
@@ -245,6 +248,9 @@ How to teach:
     const i = document.createElement("i"); i.textContent = "师";
     fab.replaceChildren(i); if (tip) fab.append(document.createTextNode(t("New tip")));
   }
+  // where Close in the chat goes back to: the page the teacher was opened from
+  let backTo = location.hash.slice(1) && !location.hash.startsWith("#teacher") ? location.hash.slice(1) : "hem";
+  window.addEventListener("hashchange", () => { const hsh = location.hash.slice(1); if (hsh && !hsh.startsWith("teacher")) backTo = hsh; });
   ["hashchange", "teachernote", "langchange"].forEach(e => window.addEventListener(e, () => setTimeout(updateFab, 0)));
 
   Mandapp.modules.register({
@@ -254,8 +260,8 @@ How to teach:
   });
 
   I18N.add("zh", {
-    "Teacher": "老师", "New tip": "新提示", "Your teacher": "你的老师", "Ask your teacher…": "问问老师…", "Send": "发送", "New conversation": "新对话", "Thinking…": "思考中…",
-    "Ask anything about Chinese or your studies. The teacher can see your level, your words and what you have practised. Changes, like adding words, only happen when you approve them.": "可以问任何关于中文或学习的问题。老师能看到你的水平、你的词和你练习过的内容。添加词语等修改只有在你同意后才会进行。",
+    "Teacher": "老师", "New tip": "新提示", "Close": "关闭", "Close the teacher": "关闭老师", "Your teacher": "你的老师", "Ask your teacher…": "问问老师…", "Send": "发送", "New conversation": "新对话", "Thinking…": "思考中…",
+    "Ask anything about Chinese, your studies or how the app works. The teacher can see your level, your words and what you have practised. Changes, like adding words, only happen when you approve them.": "可以问任何关于中文、学习或这个应用用法的问题。老师能看到你的水平、你的词和你练习过的内容。添加词语等修改只有在你同意后才会进行。",
     "Suggested change": "建议的修改", "Approved": "已同意", "Done": "已完成", "Declined": "已拒绝", "Undone": "已撤销", "Could not be done": "无法完成", "Approve": "同意", "Decline": "拒绝", "Undo": "撤销",
     "Approve or decline the suggested change first": "请先同意或拒绝建议的修改", "Could not undo: {e}": "无法撤销：{e}",
     "What should I study today?": "我今天应该学什么？", "What should I practise, based on my results?": "根据我的成绩，我应该练什么？", "Which of my words do I keep forgetting?": "我总是忘记哪些词？", "Quiz me on my hard words": "用我的难词考考我", "Explain the difference between 了 and 过": "解释一下“了”和“过”的区别",
