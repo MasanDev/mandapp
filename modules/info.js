@@ -1,0 +1,327 @@
+/* Exercise info: a small "i" button beside each exercise's title that opens an overlay explaining what the exercise is,
+   how to do it and why it helps, with the research behind it where there is any.
+   - Mandapp.info.add(key, entry, views): an entry is { en: { title, what, how: [..], why }, zh: { … }, refs: [{ en, zh, cite }] }.
+     `views` are the view ids (#view) whose header shows the button.
+   - Mandapp.info.button(key) returns a button for use inside an exercise (focus views without a header, cards …).
+   - Mandapp.info.open(key) opens the overlay.
+   The header button appears automatically next to the page title on every view that has an entry.
+   Citations are real, published works. Keep them short and only add one you have checked. */
+(function () {
+  "use strict";
+  const E = {}, VIEW = {};
+  const L = () => (window.I18N && I18N.lang() === "zh" ? "zh" : "en");
+  const el = (tag, attrs, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(attrs || {})) { if (v == null) continue; if (k.startsWith("on")) n.addEventListener(k.slice(2), v); else n.setAttribute(k, v); } for (const c of kids.flat()) if (c != null) n.append(c); return n; };
+
+  function add(key, entry, views) { E[key] = entry; for (const v of views || [key]) VIEW[v] = key; }
+  const keyFor = view => VIEW[view] || null;
+
+  let open_ = null;
+  function close() { if (!open_) return; open_.remove(); open_ = null; document.body.classList.remove("infoopen"); if (lastBtn && document.contains(lastBtn)) lastBtn.focus(); }
+  let lastBtn = null;
+  function open(key) {
+    const e = E[key]; if (!e) return; close();
+    const l = L(), x = e[l] || e.en, en = l === "en";
+    const sec = (title, ...body) => el("section", null, el("h3", null, title), ...body);
+    const card = el("div", { class: "infocard", role: "dialog", "aria-modal": "true", "aria-labelledby": "infoTtl", "data-noi18n": "" },
+      el("div", { class: "infohd" }, el("h2", { id: "infoTtl" }, x.title), el("button", { class: "xbtn", type: "button", "aria-label": en ? "Close" : "关闭", onclick: close }, "✕")),
+      sec(en ? "What it is" : "这是什么", el("p", null, x.what)),
+      sec(en ? "How to do it" : "怎么练", el("ol", null, (x.how || []).map(s => el("li", null, s)))),
+      sec(en ? "Why it helps" : "为什么有用", el("p", null, x.why)),
+      e.refs && e.refs.length ? sec(en ? "Research" : "相关研究", el("ul", { class: "inforefs" }, e.refs.map(r => el("li", null, el("span", null, r[l] || r.en), el("cite", null, r.cite))))) : null,
+      e.note ? el("p", { class: "infonote" }, e.note[l] || e.note.en) : null);
+    open_ = el("div", { class: "infoscrim", onclick: ev => { if (ev.target === open_) close(); } }, card);
+    document.body.append(open_); document.body.classList.add("infoopen");
+    card.querySelector(".xbtn").focus();
+  }
+  function button(key, extraClass) {
+    const b = el("button", { class: "infobtn" + (extraClass ? " " + extraClass : ""), type: "button", "aria-label": L() === "zh" ? "关于这个练习" : "About this exercise", title: L() === "zh" ? "关于这个练习" : "About this exercise", "data-noi18n": "" }, "i");
+    b.addEventListener("click", ev => { ev.preventDefault(); ev.stopPropagation(); lastBtn = b; open(b.dataset.key || key); });
+    if (key) b.dataset.key = key;
+    return b;
+  }
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && open_) { e.stopPropagation(); close(); } }, true);
+  window.addEventListener("hashchange", close);
+
+  // header: the button sits right after the page title and follows the current view
+  let hdr = null, ova = null;
+  function sync() {
+    const h1 = document.getElementById("pageTitle"); if (!h1) return;
+    if (!hdr) { const row = el("div", { class: "ttlrow" }); h1.replaceWith(row); hdr = button(null, "hdr"); row.append(h1, hdr); }
+    const k = keyFor((location.hash.slice(1).split("?")[0]) || "hem");
+    hdr.hidden = !k; if (k) hdr.dataset.key = k;
+    const lbl = L() === "zh" ? "关于这个练习" : "About this exercise"; hdr.setAttribute("aria-label", lbl); hdr.title = lbl;
+    // the shadow player hides the header, so it gets its own button in its top bar
+    const top = document.querySelector("#v-ova .ptop"); if (top && !ova) { ova = button("shadow", "ptopi"); const v = document.getElementById("voiceBtn"); v ? v.before(ova) : top.append(ova); }
+  }
+  window.addEventListener("hashchange", sync); window.addEventListener("langchange", () => { close(); sync(); });
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", sync); else sync();
+
+  const css = document.createElement("style");
+  css.textContent = `.ttlrow{display:flex;align-items:center;gap:8px;min-width:0}
+.infobtn{width:22px;height:22px;flex:none;border-radius:50%;border:1.5px solid var(--line);background:transparent;color:var(--muted);font:italic 700 .8rem/1 Georgia,"Times New Roman",serif;display:inline-grid;place-items:center;padding:0;cursor:pointer}
+.infobtn:hover,.infobtn:focus-visible{color:var(--accent);border-color:var(--accent)}
+.infobtn.hdr{margin-top:3px}.infobtn.ptopi{width:30px;height:30px;font-size:.95rem}
+.infobtn[hidden]{display:none}
+.infoscrim{position:fixed;inset:0;z-index:70;background:rgba(5,10,20,.55);display:grid;place-items:center;padding:16px}
+.infocard{background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:18px;width:100%;max-width:560px;max-height:86vh;overflow:auto;padding:16px 18px 18px;box-shadow:0 20px 50px -20px rgba(0,0,0,.6)}
+.infohd{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;position:sticky;top:-16px;background:var(--surface);padding-top:2px;margin-top:-2px}
+.infohd h2{font:700 1.25rem var(--display);margin:2px 0 4px}
+.infocard h3{font:600 .7rem var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:14px 0 4px}
+.infocard p,.infocard li{line-height:1.5;font-size:.93rem}.infocard p{margin:0}.infocard ol{margin:0;padding-left:1.2em;display:grid;gap:4px}
+.inforefs{list-style:none;margin:0;padding:0;display:grid;gap:10px}.inforefs li{border-left:2px solid var(--line);padding-left:10px}
+.inforefs cite{display:block;font-style:normal;font-size:.78rem;color:var(--muted);margin-top:2px}
+.infonote{margin-top:12px!important;font-size:.82rem!important;color:var(--muted)}
+body.infoopen{overflow:hidden}
+@media (prefers-reduced-motion:no-preference){.infocard{animation:infoin .16s ease-out}@keyframes infoin{from{transform:translateY(12px);opacity:.5}}}`;
+  document.head.append(css);
+
+  Mandapp.info = { add, open, close, button, keyFor, entries: () => Object.assign({}, E) };
+
+  /* ---------------- the exercises ---------------- */
+  const C = {
+    hamada: "Hamada, Y. (2016). Shadowing: Who benefits and how? Uncovering a booming EFL teaching technique for listening comprehension. Language Teaching Research, 20(1), 35–52.",
+    kadota: "Kadota, S. (2019). Shadowing as a Practice in Second Language Acquisition: Connecting Inputs and Outputs. Routledge.",
+    hardison: "Hardison, D. M. (2004). Generalization of computer-assisted prosody training: Quantitative and qualitative findings. Language Learning & Technology, 8(1), 34–52.",
+    vandergrift: "Vandergrift, L., & Tafaghodtari, M. H. (2010). Teaching L2 learners how to listen does make a difference: An empirical study. Language Learning, 60(2), 470–497.",
+    field: "Field, J. (2008). Listening in the Language Classroom. Cambridge University Press.",
+    charles: "Charles, T., & Trenkic, D. (2015). Speech segmentation in a second language: The role of bi-modal input. In Y. Gambier, A. Caimi & C. Mariotti (Eds.), Subtitles and Language Learning (pp. 173–198). Peter Lang.",
+    wang99: "Wang, Y., Spence, M. M., Jongman, A., & Sereno, J. A. (1999). Training American listeners to perceive Mandarin tones. Journal of the Acoustical Society of America, 106(6), 3649–3658.",
+    wang03: "Wang, Y., Jongman, A., & Sereno, J. A. (2003). Acoustic and perceptual evaluation of Mandarin tone productions before and after perceptual training. Journal of the Acoustical Society of America, 113(2), 1033–1043.",
+    logan: "Logan, J. S., Lively, S. E., & Pisoni, D. B. (1991). Training Japanese listeners to identify English /r/ and /l/: A first report. Journal of the Acoustical Society of America, 89(2), 874–886.",
+    thomson: "Thomson, R. I. (2018). High variability [pronunciation] training (HVPT): A proven technique about which every language teacher and learner ought to know. Journal of Second Language Pronunciation, 4(2), 208–231.",
+    cepeda: "Cepeda, N. J., Pashler, H., Vul, E., Wixted, J. T., & Rohrer, D. (2006). Distributed practice in verbal recall tasks: A review and quantitative synthesis. Psychological Bulletin, 132(3), 354–380.",
+    karpicke: "Karpicke, J. D., & Roediger, H. L. (2008). The critical importance of retrieval for learning. Science, 319(5865), 966–968.",
+    roediger: "Roediger, H. L., & Karpicke, J. D. (2006). Test-enhanced learning: Taking memory tests improves long-term retention. Psychological Science, 17(3), 249–255.",
+    fsrs: "Ye, J., Su, J., & Cao, Y. (2022). A stochastic shortest path algorithm for optimizing spaced repetition scheduling. Proceedings of KDD '22, 4381–4390.",
+    hu: "Hu, M., & Nation, I. S. P. (2000). Unknown vocabulary density and reading comprehension. Reading in a Foreign Language, 13(1), 403–430.",
+    laufer: "Laufer, B., & Ravenhorst-Kalovski, G. C. (2010). Lexical threshold revisited: Lexical text coverage, learners' vocabulary size and reading comprehension. Reading in a Foreign Language, 22(1), 15–30.",
+    nation: "Nation, I. S. P. (2013). Learning Vocabulary in Another Language (2nd ed.). Cambridge University Press.",
+    ellis: "Ellis, R. (2003). Task-based Language Learning and Teaching. Oxford University Press.",
+    wray: "Wray, A. (2002). Formulaic Language and the Lexicon. Cambridge University Press.",
+    meara: "Meara, P., & Buxton, B. (1987). An alternative to multiple choice vocabulary tests. Language Testing, 4(2), 142–154.",
+    lextale: "Lemhöfer, K., & Broersma, M. (2012). Introducing LexTALE: A quick and valid Lexical Test for Advanced Learners of English. Behavior Research Methods, 44(2), 325–343."
+  };
+
+  add("shadow", {
+    en: {
+      title: "Shadowing",
+      what: "You listen to a sentence spoken by a native speaker (or a natural Azure voice for your own and generated texts) and say it again at the same time or right after, copying the rhythm, tones and melody as closely as you can. Your recording is drawn as a pitch curve next to the model's, and you rate yourself.",
+      how: ["Listen once or twice without speaking. Look at the characters and pinyin if you need them.", "Speak along with the recording (true shadowing) or right after it (echo). Copy the whole melody, not single words.", "Record yourself and compare your pitch curve with the native one. Look for the tones that go the wrong way.", "Rate yourself honestly. Sentences you find hard come back sooner in the daily session.", "Loop mode repeats the sentence and listens for your voice, so you can practise hands-free."],
+      why: "Shadowing makes you process speech at native speed, so recognising sounds becomes faster and more automatic, and it links what you hear to what you say. Seeing your pitch next to the model's makes tone errors visible that are hard to hear in your own voice."
+    },
+    zh: {
+      title: "跟读（影子跟读）",
+      what: "听一句母语者的录音（自己的文本和生成的文本由 Azure 自然语音朗读），同时或紧接着把它说出来，尽量模仿节奏、声调和语调。你的录音会画成音高曲线，和原声的曲线放在一起，然后你给自己打分。",
+      how: ["先只听一两遍，不说话。需要的话看汉字和拼音。", "跟着录音一起说（影子跟读），或者在它后面马上说（回声跟读）。模仿整句的语调，而不是一个个字。", "录下自己，把你的音高曲线和母语者的比较，找出方向不对的声调。", "诚实地给自己打分。难的句子会更早回到每天的练习里。", "“循环”模式会重复句子并检测你的声音，可以不用手练习。"],
+      why: "跟读让你用母语者的语速处理语音，辨音会变得更快、更自动化，同时把听到的和说出的联系起来。把自己的音高和原声放在一起看，能看到自己耳朵很难听出的声调错误。"
+    },
+    refs: [
+      { en: "Shadowing improved listening comprehension in a classroom study; the paper looks at which learners gain most.", zh: "一项课堂研究中，跟读提高了听力理解；文章还分析了哪些学习者收获最大。", cite: C.hamada },
+      { en: "A book-length account of shadowing as training for fast sound processing and as a bridge between input and output.", zh: "一本专著，把跟读看作快速语音处理的训练，以及连接输入和输出的桥梁。", cite: C.kadota },
+      { en: "Training with a visual display of pitch improved learners' intonation, and the gains carried over to new sentences.", zh: "借助音高可视化的训练改善了学习者的语调，进步也迁移到了新的句子上。", cite: C.hardison }
+    ]
+  }, ["skugga", "ova"]);
+
+  add("listen", {
+    en: {
+      title: "Listen first, read later",
+      what: "You hear a sentence without seeing the text. You decide how much you understood, and only then see the characters, pinyin and translation. Sentences you missed come back on a spaced schedule, and the hard ones can be sent to shadowing.",
+      how: ["Listen as many times as you want. Try to catch words, then the meaning of the whole sentence.", "Before you reveal the text, guess what it said, even if only parts.", "Reveal and check: which words did you miss, and why? An unknown word, or a known word you did not recognise in speech?", "Rate honestly (Nothing / Parts / Most / All). Play it once more while reading, then once more without the text.", "Shadow the hard ones so the sounds stick."],
+      why: "When the text is always there, your eyes do the work and your ears never learn to cope alone. Listening first forces you to decode real speech; checking afterwards shows exactly where it broke down. Hearing it again while reading helps you split the sound stream into words, which is often the real problem for learners."
+    },
+    zh: {
+      title: "先听后读",
+      what: "先听一句话，看不到文字。你判断自己听懂了多少，然后才看到汉字、拼音和翻译。没听懂的句子会按间隔复习的时间表再出现，难的可以送去跟读。",
+      how: ["想听几遍就听几遍。先抓词，再抓整句的意思。", "看文字之前，先猜一猜说了什么，哪怕只是一部分。", "显示文字并核对：漏了哪些词？为什么？是生词，还是认识但在口语里没听出来？", "诚实地打分（没听懂 / 部分 / 大部分 / 全部）。边看边再听一遍，然后不看文字再听一遍。", "把难的句子拿去跟读，让这些音记得更牢。"],
+      why: "如果文字一直都在，眼睛就替耳朵做了事，耳朵永远学不会独立应对。先听迫使你去解码真实的语音；之后核对能准确看到哪里卡住了。边读边再听能帮你把连续的语音切分成词，而这往往才是学习者真正的难点。"
+    },
+    refs: [
+      { en: "A metacognitive listening cycle (predict, listen, check, reflect, listen again) helped learners improve more than plain listening practice, especially weaker listeners.", zh: "元认知听力循环（预测、听、核对、反思、再听）比单纯的听力练习进步更大，尤其是听力较弱的学习者。", cite: C.vandergrift },
+      { en: "Argues that listening lessons should train decoding of real speech, and use the text afterwards to find where understanding failed.", zh: "主张听力课应该训练对真实语音的解码，并在之后用文字找出理解出错的地方。", cite: C.field },
+      { en: "Hearing speech while reading the same words helped learners segment the stream into words.", zh: "边听边看同样的文字，能帮助学习者把语流切分成词。", cite: C.charles }
+    ]
+  }, ["lyssna"]);
+
+  add("tonepairs", {
+    en: {
+      title: "Tone pairs",
+      what: "Mandarin words are mostly two syllables, and a tone sounds different next to another tone than alone. Here are all 20 two-syllable tone combinations (1+1 to 4+neutral) with real recordings of common words. You can listen, shadow each pair, and take listening tests in rounds of 10.",
+      how: ["Pick a pair and listen to several words with the same pattern until you can hum the melody.", "Shadow the words and say the pattern on its own (da-da) to feel it.", "Take the mixed listening test. After a round, practise the pairs you missed.", "Come back for short rounds over several days rather than one long session."],
+      why: "Learning tones as two-syllable patterns, with many different words, trains the shapes you actually hear in speech. Perception training of Mandarin tones has been shown to improve recognition, carry over to new words and voices, and even improve how learners pronounce tones."
+    },
+    zh: {
+      title: "声调组合",
+      what: "普通话的词大多是两个音节，一个声调在别的声调旁边和单独读时听起来不一样。这里有全部 20 种双音节声调组合（1+1 到 4+轻声），配有常用词的真人录音。你可以听、跟读每一组，并做每轮 10 题的听辨测试。",
+      how: ["选一组，听几个同样模式的词，直到你能哼出它的旋律。", "跟读这些词，再单独说出这个模式（da-da）来体会它。", "做混合听辨测试。每轮结束后练习听错的组合。", "分几天做几轮短练习，而不是一次练很久。"],
+      why: "把声调当作双音节模式、用很多不同的词来学，练的正是你在口语里真正听到的形状。研究表明，普通话声调的听辨训练能提高识别率，能迁移到新词和新声音上，甚至能改善学习者的声调发音。"
+    },
+    refs: [
+      { en: "Eight short training sessions improved American learners' tone identification by about 21 percentage points; the gain carried over to new words and speakers and was still there six months later.", zh: "八次短训练让美国学习者的声调识别提高了约 21 个百分点；进步迁移到新词和新说话人，六个月后依然保持。", cite: C.wang99 },
+      { en: "The same perception-only training also made learners' own tone production better.", zh: "同样只练听辨的训练，也让学习者自己的声调发音变好了。", cite: C.wang03 }
+    ]
+  }, ["tonpar"]);
+
+  add("ear", {
+    en: {
+      title: "Ear training",
+      what: "Short listening drills: pick the tone of single syllables (Tones), or tell apart syllables that differ in one sound, such as zh/j or an/ang (Minimal pairs). The app keeps track of which tones and sounds you mix up.",
+      how: ["Listen, answer, and look at the right answer straight away.", "Replay the ones you got wrong and listen for the difference.", "Do a few minutes often. Your mix-ups appear under Pronunciation and the teacher can see them.", "Use a variety of words and voices (native sentences, tone pairs) so you learn the sound, not one recording."],
+      why: "You cannot reliably say a difference you cannot hear. Short drills with immediate feedback retrain your ear. Research on this kind of training finds that hearing many different words and voices is what makes the skill carry over to real speech."
+    },
+    zh: {
+      title: "听辨训练",
+      what: "简短的听力练习：判断单个音节的声调（声调），或者区分只有一个音不同的音节，比如 zh/j、an/ang（最小对立组）。应用会记录你混淆的声调和音。",
+      how: ["听、作答，马上看正确答案。", "重听答错的，仔细听出差别。", "经常练几分钟。你的混淆会显示在“发音”页，老师也能看到。", "使用各种不同的词和声音（母语者句子、声调组合），这样学到的是音本身，而不是某一段录音。"],
+      why: "听不出的差别，就很难稳定地说出来。有即时反馈的短练习能重新训练你的耳朵。关于这类训练的研究发现，听很多不同的词和声音，才能让这种能力迁移到真实的口语中。"
+    },
+    refs: [
+      { en: "Training with many words and many speakers (high-variability training) generalised to new words and voices.", zh: "使用大量词和多个说话人的训练（高变异性训练）能迁移到新词和新声音。", cite: C.logan },
+      { en: "A review of decades of high-variability pronunciation training: it reliably improves perception and often production.", zh: "对几十年高变异性发音训练研究的综述：它能稳定提高听辨，也常常改善发音。", cite: C.thomson },
+      { en: "Applied to Mandarin tones, this kind of training gave lasting gains.", zh: "用于普通话声调时，这类训练带来了持久的进步。", cite: C.wang99 }
+    ]
+  }, ["hor"]);
+
+  add("library", {
+    en: {
+      title: "Shadow library",
+      what: "All the sentences and phrases you can shadow: native sentences, phrases from scenes, words from your word bank with their example sentences, and texts you imported or generated.",
+      how: ["Get words from your word bank, or import a file or pasted list.", "Tap Practice on any line to open it in the shadow player.", "Delete what you no longer need so the list stays useful."],
+      why: "Shadowing works best on language you actually want to use. Practising whole phrases, not just single words, gives you ready-made chunks you can say fluently in real conversations."
+    },
+    zh: {
+      title: "跟读素材库",
+      what: "所有可以跟读的句子和短语：母语者句子、场景里的短语、词库中的词和例句，以及你导入或生成的文本。",
+      how: ["从词库获取，或者导入文件、粘贴列表。", "点任意一行的“练习”，在跟读播放器里打开。", "删掉不再需要的，让列表保持有用。"],
+      why: "跟读你真正想用的语言效果最好。练整句短语而不只是单词，能给你现成的语块，在真实对话里说得流利。"
+    },
+    refs: [{ en: "Much of fluent speech is made of prefabricated chunks that speakers store and retrieve whole.", zh: "流利的口语很大一部分由现成的语块构成，说话人整体储存、整体提取。", cite: C.wray }]
+  }, ["bibliotek"]);
+
+  add("pron", {
+    en: {
+      title: "Pronunciation progress",
+      what: "An overview of your shadowing: how many recordings you have made, how you rated yourself, and your results in ear training (which tones and sounds you confuse).",
+      how: ["Look for patterns: one tone or one sound that keeps going wrong.", "Go to Tone pairs or Ear training and drill exactly that.", "Shadow sentences that contain it, and compare pitch curves."],
+      why: "Knowing your specific weak spots lets you spend your practice time where it matters. The numbers are from your own ratings and drills; the app does not judge your pronunciation automatically."
+    },
+    zh: {
+      title: "发音进度",
+      what: "跟读的总览：你录了多少次、给自己打的分，以及听辨训练的结果（你混淆的声调和音）。",
+      how: ["找规律：某个声调或某个音总是出错。", "去“声调组合”或“听辨训练”专门练它。", "跟读含有这个音的句子，比较音高曲线。"],
+      why: "知道自己的具体弱点，就能把练习时间花在最需要的地方。这些数字来自你自己的打分和练习，应用不会自动评判你的发音。"
+    }
+  }, ["stat"]);
+
+  add("review", {
+    en: {
+      title: "Review (spaced repetition)",
+      what: "Flashcards for your word bank. You see a word, try to recall its sound and meaning, then turn the card and grade yourself. The FSRS algorithm schedules each card for the day you are likely to be about to forget it (aiming for 90 % recall).",
+      how: ["Look at the word and really try to recall the pinyin, tones and meaning before you turn it. Say it aloud.", "Grade honestly: Again = could not recall, Hard = had to struggle, Good = recalled within about 3 seconds, Easy = use sparingly.", "Read the example sentence; tap words you do not know.", "Review a little every day. Missing days makes the pile grow."],
+      why: "Two of the best-supported findings in learning research: actively recalling something strengthens memory far more than re-reading it, and reviews spread out over time beat cramming. FSRS uses your own grades to estimate how well you remember each card, so you review less while remembering more."
+    },
+    zh: {
+      title: "复习（间隔重复）",
+      what: "词库的单词卡。看到一个词，先尝试回想读音和意思，然后翻卡给自己打分。FSRS 算法会把每张卡安排在你快要忘记的那一天（目标是 90% 记得）。",
+      how: ["看到词后，翻卡之前认真回想拼音、声调和意思。说出声来。", "诚实打分：重来 = 想不起来，困难 = 很费劲，良好 = 大约 3 秒内想起，简单 = 少用。", "读例句，点不认识的词。", "每天复习一点。漏掉几天会让待复习的卡越积越多。"],
+      why: "学习研究中证据最充分的两个发现：主动回忆比重读更能加强记忆；分散在不同时间的复习胜过临时突击。FSRS 根据你自己的打分估计你对每张卡的记忆程度，让你复习更少、记得更多。"
+    },
+    refs: [
+      { en: "Practising retrieval (testing yourself) produced much better long-term memory than studying the material again.", zh: "练习提取（自我测试）带来的长期记忆远好于再学一遍。", cite: C.karpicke },
+      { en: "A synthesis of hundreds of experiments: spaced practice beats massed practice, and the best gap grows with how long you want to remember.", zh: "对数百项实验的综合分析：分散练习胜过集中练习，最佳间隔随你想记住的时间而变长。", cite: C.cepeda },
+      { en: "The memory model and scheduling method that FSRS is built on.", zh: "FSRS 所依据的记忆模型和排程方法。", cite: C.fsrs }
+    ]
+  }, ["repetera"]);
+
+  add("words", {
+    en: {
+      title: "Word bank",
+      what: "All the words you are learning or know, with pinyin, meaning, HSK level and example sentences. Add words by typing or from a photo, and see your progress.",
+      how: ["Add words you meet in real texts, scenes and listening, not only from lists.", "Tap a word to see details and example sentences, mark it ★ or send it to shadowing.", "Words you already know can be added as known so they rarely come up.", "Check Progress now and then to see how your vocabulary grows."],
+      why: "Vocabulary size is one of the strongest predictors of how well you read and listen. Words met in context and then reviewed stick better than isolated list words."
+    },
+    zh: {
+      title: "词库",
+      what: "你在学或已经认识的所有词，带拼音、释义、HSK 等级和例句。可以打字或拍照添加，并查看进度。",
+      how: ["多添加在真实文本、场景和听力中遇到的词，而不只是来自词表的词。", "点一个词查看详情和例句，标 ★ 或送去跟读。", "已经认识的词可以标为“已掌握”加入，很少再出现。", "不时看看“进度”，了解词汇量的增长。"],
+      why: "词汇量是阅读和听力水平最强的预测因素之一。在语境中遇到、再加以复习的词，比孤立背词表记得更牢。"
+    },
+    refs: [
+      { en: "Readers needed to know about 98 % of the words in a text to understand it well without help.", zh: "读者需要认识文本中约 98% 的词，才能在没有帮助的情况下很好地理解。", cite: C.hu },
+      { en: "Links vocabulary size to the share of a text you can understand.", zh: "把词汇量与能理解的文本比例联系起来。", cite: C.laufer },
+      { en: "The standard reference on how vocabulary is learned, including learning from context and deliberate study.", zh: "关于词汇如何习得的经典著作，包括从语境中学习和刻意学习。", cite: C.nation }
+    ]
+  }, ["ord", "lagg-till", "statistik"]);
+
+  add("topic", {
+    en: {
+      title: "Quick topic",
+      what: "Write what you are going to do or read about, and Claude writes words, example sentences and a short text on that topic at your level. You can shadow the text or add the words to Review.",
+      how: ["Write a real upcoming situation or an interest (a trip, a meeting, a hobby).", "Choose the difficulty. Medium is at your level or slightly above.", "Read the text, tap unknown words, then listen to it read aloud.", "Add the words you want to keep, and shadow the text."],
+      why: "You learn most from texts you can mostly understand. When nearly every word is familiar you can guess the rest from context, and new words tied to a topic you care about are easier to remember."
+    },
+    zh: {
+      title: "快速话题",
+      what: "写下你要做的事或想读的话题，Claude 会按你的水平写出相关的词、例句和一篇短文。你可以跟读短文，或者把词加到复习里。",
+      how: ["写一个即将发生的真实情境或兴趣（旅行、开会、爱好）。", "选择难度。“中”为你的水平或略高。", "阅读短文，点不认识的词，然后听朗读。", "添加想记住的词，并跟读短文。"],
+      why: "你从大部分都能看懂的文本中学到的最多。几乎每个词都熟悉时，就能从语境猜出其余的；和你关心的话题相关的新词也更容易记住。"
+    },
+    refs: [
+      { en: "Readers needed to know about 98 % of the words in a text to understand it well without help.", zh: "读者需要认识文本中约 98% 的词，才能在没有帮助的情况下很好地理解。", cite: C.hu }
+    ]
+  }, ["amne"]);
+
+  add("scenes", {
+    en: {
+      title: "Scenes",
+      what: "A scene is a small course for one real situation (restaurant, taxi, bank, doctor…): key words, phrases you will say and hear, customs, a dialogue and a tip for trying it for real. Four steps: learn, customs, listen and speak, check yourself (8 of 10 to pass). The map shows your scenes as places.",
+      how: ["Pick a situation you will actually be in, or one the map suggests.", "Learn the words and phrases and add them to Review and Shadow.", "Read the customs, then listen to the dialogue and shadow your lines.", "Take the quiz. When you pass, go and do it for real, then come back and note what happened."],
+      why: "Preparing for a concrete task gives a clear goal and makes you practise the exact language you will need. Set phrases are learned and used as whole chunks, and testing yourself at the end makes them stick."
+    },
+    zh: {
+      title: "场景",
+      what: "一个场景是针对一个真实情境（饭店、出租车、银行、看病……）的小课程：关键词、你要说和会听到的短语、习俗、一段对话，以及真实尝试的提示。四步：学习、习俗、听和说、自测（10 题对 8 题通过）。地图把你的场景显示为地点。",
+      how: ["选一个你真的会遇到的情境，或者地图推荐的。", "学习词和短语，把它们加到复习和跟读里。", "读习俗，然后听对话并跟读你的台词。", "做测验。通过后去真实场景里试一试，回来记下发生了什么。"],
+      why: "为具体任务做准备能给你清楚的目标，让你练习真正需要的语言。固定短语是作为整体语块来学和用的，最后的自测会让它们记得更牢。"
+    },
+    refs: [
+      { en: "Task-based learning: practising language through real-world tasks with a clear outcome.", zh: "任务型学习：通过有明确结果的真实任务来练习语言。", cite: C.ellis },
+      { en: "Fluent speakers rely heavily on stored phrases used as wholes.", zh: "流利的说话人大量依赖整体储存和使用的短语。", cite: C.wray },
+      { en: "Taking a test on material improved long-term retention more than restudying it.", zh: "对材料进行测试比重新学习更能提高长期记忆。", cite: C.roediger }
+    ]
+  }, ["scenes", "scene", "karta"]);
+
+  add("placement", {
+    en: {
+      title: "Placement test",
+      what: "An adaptive test that estimates your level on the HSK scale. Each answer updates the estimate and the next question is chosen near it. Quick (about 3 minutes) uses vocabulary and listening; Deep (about 15 minutes) adds reading, grammar and tone pairs and gives a level per skill.",
+      how: ["Answer honestly and do not look anything up. The level decides how hard everything else in the app is.", "In the yes/no vocabulary part, say Yes only if you know the word. Some words are made up, to catch guessing.", "On multiple-choice questions, answer from what you heard or read; a wild guess makes the estimate less precise.", "Afterwards, set up practice at your level and redo the test every few months."],
+      why: "Practice works best a little above your current level. A yes/no vocabulary test with made-up words is a quick, well-studied way to estimate vocabulary size, and the fake words correct the score for over-claiming."
+    },
+    zh: {
+      title: "分级测试",
+      what: "一个自适应测试，在 HSK 等级上估计你的水平。每个回答都会更新估计，下一题会选在估计值附近。快速版（约 3 分钟）测词汇和听力；深入版（约 15 分钟）再加上阅读、语法和声调组合，给出每项技能的水平。",
+      how: ["诚实作答，不要查。这个水平决定应用里其他内容的难度。", "在“认识/不认识”词汇部分，只有真认识才选“认识”。有些词是编造的，用来发现乱猜。", "选择题请根据听到或读到的作答；乱猜会让估计不准。", "测完后按你的水平设置练习，每隔几个月重测一次。"],
+      why: "练习略高于当前水平时效果最好。带假词的“认识/不认识”词汇测试是一种快速、经过充分研究的估计词汇量的方法，假词能校正夸大认识的分数。"
+    },
+    refs: [
+      { en: "Introduced the yes/no vocabulary test with made-up words to correct for guessing.", zh: "提出了带编造词的“认识/不认识”词汇测试，用来校正乱猜。", cite: C.meara },
+      { en: "LexTALE: a 3-minute yes/no test with non-words that predicts overall proficiency well (for English; the same idea is used here for Chinese).", zh: "LexTALE：一个 3 分钟、带假词的“认识/不认识”测试，能很好地预测整体水平（针对英语；这里把同样的思路用于中文）。", cite: C.lextale }
+    ]
+  }, ["placement"]);
+
+  add("idiom", {
+    en: {
+      title: "Idiom of the day",
+      what: "One chengyu (four-character idiom) a day, with its meaning, the story behind it and example sentences.",
+      how: ["Read the idiom and its story.", "Say it aloud a few times and read the examples.", "Add the ones you like to Review."],
+      why: "Chengyu are common in writing, news and educated speech, and each one carries a piece of culture. They are best learned in context, a few at a time."
+    },
+    zh: {
+      title: "每日成语",
+      what: "每天一个成语，附有意思、背后的故事和例句。",
+      how: ["读成语和它的故事。", "大声说几遍，读一读例句。", "把喜欢的加到复习里。"],
+      why: "成语在书面语、新闻和正式口语中很常见，每一个都带着一段文化。最好在语境中学，每次学几个。"
+    },
+    note: { en: "No specific research behind this exercise; it is here for culture and reading.", zh: "这个练习没有特定的研究依据，主要是为了文化和阅读。" }
+  }, ["idiom"]);
+})();

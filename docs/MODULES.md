@@ -55,6 +55,23 @@ end of the main script in `index.html`; new parts live in their own file.
 | `Mandapp.difficulty` | difficulty of generated Chinese: `prompt(area)` (a sentence for the prompt), `picker(area)` (the Easy/Medium/Hard control), `base()` (HSK level from the placement test); areas `shadow`, `listen`, `topic`, `scene` |
 | `Mandapp.voice` | Azure read-aloud: `speak(text, o)`, `blob(text, o)` (mp3 Blob), `on()` |
 
+## Exercise info (the i button)
+
+`modules/info.js` puts a small round **i** button right of the page title on every view that has an info entry, and opens an
+overlay with what the exercise is, how to do it, why it helps and the research behind it. A new exercise adds its own entry:
+
+```js
+Mandapp.info.add("idiom", {
+  en: { title: "Idiom of the day", what: "…", how: ["step", "step"], why: "…" },
+  zh: { title: "每日成语", what: "…", how: ["…"], why: "…" },
+  refs: [{ en: "what the study found", zh: "…", cite: "Author, A. (Year). Title. Journal, vol(issue), pages." }],   // only real, checked works
+  note: { en: "optional footnote", zh: "…" }
+}, ["idiom"]);   // view ids whose header shows the button
+```
+
+`Mandapp.info.button(key)` returns the same button for use inside a view (e.g. a focus view without the header);
+`Mandapp.info.open(key)` opens the overlay.
+
 ## Activity log
 
 `Mandapp.activity.record(type, n = 1)` counts what the learner did today (stored in localStorage, kept 400 days).
