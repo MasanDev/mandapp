@@ -59,12 +59,18 @@ const AB = { a: null, b: null, loop: false };
 let VOICES = []; let VOICE = "sel"; try { VOICE = localStorage.getItem("studio-voice") || "sel"; } catch { }
 let GEN = "any", ACC = "any"; try { GEN = localStorage.getItem("studio-gen") || "any"; ACC = localStorage.getItem("studio-acc") || "any"; } catch { }
 const voiceList = () => VOICES.filter(v => (GEN === "any" || !v.gender || v.gender === GEN) && (ACC === "any" || !v.accent || v.accent === ACC));
+// Native = a real recording (sentence bank, audio-cmn or one you added). Everything else is read by an Azure voice (tts):
+// your own texts, generated texts, Listen first sentences and library phrases without a recording.
+const isTts = i => !!i && (i.tts || (!i.audio && !i.audioPath));
+const isNative = i => !!i && !i.tts && !!(i.audio || i.audioPath);
 function voiceOk(i) {
+  if (isTts(i)) return true;
   if (!VOICES.length || VOICE === "all") return true;
   if (!isSentence(i)) return true; // single words have their own reader (audio-cmn)
   return VOICE === "sel" ? voiceList().some(v => v.speaker === i.speaker) : i.speaker === VOICE;
 }
-const practiceItems = () => ITEMS.filter(i => (i.audio || i.audioPath) && voiceOk(i));
+const practiceItems = () => ITEMS.filter(i => (i.audio || i.audioPath || isTts(i)) && voiceOk(i));
+const nativeItems = () => practiceItems().filter(isNative);
 function voiceLabel() {
   const g = { any: "", male: "Male", female: "Female" }[GEN], a = { any: "", north: "North", south: "South" }[ACC];
   if (VOICE === "all") return T("All voices");
@@ -106,9 +112,9 @@ function setVoice(v) {
   renderItemSel(); showSentHits($("#sentQ").value.trim());
 }
 function renderItemSel() {
-  const P = practiceItems(); const list = CUR && !CUR.audio ? [CUR, ...P] : P;
+  const P = practiceItems().filter(i => i.gen !== "listen" || (CUR && CUR.id === i.id)); const list = CUR && !P.includes(CUR) ? [CUR, ...P] : P;
   const isSent = it => [...it.zh].filter(c => /[\u3400-\u9fff]/.test(c)).length > 4 || /[，。！？、,.!?]/.test(it.zh);
-  const opt = it => h("option", { value: it.id }, it.zh + (it.audio || it.audioPath ? "" : " " + T("(no native)")));
+  const opt = it => h("option", { value: it.id }, it.zh + (isTts(it) ? " " + T("(Azure voice)") : ""));
   const sent = list.filter(isSent), words = list.filter(it => !isSent(it));
   const sel = $("#itemSel"); sel.replaceChildren(...[sent.length ? h("optgroup", { label: T("Sentences ({n})", { n: sent.length }) }, sent.map(opt)) : null, words.length ? h("optgroup", { label: T("Words ({n})", { n: words.length }) }, words.map(opt)) : null].filter(Boolean));
   if (CUR) sel.value = CUR.id;
@@ -137,18 +143,28 @@ async function seedSentences() {
   if (n) await loadItems(); return n;
 }
 async function ensureAudio(it) {
+  if (it && !it.audio && isTts(it)) return ttsAudio(it);
   if (!it || it.audio || !it.audioPath) return;
   try { const r = await fetch(it.audioPath); if (r.ok) { it.audio = await r.blob(); await DB.put("items", it); } } catch { }
+}
+// Azure voice for a text item; stored on the item so it is synthesised once. Without an Azure key nothing happens
+// (the player then falls back to the device voice).
+async function ttsAudio(it) {
+  const V = window.Mandapp && Mandapp.voice; if (!V || !V.on()) return;
+  try {
+    const o = it.ttsVoice ? { voice: it.ttsVoice, style: it.ttsStyle || "" } : (it.ttsRole ? { role: it.ttsRole } : { voice: V.narrator() });
+    it.audio = await V.blob(it.zh, o); it.tts = true; it.audioSrc = "azure"; it.ttsVoice = it.ttsVoice || V.choose(o).voice; await DB.put("items", it);
+  } catch (e) { console.warn("azure", e); if (!ttsAudio.warned) { ttsAudio.warned = 1; toast(V.msg(e)); } }
 }
 let fillingNative = false;
 async function fillNative() {
   if (fillingNative) return; fillingNative = true; let n = 0;
-  for (const it of ITEMS.filter(i => !i.audio && !i.audioPath)) { if (triedNative.has(it.id)) continue; triedNative.add(it.id); const b = await fetchNative(it.zh); if (b) { it.audio = b; it.audioSrc = "audio-cmn"; await DB.put("items", it); n++; } }
+  for (const it of ITEMS.filter(i => !i.audio && !i.audioPath && !i.gen)) { if (triedNative.has(it.id)) continue; triedNative.add(it.id); const b = await fetchNative(it.zh); if (b) { it.audio = b; it.audioSrc = "audio-cmn"; it.tts = false; await DB.put("items", it); n++; } }
   fillingNative = false; if (n) { if (!CUR || !CUR.audio) { const P = practiceItems(); if (P[0]) { await selectItem(P[0].id); return; } } renderItemSel(); }
 }
 async function selectItem(id) {
   CUR = ITEMS.find(i => i.id === id) || practiceItems()[0] || ITEMS[0] || null;
-  if (CUR && !CUR.audio && CUR.audioPath) { $("#recNote").textContent = T("Getting native…"); await ensureAudio(CUR); }
+  if (CUR && !CUR.audio && (CUR.audioPath || isTts(CUR))) { $("#recNote").textContent = T(isTts(CUR) ? "Getting the Azure voice…" : "Getting native…"); await ensureAudio(CUR); }
   try { localStorage.setItem("studio-cur", CUR ? CUR.id : ""); } catch { }
   renderItemSel(); renderItem();
 }
@@ -156,7 +172,8 @@ function renderItem() {
   $("#result").replaceChildren(); TAKES.length = 0; TAKE_SEL = -1; NATIVE = null; renderTakes(); drawMimic(); AB.a = AB.b = null; AB.loop = false; $("#loopBtn").classList.remove("on"); updAB();
   if (!CUR) { $("#oZh").textContent = T("The library is empty"); $("#oPy").textContent = ""; $("#oSv").textContent = ""; $("#breakdown").replaceChildren(); $("#modelRow").replaceChildren(); return; }
   const syls = itemSyls(CUR); const sd = MA.sandhi(syls, CUR.zh);
-  $("#oZh").textContent = CUR.zh; $("#oPy").replaceChildren(pyNode(syls, sd.tones)); $("#oSv").textContent = CUR.sv || ""; $("#oVoice").textContent = vLabel(CUR.voice);
+  $("#oZh").textContent = CUR.zh; $("#oPy").replaceChildren(pyNode(syls, sd.tones)); $("#oSv").textContent = CUR.sv || ""; $("#oVoice").textContent = isTts(CUR) ? (CUR.audio && CUR.ttsVoice && window.Mandapp && Mandapp.voice ? T("Azure voice: {v}", { v: Mandapp.voice.name(CUR.ttsVoice) }) : T("Device voice")) : vLabel(CUR.voice);
+  const natLbl = $("#playNative").lastChild; if (natLbl && natLbl.nodeType === 3) natLbl.textContent = isTts(CUR) ? T("Voice") : T("Native");
   // breakdown
   const tb = h("table", null, h("thead", null, h("tr", null, h("th", null, "Syllable"), h("th", null, "Initial"), h("th", null, "Final"), h("th", null, "Tone"))));
   const body = h("tbody"); const chars = [...CUR.zh].filter(c => /[㐀-鿿]/.test(c));
@@ -178,9 +195,12 @@ function renderItem() {
   if (audioUrl) { URL.revokeObjectURL(audioUrl); audioUrl = null; }
   if (CUR.audio) {
     audioUrl = URL.createObjectURL(CUR.audio); audioEl.src = audioUrl;
-    mr.append(h("button", { class: "btn primary", onclick: playModel }, "▶ Native"), h("button", { class: "btn", onclick: () => { audioEl.pause(); } }, "■"));
-    $("#modelNote").textContent = T("Real recording. The pitch curve is compared with it.");
+    mr.append(h("button", { class: "btn primary", onclick: playModel }, isTts(CUR) ? T("▶ Voice") : T("▶ Native")), h("button", { class: "btn", onclick: () => { audioEl.pause(); } }, "■"));
+    $("#modelNote").textContent = isTts(CUR) ? T("Azure voice (text-to-speech), not a native recording. The pitch curve is compared with it.") : T("Real recording. The pitch curve is compared with it.");
     nativeTrack(CUR);
+  } else if (isTts(CUR)) {
+    audioEl.removeAttribute("src");
+    $("#modelNote").textContent = T("Add an Azure key under 我 to hear this text in a natural voice and compare pitch curves. Until then ▶ uses the device voice.");
   } else {
     audioEl.removeAttribute("src");
     tryNativeAudio(CUR);
@@ -190,8 +210,9 @@ function renderItem() {
     $("#modelBox").open = true;
   }
   mr.append(h("button", { class: "btn", onclick: () => recordModel() }, "● Record native"));
-  $("#recBtn").disabled = !CUR.audio && !CONT.on; $("#playNative").disabled = !CUR.audio; $("#contBtn").disabled = !CUR.audio; $("#modeLoop").disabled = !CUR.audio;
-  $("#recNote").textContent = T(CUR.audio ? "Listen, press the red button and imitate. Press again when you are done." : "This phrase has no native audio. Add it under More settings.");
+  const devOnly = !CUR.audio && isTts(CUR);
+  $("#recBtn").disabled = !CUR.audio && !CONT.on && !devOnly; $("#playNative").disabled = !CUR.audio && !devOnly; $("#contBtn").disabled = !CUR.audio; $("#modeLoop").disabled = !CUR.audio;
+  $("#recNote").textContent = T(CUR.audio || devOnly ? "Listen, press the red button and imitate. Press again when you are done." : "This phrase has no native audio. Add it under More settings.");
   renderHistory(); renderRelated();
 }
 function playModel() {
@@ -555,7 +576,7 @@ const meEl = new Audio();
 function playMe() { const t = TAKES[TAKE_SEL]; if (!t) return Promise.resolve(); return new Promise(res => { meEl.src = t.url; meEl.onloadedmetadata = () => { try { meEl.currentTime = t.pt.startSec; } catch { } }; meEl.onended = res; meEl.onerror = res; meEl.onpause = res; meEl.play().catch(res); }); }
 function playNativeP() {
   if (!CUR) return Promise.resolve();
-  if (!CUR.audio) return Promise.resolve();
+  if (!CUR.audio) return isTts(CUR) ? speak(CUR.zh, 0.85 * (+$("#speed").value || 1)) : Promise.resolve();
   return new Promise(res => { audioEl.playbackRate = +$("#speed").value; try { audioEl.currentTime = AB.a != null ? AB.a : (NATIVE ? NATIVE.startSec : 0); } catch { } audioEl.onended = () => { audioEl.onended = null; res(); }; audioEl.onpause = () => { audioEl.onpause = null; res(); }; audioEl.play().catch(res); });
 }
 $("#playNative").onclick = () => { audioEl.pause(); meEl.pause(); playNativeP(); };
@@ -592,13 +613,13 @@ $("#nextItem").onclick = () => { const P = practiceItems(); const i = P.indexOf(
 /* ---------- LIBRARY ---------- */
 async function renderLib() {
   const list = $("#libList"); list.replaceChildren(); $("#libCount").textContent = T.n("{n} phrase", "{n} phrases", ITEMS.length);
-  const own = ITEMS.filter(i => !i.audioPath); const shown = own.slice().reverse().slice(0, 200);
+  const own = ITEMS.filter(i => !i.audioPath && i.gen !== "listen"); const shown = own.slice().reverse().slice(0, 200);
   if (ITEMS.length > own.length) list.append(h("div", { class: "note" }, T("{n} sentences from the sentence bank are not shown here. Find them in the player.", { n: ITEMS.length - own.length })));
   shown.forEach(it => {
     const del = h("button", { class: "chip" }, "Delete");
     del.onclick = async () => { if (!del.dataset.arm) { del.dataset.arm = 1; del.textContent = T("Sure?"); return; } await DB.del("items", it.id); await loadItems(); if (CUR && CUR.id === it.id) CUR = ITEMS[0] || null; renderItemSel(); renderLib(); };
     list.append(h("div", { class: "item" },
-      h("div", { style: "min-width:0;flex:1" }, h("span", { class: "zh" }, it.zh), " ", it.audio ? h("span", { class: "tag" }, "native") : null, h("div", { class: "note mono" }, pyNode(itemSyls(it))), it.sv ? h("div", { class: "note" }, it.sv) : null),
+      h("div", { style: "min-width:0;flex:1" }, h("span", { class: "zh" }, it.zh), " ", isNative(it) ? h("span", { class: "tag" }, "native") : h("span", { class: "tag" }, "Azure"), h("div", { class: "note mono" }, pyNode(itemSyls(it))), it.sv ? h("div", { class: "note" }, it.sv) : null),
       h("div", { class: "row", style: "flex:none" }, h("button", { class: "chip", onclick: () => { selectItem(it.id); location.hash = "ova"; } }, "Practice"), del)));
   });
 }
@@ -885,7 +906,7 @@ async function tqLive(q, list) {
 }
 $("#tqBtn").onclick = tqSearch; $("#tqQ").addEventListener("keydown", e => { if (e.key === "Enter") tqSearch(); });
 const isSentence = it => [...it.zh].filter(c => /[\u3400-\u9fff]/.test(c)).length > 4 || /[，。！？、,.!?]/.test(it.zh);
-function sentencesWith(q) { return practiceItems().filter(i => i.zh.includes(q) && i.zh !== q && isSentence(i)); }
+function sentencesWith(q) { return nativeItems().filter(i => i.zh.includes(q) && i.zh !== q && isSentence(i)); }
 function sentRow(it) { return h("button", { class: "item", style: "text-align:left;width:100%", onclick: () => { selectItem(it.id); $("#sentHits").replaceChildren(); window.scrollTo({ top: 0, behavior: "smooth" }); } }, h("div", { style: "min-width:0;flex:1" }, h("div", { class: "zh" }, it.zh), h("div", { class: "note mono" }, pyNode(MA.parsePinyin(it.pinyin))), it.sv ? h("div", { class: "note" }, it.sv) : null), h("span", { class: "chip" }, "Practice")); }
 function showSentHits(q) {
   const box = $("#sentHits"); box.replaceChildren(); if (!q) return;
@@ -913,7 +934,7 @@ const curView = () => location.hash.slice(1).split("?")[0] || "skugga";
 const todayKey = () => { const d = new Date(); return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); };
 const endOfToday = () => { const d = new Date(); d.setHours(23, 59, 59, 999); return +d; };
 function passSize() { let n = 12; try { n = +localStorage.getItem("pass-size") || 12; } catch { } return [8, 12, 20].includes(n) ? n : 12; }
-const sentencePool = () => practiceItems().filter(isSentence);
+const sentencePool = () => nativeItems().filter(isSentence);
 function learningWords() {
   if (typeof STATE === "undefined") return [];
   return [...STATE.words.values()].filter(w => !w.suspended && w.card && (w.card.state === 1 || w.card.state === 3 || (w.card.state === 2 && (w.card.stability || 0) < 21))).map(w => w.hanzi).filter(Boolean);
@@ -1014,9 +1035,53 @@ async function syncPron() {
   const o = { listen: S.listen, attempts: S.atts.slice(-300).map(a => ({ t: a.t, zh: a.zh })) };
   await importPron(o, true);
 }
-window.SK = { show, countWith, topicCount, startTopic, syncPron, importText: t => importText(t), ready: () => SK_READY,
+/* ---------- your own and generated texts (read by an Azure voice) ---------- */
+// lines = [{ zh, pinyin?, sv?, voice?, style? }]. They are saved in the library (source "own"/"gen", one set per text) and
+// shadowed as a session right away. Pinyin comes from the line or the dictionary.
+function pinyinOf(zh) {
+  try { const p = typeof sentencePinyin === "function" ? sentencePinyin(zh) : null; if (p) return p; } catch { }
+  const out = [];
+  for (const c of zh) { if (!/[㐀-鿿]/.test(c)) continue; const e = typeof bestEntry === "function" ? bestEntry(c) : null; out.push(e && e.p ? e.p.split(/\s+/)[0].toLowerCase() : "ma5"); }
+  return out.join(" ");
+}
+const pinyinFits = (zh, p) => { try { return !!p && MA.parsePinyin(p).length === hanCount(zh); } catch { return false; } };
+async function makeTextItems(lines, o) {
+  o = o || {}; const set = o.set || uid(); const t0 = Date.now(); const out = [];
+  if (typeof loadDict === "function") await loadDict().catch(() => { });
+  for (let k = 0; k < lines.length; k++) {
+    const x = lines[k]; const zh = String(x.zh || "").trim(); if (!zh || !hanCount(zh)) continue;
+    let it = ITEMS.find(i => i.zh === zh && i.set === set) || (o.gen !== "listen" ? ITEMS.find(i => i.zh === zh && isTts(i) && i.gen !== "listen") : null);
+    if (!it) it = { id: uid(), zh, audio: null, added: t0 + k };
+    const py = String(x.pinyin || "").trim();
+    Object.assign(it, { pinyin: pinyinFits(zh, py) ? py : (it.pinyin && pinyinFits(zh, it.pinyin) ? it.pinyin : pinyinOf(zh)), sv: x.sv || it.sv || "", tts: true, source: o.source || "own", set, setTitle: o.title || "", gen: o.gen || it.gen || "" });
+    if (x.voice && x.voice !== it.ttsVoice) { it.ttsVoice = x.voice; it.ttsStyle = x.style || ""; it.audio = null; }
+    else if (x.role && !it.ttsVoice) it.ttsRole = x.role;
+    await DB.put("items", it); out.push(it);
+  }
+  await loadItems(); return out.map(i => ITEMS.find(x => x.id === i.id)).filter(Boolean);
+}
+// fetch the Azure audio for the next items in the background, so the session flows
+async function prefetch(items) { for (const it of items.slice(0, 20)) { if (!it.audio) await ttsAudio(it); if (!(window.Mandapp && Mandapp.voice && Mandapp.voice.on())) return; } }
+async function shadowTexts(lines, o) {
+  await READY; o = o || {};
+  const items = await makeTextItems(lines, o);
+  if (!items.length) { toast(T("There is no Chinese text to shadow")); return []; }
+  const title = o.title || T("Your text");
+  Object.assign(PASS, { on: true, kind: "text", ids: items.map(i => i.id), done: [], title, requeued: {} });
+  location.hash = "ova"; await selectItem(items[0].id); renderDots(); prefetch(items.slice(1));
+  return items;
+}
+// the latest own and generated texts, newest first: [{ set, title, source, items }]
+function textSets(n) {
+  const m = new Map();
+  for (const it of ITEMS) if (it.set && it.gen !== "listen" && (it.source === "own" || it.source === "gen")) { if (!m.has(it.set)) m.set(it.set, { set: it.set, title: it.setTitle || it.zh.slice(0, 12), source: it.source, added: 0, items: [] }); const g = m.get(it.set); g.items.push(it); g.added = Math.max(g.added, it.added); }
+  return [...m.values()].sort((a, b) => b.added - a.added).slice(0, n || 6);
+}
+async function deleteSet(set) { for (const it of ITEMS.filter(i => i.set === set)) await DB.del("items", it.id); await loadItems(); renderItemSel(); }
+function startSet(set) { const g = textSets(99).find(x => x.set === set); if (!g) return; Object.assign(PASS, { on: true, kind: "text", ids: g.items.sort((a, b) => a.added - b.added).map(i => i.id), done: [], title: g.title, requeued: {} }); location.hash = "ova"; selectItem(PASS.ids[0]).then(renderDots); prefetch(g.items.slice(1)); }
+window.SK = { show, countWith, topicCount, startTopic, syncPron, importText: t => importText(t), ready: () => SK_READY, shadowTexts, textSets, startSet, deleteSet,
   // for modules (e.g. the placement test): sentences with native audio, and their audio as a Blob
-  sentences: () => ITEMS.filter(i => i.audio || i.audioPath), whenReady: () => READY, audio: async it => { await ensureAudio(it); return it.audio || null; },
+  sentences: () => ITEMS.filter(isNative), whenReady: () => READY, audio: async it => { await ensureAudio(it); return it.audio || null; },
   results: () => results() };
 // A compact summary of how the learner did in the shadow part, for the teacher (get_results): weakest first.
 async function results() {
@@ -1039,31 +1104,63 @@ async function results() {
 $("#fromBank").onclick = () => exportToStudio();
 
 /* ---------- LISTEN FIRST, READ LATER ---------- */
-// Listening comprehension on longer native sentences. The text is hidden while listening. You choose how much you caught,
+// Listening comprehension. By default the sentences are generated for the learner's level (Mandapp.level, area "listen":
+// Easy / Medium / Hard) from words they know and are learning, and read by Azure voices (alternating voices); without an
+// API key, or if chosen, native sentences from the sentence bank are used. The text is hidden while listening. You choose how much you caught,
 // then characters, pinyin and translation are shown. The grade is scheduled with FSRS in a separate schedule (kv "lsrs").
 const lsEl = new Audio(); lsEl.preload = "auto"; let lsUrl = null;
 const LS_GRADES = [[1, "Nothing", "almost nothing"], [2, "Parts", "a few words"], [3, "Most", "the main point"], [4, "All", "every word"]];
 const LS_LEN = { mid: [8, 11, "8–11 characters"], long: [12, 99, "12+ characters"], mix: [8, 99, "Mixed"] };
-const LS = { srs: null, ids: [], i: 0, grades: {}, revealed: false, pick: 0, plays: 0, len: "long", speed: "1", started: false };
-try { LS.len = localStorage.getItem("ls-len") || "long"; if (!LS_LEN[LS.len]) LS.len = "long"; LS.speed = localStorage.getItem("ls-speed") || "1"; } catch { }
+const LS = { srs: null, ids: [], i: 0, grades: {}, revealed: false, pick: 0, plays: 0, len: "long", speed: "1", started: false, src: "gen", busy: false };
+try { LS.len = localStorage.getItem("ls-len") || "long"; if (!LS_LEN[LS.len]) LS.len = "long"; LS.speed = localStorage.getItem("ls-speed") || "1"; LS.src = localStorage.getItem("ls-src") === "native" ? "native" : "gen"; } catch { }
+const hasClaude = () => typeof apiKey === "function" && !!apiKey();
+const lsGen = () => LS.src === "gen" && hasClaude();
 const hanCount = s => [...s].filter(c => /[㐀-鿿]/.test(c)).length;
 const LS_SIZE = 10;
 async function lsSrs() { if (!LS.srs) LS.srs = (await DB.get("kv", "lsrs")) || {}; return LS.srs; }
-function lsPool() { const [a, b] = LS_LEN[LS.len]; return practiceItems().filter(i => { const n = hanCount(i.zh); return n >= a && n <= b; }); }
+function lsPool() { const [a, b] = LS_LEN[LS.len]; return nativeItems().filter(i => { const n = hanCount(i.zh); return n >= a && n <= b; }); }
+const lsGenItems = () => ITEMS.filter(i => i.gen === "listen");
 async function lsBuild() {
-  const S = await lsSrs(); const end = endOfToday(); const all = practiceItems(); const pool = lsPool();
+  const S = await lsSrs(); const end = endOfToday(); const all = nativeItems(); const pool = lsPool();
   const shuffled = a => a.map(x => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
   const due = all.filter(i => S[i.id] && S[i.id].due <= end).sort((a, b) => S[a.id].due - S[b.id].due).slice(0, Math.ceil(LS_SIZE / 2)).map(i => i.id);
   const fresh = shuffled(pool.filter(i => !S[i.id] && !due.includes(i.id))).slice(0, LS_SIZE - due.length).map(i => i.id);
   const rest = shuffled(pool.filter(i => !due.includes(i.id) && !fresh.includes(i.id))).slice(0, LS_SIZE - due.length - fresh.length).map(i => i.id);
   return due.concat(shuffled(fresh.concat(rest)));
 }
+// generated sentences: those due again first, the rest written now by Claude for the learner's level
+async function lsBuildGen() {
+  const S = await lsSrs(); const end = endOfToday();
+  const due = lsGenItems().filter(i => S[i.id] && S[i.id].due <= end).sort((a, b) => S[a.id].due - S[b.id].due).slice(0, Math.ceil(LS_SIZE / 2)).map(i => i.id);
+  const n = LS_SIZE - due.length; if (!n) return due;
+  const [a, b] = LS.len === "mid" ? [8, 12] : LS.len === "long" ? [14, 28] : [8, 28];
+  let known = [], learning = [];
+  try { known = typeof knownSample === "function" ? knownSample(150) : []; learning = learningWords().slice(0, 15); } catch { }
+  const recent = lsGenItems().slice(-40).map(i => i.zh);
+  const L = window.Mandapp && Mandapp.level;
+  const j = await claudeJson(
+`Write ${n} separate sentences in Simplified Chinese for a listening exercise: the learner hears each one read aloud by a natural voice without seeing the text, then reads it. ${typeof profileSummary === "function" ? profileSummary() : ""}.
+${L ? L.prompt("listen") : ""}
+Each sentence ${a}–${b} characters and understandable on its own. Make them sound like things people really hear in China: small talk, someone explaining or complaining about something, a voice message, an announcement in a shop or on the metro, a short piece of news, a line from a story. Vary the situations and mix statements and questions. Not textbook sentences.${known.length ? " Use mostly words the learner knows, for example: " + known.join("、") + "." : ""}${learning.length ? " Weave in some words the learner is learning: " + learning.join("、") + "." : ""}${recent.length ? " Do not repeat any of these: " + recent.join(" / ") + "." : ""}
+Answer only with JSON: {"items":[{"zh":"...","pinyin":"pinyin with tone numbers, one syllable per character, e.g. ni3 hao3","sv":"natural English translation","kind":"chat, announcement, news, story or message"}]}`, { modelTier: "default" });
+  const rows = (j && Array.isArray(j.items) ? j.items : []).filter(x => x && x.zh).slice(0, n);
+  if (!rows.length) throw { code: "invalid_json" };
+  const V = window.Mandapp && Mandapp.voice; const off = lsGenItems().length;
+  const lines = rows.map((x, k) => /news|announce/i.test(String(x.kind || "")) && V ? { zh: String(x.zh), pinyin: String(x.pinyin || ""), sv: String(x.sv || ""), role: "news" } : { zh: String(x.zh), pinyin: String(x.pinyin || ""), sv: String(x.sv || ""), voice: V ? V.varied(off + k) : "", style: "" });
+  const items = await makeTextItems(lines, { source: "gen", gen: "listen", set: "listen-" + todayKey(), title: T("Listen first") });
+  // keep the newest 300 generated sentences (with their audio)
+  const gi = lsGenItems().sort((x, y) => x.added - y.added);
+  if (gi.length > 300) { for (const it of gi.slice(0, gi.length - 300)) { await DB.del("items", it.id); delete S[it.id]; } DB.put("kv", S, "lsrs").catch(() => { }); await loadItems(); }
+  prefetch(items);
+  return due.concat(items.map(i => i.id));
+}
 function lsSetSpeed(r) { if (!["1", "0.75", "0.5"].includes(String(r))) r = "1"; LS.speed = String(r); lsEl.playbackRate = +r; try { localStorage.setItem("ls-speed", r); } catch { } document.querySelectorAll("#lsSpeed .chip").forEach(b => b.classList.toggle("on", b.dataset.r === LS.speed)); }
 const lsCur = () => ITEMS.find(i => i.id === LS.ids[LS.i]) || null;
 async function lsPlay() {
   const it = lsCur(); if (!it) return;
   if (!lsEl.paused) { lsEl.pause(); lsEl.currentTime = 0; lsPlayUi(false); return; }
-  if (!it.audio && it.audioPath) await ensureAudio(it);
+  if (!it.audio && (it.audioPath || isTts(it))) await ensureAudio(it);
+  if (!it.audio && isTts(it)) { LS.plays++; lsPlayUi(true); const c = $("#lsPlays"); if (c) c.textContent = T.n("Played {n} time", "Played {n} times", LS.plays); await speak(it.zh, 0.85 * (+LS.speed || 1)); lsPlayUi(false); return; }
   if (!it.audio) { toast(T("The audio could not be fetched")); return; }
   if (lsEl.dataset.id !== it.id) { if (lsUrl) URL.revokeObjectURL(lsUrl); lsUrl = URL.createObjectURL(it.audio); lsEl.src = lsUrl; lsEl.dataset.id = it.id; }
   lsEl.playbackRate = +LS.speed; lsEl.currentTime = 0;
@@ -1088,19 +1185,34 @@ function lsTranslate(ids) {
 function lsDots() { return h("div", { class: "lsdots", "aria-label": T("{a} of {b}", { a: LS.i + 1, b: LS.ids.length }) }, LS.ids.map((id, k) => h("i", { class: LS.grades[id] ? "d" : k === LS.i ? "n" : "" }))); }
 function lsIntro() {
   const area = $("#lsArea"); area.replaceChildren();
-  const S = LS.srs || {}; const end = endOfToday(); const due = practiceItems().filter(i => S[i.id] && S[i.id].due <= end).length;
-  const heard = Object.keys(S).length;
+  const S = LS.srs || {}; const end = endOfToday(); const gen = lsGen();
+  const pool = gen ? lsGenItems() : nativeItems(); const due = pool.filter(i => S[i.id] && S[i.id].due <= end).length;
+  const heard = pool.filter(i => S[i.id]).length; const V = window.Mandapp && Mandapp.voice;
+  const setSrc = v => { LS.src = v; try { localStorage.setItem("ls-src", v); } catch { } lsIntro(); };
   area.append(h("div", { class: "card stack" },
     h("h2", { style: "margin:0" }, "Listen first, read later"),
-    h("div", { class: "note" }, "You hear a longer sentence by a native voice without seeing the text. Listen as many times as you like, choose how much you caught, then see characters, pinyin and translation. Sentences you miss come back on the same review schedule as the word cards."),
+    h("div", { class: "note" }, "You hear a sentence without seeing the text. Listen as many times as you like, choose how much you caught, then see characters, pinyin and translation. Sentences you miss come back on the same review schedule as the word cards."),
+    h("div", { class: "segctl two", role: "group", "aria-label": T("Sentences") },
+      h("button", { type: "button", class: "chip" + (LS.src === "gen" ? " on" : ""), onclick: () => setSrc("gen") }, "Written for your level"),
+      h("button", { type: "button", class: "chip" + (LS.src === "native" ? " on" : ""), onclick: () => setSrc("native") }, "Native recordings")),
+    LS.src === "gen" && !hasClaude() ? h("div", { class: "banner" }, "Sentences for your level need an Anthropic API key (Settings, 我). Until then native recordings are used.") : null,
+    gen && window.Mandapp && Mandapp.level ? Mandapp.level.picker("listen", () => lsIntro()) : null,
+    gen ? h("div", { class: "note" }, V && V.on() ? T("Claude writes new sentences from words you know and are learning; Azure voices read them (several voices).") : T("Claude writes new sentences from words you know and are learning. Add an Azure key under 我 for natural voices; until then the device voice reads them.")) : null,
     h("div", { class: "lbl" }, "Sentence length"),
-    h("div", { class: "lslen", role: "group", "aria-label": "Sentence length" }, Object.entries(LS_LEN).map(([k, v]) => h("button", { type: "button", class: "chip" + (LS.len === k ? " on" : ""), onclick: () => { LS.len = k; try { localStorage.setItem("ls-len", k); } catch { } lsIntro(); } }, v[2]))),
-    h("div", { class: "note" }, T("{n} sentences with native audio fit the length and voice filter", { n: lsPool().length }) + (heard ? " · " + T("{n} heard so far", { n: heard }) : "") + (due ? " · " + T("{n} to review today", { n: due }) : "")),
-    h("button", { class: "btn primary block", type: "button", onclick: lsStart }, T("Start ({n} sentences)", { n: LS_SIZE })),
-    typeof apiKey === "function" && apiKey() ? null : h("div", { class: "note" }, "Without an API key, word glosses from the dictionary are shown but no translation of the whole sentence.")));
+    h("div", { class: "lslen", role: "group", "aria-label": "Sentence length" }, Object.entries(LS_LEN).map(([k, v]) => h("button", { type: "button", class: "chip" + (LS.len === k ? " on" : ""), onclick: () => { LS.len = k; try { localStorage.setItem("ls-len", k); } catch { } lsIntro(); } }, gen ? (k === "mid" ? T("8–12 characters") : k === "long" ? T("14–28 characters") : T(v[2])) : v[2]))),
+    h("div", { class: "note" }, (gen ? "" : T("{n} sentences with native audio fit the length and voice filter", { n: lsPool().length }) + " · ") + (heard ? T("{n} heard so far", { n: heard }) : "") + (due ? " · " + T("{n} to review today", { n: due }) : "")),
+    h("button", { class: "btn primary block", type: "button", id: "lsStartBtn", onclick: lsStart }, T("Start ({n} sentences)", { n: LS_SIZE })),
+    h("div", { class: "note", id: "lsStartNote" }),
+    hasClaude() ? null : h("div", { class: "note" }, "Without an API key, word glosses from the dictionary are shown but no translation of the whole sentence.")));
 }
 async function lsStart() {
-  await READY; await lsSrs(); const ids = await lsBuild();
+  await READY; await lsSrs(); if (LS.busy) return;
+  let ids;
+  if (lsGen()) {
+    const b = $("#lsStartBtn"), note = $("#lsStartNote"); LS.busy = true; if (b) b.disabled = true; if (note) note.textContent = T("Claude is writing sentences for your level…");
+    try { ids = await lsBuildGen(); } catch (e) { LS.busy = false; if (b) b.disabled = false; if (note) note.textContent = typeof sampleMsg === "function" ? sampleMsg(e) : T("Something went wrong"); return; }
+    LS.busy = false; if (curView() !== "lyssna") return;
+  } else ids = await lsBuild();
   if (!ids.length) { toast(T("No sentences fit the voice filter and length")); return; }
   Object.assign(LS, { ids, i: 0, grades: {}, started: true, trErr: null });
   lsTranslate(ids); lsShowItem();
@@ -1149,7 +1261,7 @@ async function lsReveal() {
     h("div", { class: "row", style: "justify-content:center" },
       h("button", { class: "chip", type: "button", id: "lsPlayBtn2", onclick: lsPlay }, "▶ Listen again"),
       h("button", { class: "chip", type: "button", onclick: () => lsToShadow([it.id], T("From Listen")) }, "说 Shadow it")),
-    h("div", { class: "note" }, it.voice ? vLabel(it.voice) : "", it.credit && !it.voice ? it.credit : "")), gloss);
+    h("div", { class: "note" }, isTts(it) ? (it.audio && it.ttsVoice && window.Mandapp && Mandapp.voice ? T("Azure voice: {v}", { v: Mandapp.voice.name(it.ttsVoice) }) : T("Device voice")) : (it.voice ? vLabel(it.voice) : ""), it.credit && !it.voice && !isTts(it) ? it.credit : "")), gloss);
   $("#lsReveal").replaceChildren(h("button", { class: "btn primary block", type: "button", onclick: lsNext }, LS.i + 1 < LS.ids.length ? T("Next ›") : T("Done")));
 }
 async function lsNext() {
@@ -1193,7 +1305,7 @@ function show(v, qs) {
   if (v === "ova" && qs && new URLSearchParams(qs).get("fri")) { PASS.on = false; renderDots(); history.replaceState(null, "", "#ova"); $("#pickBox").open = true; }
   if (v === "bibliotek") { renderLib(); if (!$("#tqList").childNodes.length) tqSearch(); }
   if (v === "tonpar") { renderTonpar(); const q = new URLSearchParams(location.hash.split("?")[1] || "").get("q"); if (/^[1-4][1-5]$/.test(q || "")) { tpSel = q; showPair(q).then(() => { const a = $("#tpArea"); if (a) a.scrollIntoView({ block: "start" }); }); } } if (v === "lyssna") lsShow(); else lsEl.pause(); if (v === "stat") renderStats(); if (v === "hor") nextListen();
-  if (v === "skugga") renderHome();
+  if (v === "skugga") { renderHome(); if (window.Mandapp && Mandapp.shadowTexts) Mandapp.shadowTexts.render(); }
   if (v === "ova") { renderDots(); requestAnimationFrame(() => drawMimic()); }
   if (v !== "ova") stopPlayer();
 }

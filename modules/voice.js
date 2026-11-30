@@ -1,8 +1,11 @@
 /* Voice: natural Chinese read-aloud with Azure Neural TTS (the learner's own Azure Speech key, stored only in this browser).
-   Without a key the app keeps using the device voice. Native recordings are still the only audio used for shadowing.
+   Without a key the app keeps using the device voice. Shadowing uses native recordings, or (for your own or generated
+   texts) an Azure voice; Listen first, Scenes and Quick topic are read by Azure.
    - Mandapp.voice.speak(text, { person, style, role }) → Promise that resolves when playback ends (or is stopped).
      person = { gender: "m"|"f", age, region, voice } from a scene persona; role "learner" = the learner's own lines.
    - Mandapp.voice.cast(people) gives every person in a dialogue a distinct voice (stored on the person as .voice).
+   - Mandapp.voice.blob(text, o) → Promise<Blob> (mp3), for players that need the audio itself (the shadow player compares pitch curves).
+   - Mandapp.voice.varied(i) → a standard voice id that changes with i (alternating women and men), for Listen first.
    - Audio is cached in IndexedDB (kv "voice:<hash>", newest 400 kept), so a line is only synthesised once.
    Azure is called with the REST API (POST https://<region>.tts.speech.microsoft.com/cognitiveservices/v1); if the browser
    cannot reach it (CORS or network), the official Speech SDK is loaded from jsDelivr once and used instead. */
@@ -134,6 +137,20 @@
     const buf = await synth(String(text), c.voice, c.style, (o && o.rate != null) ? o.rate : opts().rate);
     return play(buf);
   }
+  async function blob(text, o) {
+    if (!on()) throw { code: "azure_key" };
+    const c = choose(o);
+    const buf = await synth(String(text), c.voice, c.style, (o && o.rate != null) ? o.rate : opts().rate);
+    return new Blob([buf], { type: "audio/mpeg" });
+  }
+  // standard (non-regional, non-news) adult voices, alternating women and men
+  function varied(i) {
+    const av = available().filter(v => !v.r && !v.news && v.a !== "c");
+    const f = av.filter(v => v.g === "f"), m = av.filter(v => v.g === "m"); const k = Math.abs(i | 0);
+    const list = k % 2 ? (m.length ? m : f) : (f.length ? f : m); return list.length ? list[Math.floor(k / 2) % list.length].id : opts().narrator;
+  }
+  // a short sample in one voice, for choosing voices in Settings
+  function preview(id) { const v = byId(id); return speak("你好！我是" + (v ? v.n.split(" ")[1] || "" : "") + "。今天我们一起练习中文，好吗？", { voice: id }); }
 
   /* ---------- settings ---------- */
   async function refreshList() {
@@ -160,17 +177,25 @@
       catch (e) { note.textContent = t(MSG[e && e.code] || MSG.azure_http) + (e && e.status ? " (HTTP " + e.status + ")" : ""); }
     } }, "Save and test");
     const del = h("button", { class: "btn", type: "button", onclick: () => { keyIn.value = ""; ls(LS_KEY, null); note.textContent = t("The Azure key is removed. The device voice is used."); } }, "Remove");
+    // ▶ next to a voice list plays a sample in the voice that is selected there
+    const tryBtn = (sel, label) => h("button", { class: "ib", type: "button", "aria-label": t("Listen to {v}", { v: label }), title: t("Listen to the selected voice"), onclick: async ev => {
+      saveAll(); const b = ev.currentTarget; if (!on()) { note.textContent = t("Add an Azure key first to hear the voices."); return; }
+      const id = sel.value || learnerVoice([]); b.disabled = true; note.textContent = t("Playing {v}…", { v: name(id) });
+      try { await preview(id); note.textContent = t("That was {v}.", { v: name(id) }); } catch (e) { note.textContent = t(MSG[e && e.code] || MSG.azure_http) + (e && e.status ? " (HTTP " + e.status + ")" : ""); } finally { b.disabled = false; }
+    } }, "▶");
+    const withTry = (sel, label) => h("div", { class: "row", style: "gap:8px;align-items:center;flex-wrap:nowrap" }, (sel.style.cssText = "flex:1;min-width:0", sel), tryBtn(sel, label));
     return h("div", { class: "stack", style: "gap:8px" },
       h("label", { class: "lbl" }, "Chinese voice (Azure, optional)"), keyIn,
       h("div", { class: "row", style: "gap:8px;align-items:center" }, h("span", { class: "small" }, t("Region")), reg),
       h("div", { class: "row" }, test, del), note,
-      h("label", { class: "small" }, t("Voice for texts")), narr,
-      h("label", { class: "small" }, t("Voice for your own lines")), lrn,
+      h("label", { class: "small" }, t("Voice for texts and shadowing")), withTry(narr, t("Voice for texts and shadowing")),
+      h("label", { class: "small" }, t("Voice for your own lines")), withTry(lrn, t("Voice for your own lines")),
       h("label", { class: "small" }, t("Speed")), rate,
       h("label", { class: "row small" }, acc, " ", t("Regional accents for people from those regions (Northeast, Sichuan, Shaanxi, Henan, Shandong)")));
   }
 
-  Mandapp.voice = { on, speak, stop, cast, learnerVoice, settings, choose, msg: e => t(MSG[e && e.code] || MSG.azure_http), name: id => (byId(id) || { n: id }).n, STYLES, VOICES };
+  const name = id => (byId(id) || { n: id }).n;
+  Mandapp.voice = { on, speak, blob, varied, preview, stop, cast, learnerVoice, settings, choose, msg: e => t(MSG[e && e.code] || MSG.azure_http), name, narrator: () => opts().narrator, STYLES, VOICES };
   Mandapp.modules.register({ id: "voice", init(c) { ctx = c; } });
   I18N.add("zh", {
     "Chinese voice (Azure, optional)": "中文朗读声音（Azure，可选）", "Azure Speech key": "Azure 语音密钥", "Region": "区域", "Voice for texts": "短文的声音", "Voice for your own lines": "你自己台词的声音",
@@ -180,8 +205,10 @@
     "Without a key the device voice is used. Create a free Azure Speech resource and paste its key and region here.": "没有密钥时使用设备自带的声音。创建一个免费的 Azure 语音资源，把密钥和区域粘贴到这里。",
     "The Azure key works. Generated texts and dialogues now use Azure voices.": "Azure 密钥可以用。生成的短文和对话现在使用 Azure 声音。", "The Azure key is removed. The device voice is used.": "已删除 Azure 密钥，使用设备自带的声音。",
     "The Azure key or region does not work. Check them in Settings (我).": "Azure 密钥或区域不可用，请在设置（我）里检查。", "Azure: the free monthly quota is used up (or too many requests). Using the device voice.": "Azure：本月免费额度已用完（或请求太多），改用设备声音。",
-    "▶ reads aloud with Azure voices. Shadow only uses real recordings.": "▶ 用 Azure 声音朗读。跟读只使用真人录音。",
-    "▶ reads aloud with the device voice (add an Azure key in Settings for natural voices). Shadow only uses real recordings.": "▶ 用设备的语音朗读（在设置里加 Azure 密钥可以用更自然的声音）。跟读只使用真人录音。",
+    "▶ reads aloud with Azure voices.": "▶ 用 Azure 声音朗读。",
+    "▶ reads aloud with the device voice (add an Azure key in Settings for natural voices).": "▶ 用设备的语音朗读（在设置里加 Azure 密钥可以用更自然的声音）。",
+    "Voice for texts and shadowing": "短文和跟读的声音", "Listen to {v}": "试听 {v}", "Listen to the selected voice": "试听选中的声音", "Add an Azure key first to hear the voices.": "请先添加 Azure 密钥才能试听声音。",
+    "Playing {v}…": "正在播放 {v}…", "That was {v}.": "这是 {v}。",
     "Could not reach Azure. Using the device voice.": "无法连接 Azure，改用设备声音。", "Azure could not read this aloud. Using the device voice.": "Azure 无法朗读，改用设备声音。"
   });
 })();
