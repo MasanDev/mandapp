@@ -465,7 +465,42 @@ function drawMimic(live) {
   }
   g.font = "11px " + css("--mono"); g.fillStyle = css("--muted");
   if (!P && CUR && CUR.audio) g.fillText(T("reading native…"), 16, H - 12);
+  MIMIC = live ? null : { slots, nb, tb, n, W, H, top, L, P, take };
+  drawPlayhead();
 }
+/* ---------- playhead: a vertical line that moves over the curve in step with the audio ---------- */
+// Time in the audio → x on the canvas. With syllable boundaries the time is placed inside that syllable's slot
+// (equal slots in Shape, native timing in Curve), so the line follows the syllables in both views and at any speed.
+let MIMIC = null, PH_RAF = 0;
+function timeToX(pt, b, t) {
+  const M = MIMIC; if (!M || !pt) return null;
+  if (b && M.slots && M.n) {
+    if (t <= b[0]) return M.slots[0][0];
+    if (t >= b[M.n]) return M.slots[M.n - 1][0] + M.slots[M.n - 1][1];
+    let k = 0; while (k < M.n - 1 && t >= b[k + 1]) k++;
+    return M.slots[k][0] + (t - b[k]) / (b[k + 1] - b[k] || 1) * M.slots[k][1];
+  }
+  const a = pt.startSec + pt.off, e = pt.startSec + (pt.ch.length - 1) * pt.hop + pt.off;
+  return M.L + Math.max(0, Math.min(1, (t - a) / (e - a || 1))) * (M.W - M.L);
+}
+function phCanvas() {
+  let c = $("#livePh"); const base = $("#live"); if (!base) return null;
+  if (!c) { c = document.createElement("canvas"); c.id = "livePh"; c.setAttribute("aria-hidden", "true"); c.style.cssText = "position:absolute;pointer-events:none;background:transparent;border:0;border-radius:0"; base.parentNode.style.position = "relative"; base.after(c); }
+  const dpr = window.devicePixelRatio || 1, w = base.clientWidth, h = base.clientHeight;
+  if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+  c.style.left = (base.offsetLeft + base.clientLeft) + "px"; c.style.top = (base.offsetTop + base.clientTop) + "px"; c.style.width = w + "px"; c.style.height = h + "px";
+  const g = c.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h); return g;
+}
+function drawPlayhead() {
+  try { drawPlayhead_(); } catch { } // the audio elements may not exist yet during start-up
+}
+function drawPlayhead_() {
+  const g = phCanvas(); if (!g) return; const M = MIMIC; if (!M) return;
+  const mark = (x, color) => { if (x == null) return; g.save(); g.strokeStyle = color; g.lineWidth = 2; g.globalAlpha = 0.9; g.beginPath(); g.moveTo(x, M.top - 4); g.lineTo(x, M.H - 2); g.stroke(); g.fillStyle = color; g.beginPath(); g.arc(x, M.top - 4, 3.5, 0, Math.PI * 2); g.fill(); g.restore(); };
+  if (!audioEl.paused && M.P) mark(timeToX(M.P, M.nb, audioEl.currentTime), css("--fg"));
+  if (!meEl.paused && M.take) mark(timeToX(M.take.pt, M.tb, meEl.currentTime), css("--accent"));
+}
+function phLoop() { cancelAnimationFrame(PH_RAF); const tick = () => { drawPlayhead(); if (MIMIC && (!audioEl.paused || !meEl.paused)) PH_RAF = requestAnimationFrame(tick); else PH_RAF = 0; }; tick(); }
 // continuous curve; with boundaries each syllable is stretched into its slot. Filled-in (unvoiced) parts are drawn faint.
 function curveRaw(g, pt, b, slots, n, yC, W, L, color, lw, alpha) {
   const N = pt.ch.length; if (!N) return;
@@ -600,6 +635,8 @@ $("#testExport").onclick = async () => {
 };
 $("#testBox").addEventListener("toggle", () => { if ($("#testBox").open) renderTestList(); });
 const meEl = new Audio();
+["play", "playing", "seeked"].forEach(ev => { audioEl.addEventListener(ev, phLoop); meEl.addEventListener(ev, phLoop); });
+["pause", "ended"].forEach(ev => { audioEl.addEventListener(ev, () => drawPlayhead()); meEl.addEventListener(ev, () => drawPlayhead()); });
 function playMe() { const t = TAKES[TAKE_SEL]; if (!t) return Promise.resolve(); return new Promise(res => { meEl.src = t.url; meEl.onloadedmetadata = () => { try { meEl.currentTime = t.pt.startSec; } catch { } }; meEl.onended = res; meEl.onerror = res; meEl.onpause = res; meEl.play().catch(res); }); }
 function playNativeP() {
   if (!CUR) return Promise.resolve();
