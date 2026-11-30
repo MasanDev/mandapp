@@ -39,6 +39,7 @@ end of the main script in `index.html`; new parts live in their own file.
 | `h(tag, attrs, ...children)` | creates an element (`class`, `onclick`, `style` … as attributes) |
 | `$(selector)`, `toast(text)`, `openSheet(contentElement)`, `closeSheet()` | UI helpers |
 | `profile()`, `saveProfile(p)` | the learner profile: `level`, `placement`, `minutesPerDay`, `daysPerWeek`, `focus`, `goals`, `goalDate`, `interests`, `newPerDay` |
+| `addWords(list, card?)` | bulk add `[{ hanzi, extra }]` without a toast per word; `card` can transform the new card (e.g. known) |
 | `words()` | all word cards (`hanzi`, `pinyin`, `en`, `card` (FSRS), `hsk` …) |
 | `hsk()` | `{ word: HSK level 1–6 }` |
 | `loadDict()`, `lookup(w)`, `bestEntry(w)`, `cleanDefs(defs)` | CC-CEDICT dictionary |
@@ -108,3 +109,7 @@ its numbers through `SK().results()`. A new exercise that keeps scores can add i
 
 `Mandapp.memory` (`modules/memory.js`) holds short notes about the learner: `list()`, `add(text, source)`, `remove(id)`,
 `summary()`. The summary is part of `ctx.profileSummary()`, so every prompt that uses it sees the notes.
+
+## Level
+
+`Mandapp.level` (modules/level.js) reads the level from the profile: `get()` → `{ band, theta, label }` (band 0 = beginner, θ from the placement test, e.g. 4.4), `sentenceBand(zh)` (HSK band covering 90 % of the words) and `fits(zh, [lo, hi])`. Use it instead of parsing `profile.level` when picking or generating content.

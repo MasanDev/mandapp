@@ -928,7 +928,9 @@ function buildDayPass() {
   const words = pick(shuffled(pool.filter(i => lw.some(w => i.zh.includes(w)))), Math.round(size * 0.3));
   const t = latestTopic(); const tw = t && t.words ? t.words : [];
   const topic = pick(shuffled(pool.filter(i => tw.some(w => i.zh.includes(w)))), Math.max(0, Math.min(3, size - hard.length - words.length)));
-  const fresh = pick(shuffled(pool.filter(i => !SRS[i.id])), size - hard.length - words.length - topic.length);
+  // new sentences: those at the learner's level first (Mandapp.level, set by the placement test), then any
+  const lv = window.Mandapp && Mandapp.level; const unseen = pool.filter(i => !SRS[i.id]);
+  const fresh = pick(shuffled(lv ? unseen.filter(i => lv.fits(i.zh)) : []).concat(shuffled(unseen)), size - hard.length - words.length - topic.length);
   const rest = pick(shuffled(pool), size - hard.length - words.length - topic.length - fresh.length);
   const ids = shuffled([...words, ...topic, ...fresh, ...rest]); ids.unshift(...hard);
   return { date: todayKey(), size, ids, done: [], meta: { hard: hard.length, words: words.length, topic: topic.length, fresh: fresh.length + rest.length } };
@@ -1018,6 +1020,8 @@ window.SK = { show, countWith, topicCount, startTopic, syncPron, importText: t =
   // for modules (e.g. the placement test): sentences with native audio, and their audio as a Blob
   sentences: () => ITEMS.filter(i => i.audio || i.audioPath), whenReady: () => READY, audio: async it => { await ensureAudio(it); return it.audio || null; },
   results: () => results() };
+// the placement test rebuilds today's session after setting a new level
+window.SK.rebuildDayPass = () => getDayPass(true);
 // A compact summary of how the learner did in the shadow part, for the teacher (get_results): weakest first.
 async function results() {
   await READY; const pct = o => o && o.n ? Math.round(o.ok / o.n * 100) : null;
@@ -1054,7 +1058,8 @@ async function lsBuild() {
   const S = await lsSrs(); const end = endOfToday(); const all = practiceItems(); const pool = lsPool();
   const shuffled = a => a.map(x => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
   const due = all.filter(i => S[i.id] && S[i.id].due <= end).sort((a, b) => S[a.id].due - S[b.id].due).slice(0, Math.ceil(LS_SIZE / 2)).map(i => i.id);
-  const fresh = shuffled(pool.filter(i => !S[i.id] && !due.includes(i.id))).slice(0, LS_SIZE - due.length).map(i => i.id);
+  const lv = window.Mandapp && Mandapp.level; const unheard = pool.filter(i => !S[i.id] && !due.includes(i.id));
+  const fresh = [...new Set(shuffled(lv ? unheard.filter(i => lv.fits(i.zh)) : []).concat(shuffled(unheard)))].slice(0, LS_SIZE - due.length).map(i => i.id);
   const rest = shuffled(pool.filter(i => !due.includes(i.id) && !fresh.includes(i.id))).slice(0, LS_SIZE - due.length - fresh.length).map(i => i.id);
   return due.concat(shuffled(fresh.concat(rest)));
 }
