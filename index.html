@@ -1726,7 +1726,7 @@ function openSettings() {
     h("div", { class: "row" }, keyTest, keyDel), keyNote,
     Mandapp.voice ? Mandapp.voice.settings(Mandapp.app) : null,
     h("label", { class: "lbl", for: "sLevel" }, "Level"), level,
-    h("a", { class: "btn", href: p.placement ? "#placement?new=1" : "#placement", style: "text-decoration:none;text-align:center", onclick: () => closeSheet() }, p.placement ? "Redo the placement test" : "Take the placement test"),
+    h("a", { class: "btn", href: "#placement?new=1", style: "text-decoration:none;text-align:center", onclick: () => closeSheet() }, p.placement ? "Redo the placement test" : "Take the placement test"),
     h("label", { class: "lbl", for: "sInt" }, "Interests (used in example sentences)"), interests,
     h("label", { class: "lbl", for: "sGoals" }, "Goal"), goals,
     h("label", { class: "lbl", for: "sNew" }, "New words per day"), npd,
@@ -1744,6 +1744,7 @@ function openSettings() {
       h("button", { class: "btn", type: "button", onclick: exportData }, "Export everything (JSON)"),
       h("label", { class: "btn" }, "Import", fileIn)),
     h("div", { class: "note" }, "Import accepts a Mandapp backup (JSON), pronunciation stats, or a text file with one word per line (Pleco/Anki: characters, tab, pinyin, tab, meaning)."),
+    h("a", { class: "btn", href: "#placement?clean=1", style: "text-decoration:none;text-align:center", onclick: () => closeSheet() }, "Start clean…"),
     h("h2", null, "Shadow"),
     h("div", { class: "row" },
       h("button", { class: "btn", type: "button", onclick: () => { closeSheet(); exportToStudio(); } }, "Send words to Shadow")),
@@ -1797,7 +1798,20 @@ Mandapp.app = {
   sampleMsg, explainIn, profileSummary, dayKey, fmtIvl, models: MODELS,
   claudeCall: (body, tier) => { if (!STATE.sample) return Promise.reject({ code: "no_key" }); countCall(); return claudeCall(body, tier); }, words: () => [...STATE.words.values()], SK: () => window.SK,
   addWord: (hanzi, extra) => addWord(hanzi, extra).then(w => { onWordsChanged(); return w; }), hasWord: hanzi => STATE.byHanzi.has(hanzi),
-  wordByHanzi: hanzi => STATE.byHanzi.get(hanzi) || null, sentencePinyin, openWordSheet, saveWord: w => Store.saveWord(w).then(() => onWordsChanged()), deleteWord: id => Store.deleteWord(id).then(() => onWordsChanged()), refreshHome: () => renderHomeCards()
+  wordByHanzi: hanzi => STATE.byHanzi.get(hanzi) || null, sentencePinyin, openWordSheet, saveWord: w => Store.saveWord(w).then(() => onWordsChanged()), deleteWord: id => Store.deleteWord(id).then(() => onWordsChanged()), refreshHome: () => renderHomeCards(),
+  // bulk add without a toast per word: [{ hanzi, extra }], optional card(card) → card (e.g. mark as known); returns how many were added
+  addWords: async (list, card) => {
+    await loadDict().catch(() => { }); let n = 0;
+    for (const { hanzi, extra } of list || []) { if (!hanzi || STATE.byHanzi.has(hanzi)) continue; const w = makeWord(hanzi, extra); if (card) w.card = card(w.card); try { await Store.saveWord(w); n++; } catch (e) { handleDbError(e); break; } }
+    onWordsChanged(); updateSubtitle(); return n;
+  },
+  exportData: () => exportData(),
+  // Start clean (placement test): empty words, logs and profile in the main store; settings in the profile are kept
+  resetAll: async () => {
+    const keep = {}; for (const k of ["newPerDay", "tierSentences"]) if (STATE.profile[k] != null) keep[k] = STATE.profile[k];
+    LOCAL = {}; STATE.words.clear(); indexWords(); STATE.logCache.clear(); STATE.profile = Object.assign({}, PROFILE_DEFAULT, keep);
+    LOCAL.profile = STATE.profile; await localFlush(); try { localStorage.removeItem(LOCAL_KEY); } catch { }
+  }
 };
 // the start screen: the week at a glance (teacher's comment, this week's exercises, idiom of the day), built from the
 // modules' home cards; tapping an exercise row opens that exercise
@@ -1863,6 +1877,7 @@ initStorage().then(async () => { await MOD.boot(Mandapp.app); route(); loadDict(
 <!-- modules: one file per exercise, registered with Mandapp.modules (see docs/MODULES.md) -->
 <script src="modules/voice.js"></script>
 <script src="modules/style.js"></script>
+<script src="modules/level.js"></script>
 <script src="modules/placement.js"></script>
 <script src="modules/week.js"></script>
 <script src="modules/teacher.js"></script>
