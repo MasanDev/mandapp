@@ -404,7 +404,7 @@ function renderTakes() {
   if (TAKES.length > 1) { row.append(h("span", { class: "note" }, T("Takes:"))); TAKES.forEach((t, i) => row.append(h("button", { class: "chip" + (i === TAKE_SEL ? " on" : ""), onclick: () => { TAKE_SEL = i; renderTakes(); drawMimic(); } }, String(t.n)))); }
 }
 // Two views of the same analysis (analysis.js: pYIN, gaps filled, Chao scale 1–5 from each speaker's own range):
-// "Shape" = one stylised curve per syllable in equal slots, with the expected tone shape as a wide ghost line behind;
+// "Shape" = one stylised curve per syllable in equal slots (only the model voice and you, no ideal tone shapes);
 // "Curve" = the continuous curve, stretched syllable by syllable onto the native timing. No verdicts.
 let CURVE_VIEW = "shape";
 try { CURVE_VIEW = localStorage.getItem("studio-curve") || "shape"; } catch { }
@@ -449,11 +449,6 @@ function drawMimic(live) {
     g.textAlign = "start"; g.textBaseline = "alphabetic";
   }
   const line = (pts, x0, w, color, lw, alpha, dash) => { g.save(); g.globalAlpha = alpha; g.strokeStyle = color; g.lineWidth = lw; g.lineCap = "round"; g.lineJoin = "round"; if (dash) g.setLineDash(dash); g.beginPath(); pts.forEach((v, i) => { const X = x0 + i / Math.max(1, pts.length - 1) * w, Y = yC(v); i ? g.lineTo(X, Y) : g.moveTo(X, Y); }); g.stroke(); g.restore(); };
-  // ghost: expected tone shape (after tone sandhi)
-  if (slots && !live) for (let k = 0; k < n; k++) {
-    const [x, w] = slots[k], shp = MA.expectedShape(tones, k), m = tones[k] === 5 ? w * 0.3 : w * 0.16;
-    line(shp, x + m, w - 2 * m, css("--t" + tones[k]) || css("--muted"), Math.min(14, Math.max(6, w * 0.16)), 0.22);
-  }
   if (live) { // while recording: your curve so far, full width (register not known yet)
     if (P) curveRaw(g, P, nb, slots, n, yC, W, L, css("--muted"), 4, 0.5);
     const pts = live.map(MA.liveChao); g.strokeStyle = css("--accent"); g.lineWidth = 2.5; g.lineCap = "round"; g.beginPath(); let pen = false;
