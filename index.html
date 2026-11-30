@@ -195,6 +195,15 @@ canvas{width:100%;display:block;background:var(--surface);border:1px solid var(-
 .segctl{display:grid;grid-template-columns:repeat(3,1fr);background:var(--sunk);border-radius:12px;padding:3px;gap:3px}
 .segctl .chip{justify-content:center;background:transparent;border-radius:9px;padding:7px 0;font-weight:600;font-size:.88rem;color:var(--muted)}
 .segctl .chip.on{background:var(--surface);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.segctl.two{grid-template-columns:1fr 1fr}
+.lvlpick{display:flex;align-items:center;gap:8px}
+.lvlpick .segctl{flex:1;min-width:0}
+.srcseg .chip{font-size:.8rem;padding:7px 2px;line-height:1.15}
+#v-skugga[data-src="own"] #passCard,#v-skugga[data-src="gen"] #passCard,#v-skugga[data-src="own"] #homeLists,#v-skugga[data-src="gen"] #homeLists{display:none}
+.hrow2{display:flex;align-items:center;gap:6px;border-top:1px solid var(--line);padding-top:4px}
+.hrow2:first-of-type{border-top:0}
+.hrowbtn{all:unset;cursor:pointer;flex:1;min-width:0;padding:6px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hrowbtn small{color:var(--muted);font-size:.78rem}
 .ctrl{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding:4px 8px}
 .cbtn{display:grid;justify-items:center;gap:4px;font-size:.8rem;color:var(--muted);background:none;border:0}
 .cbtn .r{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:var(--surface);border:1px solid var(--line);font-size:1.1rem;color:var(--fg)}
@@ -314,11 +323,12 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 8px);background:var(--
 
   <!-- SHADOW: HOME -->
   <section class="view" id="v-skugga">
+    <div id="srcCard"></div>
     <div id="passCard"></div>
     <div id="homeLists" class="stack"></div>
     <div class="tiles2">
       <a class="tile2" href="#ova?fri=1"><i>说</i><b>Free practice</b><small>Search and pick from all sentences</small></a>
-      <a class="tile2" href="#lyssna"><i>懂</i><b>Listen first</b><small>Hear longer sentences, read later</small></a>
+      <a class="tile2" href="#lyssna"><i>懂</i><b>Listen first</b><small>Hear sentences at your level, read later</small></a>
       <a class="tile2" href="#tonpar"><i>调</i><b>Tone pairs</b><small>All 20 pairs with real voices</small></a>
       <a class="tile2" href="#hor"><i>听</i><b>Ear training</b><small>Tones and minimal pairs</small></a>
       <a class="tile2" href="#bibliotek"><i>库</i><b>Library</b><small>Your own phrases and Tatoeba</small></a>
@@ -488,6 +498,7 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 8px);background:var(--
       <button type="button" class="chip on" data-k="words">Words</button><button type="button" class="chip on" data-k="phrases">Phrases</button><button type="button" class="chip on" data-k="dialogue">Dialogue</button><button type="button" class="chip" data-k="text">A text to read</button>
     </div>
     <div class="row" id="lenRow" hidden><label class="small" for="lasLen">Text length</label><select id="lasLen"><option value="150">Short (~150 characters)</option><option value="300" selected>Medium (~300 characters)</option><option value="500">Long (~500 characters)</option></select></div>
+    <div id="amneLevel"></div>
     <div class="stack" id="recentBox"></div>
     <button class="btn primary block" id="btnGen" type="button">Generate</button>
     <div class="note" id="genNote"></div>
@@ -1279,6 +1290,7 @@ function renderRecent() {
   const box = $("#recentBox"); box.replaceChildren(); const hist = (STATE.profile.todayHistory || []).slice(0, 6); if (!hist.length) return;
   box.append(h("div", { class: "lbl" }, "Recent topics"), h("div", { class: "row" }, hist.map(x => h("button", { class: "chip", type: "button", onclick: () => { $("#topicText").value = x.text; } }, x.text.length > 30 ? x.text.slice(0, 29) + "…" : x.text))));
 }
+const lvl = () => window.Mandapp && Mandapp.difficulty ? Mandapp.difficulty.prompt("topic") : "";
 const bankList = n => [...STATE.words.values()].map(w => w.hanzi).slice(0, n);
 const cleanWord = x => ({ hanzi: String(x.hanzi || "").trim(), pinyin: String(x.pinyin || ""), sv: String(x.gloss || x.sv || ""), note: String(x.note || "") });
 const avoidList = () => [...new Set([...AM.words.map(w => w.hanzi), ...AM.rejected, ...bankList(400)])].filter(Boolean);
@@ -1289,6 +1301,7 @@ function genIdag(text, parts) {
   if (parts.includes("dialogue")) { asks.push("Give a short realistic dialogue with 6–8 lines between A (the learner) and the other person (who = B). " + Mandapp.style.PEOPLE_ASK + " " + Mandapp.style.DIALOGUE + " " + Mandapp.style.examples(3)); form.push(Mandapp.style.PEOPLE, '"dialogue":[{"who":"A","zh":"...","sv":"English translation","style":"optional"}]'); }
   return STATE.sample.json(
 `Someone learning Mandarin Chinese writes what they will do today or want to be able to talk about: «${text}». ${profileSummary()}.
+${lvl()}
 ${asks.join("\n")}
 Answer only with JSON: {${form.join(",")}}`, { modelTier: "default" });
 }
@@ -1298,6 +1311,7 @@ function genText(topic, len) {
   return STATE.sample.json(
 `Write a coherent, interesting text in Simplified Chinese for someone learning Mandarin. ${profileSummary()}.
 Topic: ${topic}. Length: about ${len} characters.
+${lvl()}
 ${Mandapp.style.TEXT}
 Important (Hacking Chinese: read texts where 95–98 % of the words are known): use mainly words at the learner's level${known.length ? " and words the learner already knows, for example: " + known.join("、") : ""}.${learning.length ? " Weave in as many as possible of these words the learner is learning: " + learning.join("、") + "." : ""} Avoid rare words.
 Also give an English translation and 3 comprehension questions in Chinese with short answers.
@@ -1337,6 +1351,7 @@ async function regenWord(i) {
   try {
     const r = await STATE.sample.json(
 `Someone learning Mandarin Chinese is preparing for: «${AM.topic}». ${profileSummary()}.
+${lvl()}
 Give 1 new useful word or expression for the situation that the learner probably does not know yet. It must not be any of these: ${avoidList().join("、")}. Skip basic HSK 1–3 words.
 Answer only with JSON: {"hanzi":"...","pinyin":"with tone marks","gloss":"short English meaning","note":"short tip in ${explainIn()}, or empty"}`, { modelTier: "quick" });
     const w = cleanWord(r && r.hanzi ? r : (r && Array.isArray(r.words) && r.words[0]) || {});
@@ -1351,6 +1366,7 @@ async function moreWords(n) {
   try {
     const r = await STATE.sample.json(
 `Someone learning Mandarin Chinese is preparing for: «${AM.topic}». ${profileSummary()}.
+${lvl()}
 Give ${n} new useful words or expressions for the situation that the learner probably does not know yet. None of these: ${avoidList().join("、")}. Skip basic HSK 1–3 words.
 Answer only with JSON: {"words":[{"hanzi":"...","pinyin":"with tone marks","gloss":"short English meaning","note":"short tip in ${explainIn()}, or empty"}]}`, { modelTier: "quick" });
     const got = (r && Array.isArray(r.words) ? r.words : []).filter(x => x && x.hanzi).map(cleanWord).filter(w => !AM.words.some(x => x.hanzi === w.hanzi));
@@ -1364,13 +1380,14 @@ async function regenLine(kind, i) {
   arr[i] = Object.assign({}, old, { loading: true }); renderGen();
   const prompt = kind === "phrases"
     ? `Someone learning Mandarin Chinese is preparing for: «${AM.topic}». ${profileSummary()}.
+${lvl()}
 Current phrases: ${AM.phrases.map(p => p.zh).join(" / ")}.
 Give 1 new phrase the learner can say in the situation, unlike any of them.
 Answer only with JSON: {"zh":"...","sv":"English translation"}`
     : `Someone learning Mandarin Chinese is preparing for: «${AM.topic}». ${profileSummary()}.
 Dialogue (A = the learner${AM.people.map(p => ", " + p.id + " = " + Mandapp.style.describe(p)).join("")}):
 ${AM.dialogue.map((d, k) => (k + 1) + ". " + d.who + ": " + d.zh).join("\n")}
-Rewrite line ${i + 1} (${old.who}) so that it says something different but still fits between the lines before and after. Keep it real spoken Mandarin (口语), in character for the speaker.
+Rewrite line ${i + 1} (${old.who}) so that it says something different but still fits between the lines before and after. Keep it real spoken Mandarin (口语), in character for the speaker. ${lvl()}
 Answer only with JSON: {"zh":"...","sv":"English translation"}`;
   try {
     const r = await STATE.sample.json(prompt, { modelTier: "quick" });
@@ -1398,6 +1415,14 @@ function lineRow(kind, x, i) {
     h("button", { class: "ib", type: "button", "aria-label": "Read aloud", onclick: () => kind === "dialogue" ? Mandapp.style.speakLine(Mandapp.app, x, AM.people) : speak(x.zh, { role: "learner" }) }, "▶"),
     h("button", { class: "ib", type: "button", "aria-label": "Replace the line", onclick: () => regenLine(kind, i) }, "↻"));
 }
+// a phrase or dialogue line for the shadow player, with the voice it is read with in the app
+function shadowLine(x, kind) {
+  const V = Mandapp.voice; const o = { zh: x.zh, sv: x.sv };
+  if (!V) return o;
+  if (kind === "dialogue") { const others = V.cast(AM.people); const c = x.who === "A" ? V.choose({ role: "learner", others, style: x.style }) : V.choose({ person: others.find(p => p.id === x.who) || others[0] || { gender: "" }, style: x.style }); o.voice = c.voice; o.style = c.style; }
+  else { const c = V.choose({ role: "learner" }); o.voice = c.voice; o.style = c.style; }
+  return o;
+}
 function renderGen() {
   const out = $("#genOut"); out.replaceChildren();
   const tabs = [["words", "Words", AM.words.length], ["phrases", "Phrases", AM.phrases.length], ["dialogue", "Dialogue", AM.dialogue.length], ["text", "Text", AM.text ? 1 : 0]].filter(x => x[2]);
@@ -1416,14 +1441,17 @@ function renderGen() {
   } else if (AM.tab === "phrases" || AM.tab === "dialogue") {
     AM[AM.tab].forEach((x, i) => body.append(lineRow(AM.tab, x, i))); out.append(body);
     if (AM.tab === "dialogue" && AM.people.length) out.append(h("div", { class: "note", "data-noi18n": "" }, AM.people.map(p => Mandapp.style.describe(p)).join(" / ")));
-    out.append(h("div", { class: "note" }, Mandapp.voice && Mandapp.voice.on() ? "▶ reads aloud with Azure voices. Shadow only uses real recordings." : "▶ reads aloud with the device voice (add an Azure key in Settings for natural voices). Shadow only uses real recordings."));
+    const ready = AM[AM.tab].filter(x => !x.loading);
+    if (ready.length && window.SK && SK.shadowTexts) out.append(h("button", { class: "btn block", type: "button", onclick: () => SK.shadowTexts(ready.map(x => shadowLine(x, AM.tab)), { title: AM.topic.slice(0, 30), source: "gen" }) }, AM.tab === "dialogue" ? "说 Shadow the dialogue" : "说 Shadow the phrases"));
+    out.append(h("div", { class: "note" }, Mandapp.voice && Mandapp.voice.on() ? "▶ reads aloud with Azure voices." : "▶ reads aloud with the device voice (add an Azure key in Settings for natural voices)."));
   } else if (AM.tab === "text") {
     const r = AM.text; const text = String(r.text || ""); const used = (r.learning || []).filter(wd => text.includes(wd));
     out.append(h("div", { class: "card stack" },
       h("div", { class: "row", style: "justify-content:space-between" }, h("b", { class: "zh", style: "font-size:1.15rem" }, String(r.title || "")), h("button", { class: "chip", type: "button", onclick: () => speak(text, { role: /news|新闻/i.test(String(r.genre || "")) ? "news" : "" }) }, "▶ Read aloud")),
       h("div", { style: "font-size:1.15rem;line-height:2" }, zhText(text)),
       used.length ? h("div", { class: "note" }, t("Words from your word bank in the text:") + " ", h("span", { class: "zh" }, used.join("、"))) : null,
-      (() => { const d = h("details", null, h("summary", { class: "small" }, "Show translation")); d.append(h("div", { class: "small muted", style: "margin-top:6px" }, String(r.sv || ""))); return d; })()));
+      (() => { const d = h("details", null, h("summary", { class: "small" }, "Show translation")); d.append(h("div", { class: "small muted", style: "margin-top:6px" }, String(r.sv || ""))); return d; })(),
+      window.SK && SK.shadowTexts ? h("button", { class: "btn block", type: "button", onclick: () => SK.shadowTexts(Mandapp.shadowTexts.split(text).map(zh => ({ zh, role: /news|新闻/i.test(String(r.genre || "")) ? "news" : "" })), { title: String(r.title || AM.topic).slice(0, 30), source: "gen" }) }, "说 Shadow the text") : null));
     out.append(h("div", { class: "note" }, "Tap words you do not know. Words you look up often appear under Words → Progress."));
     if (Array.isArray(r.questions) && r.questions.length) {
       out.append(h("h2", null, "Questions"));
@@ -1797,7 +1825,7 @@ MOD.register({ id: "skugga", tab: { label: "Shadow", icon: "声", order: 10 },
     { type: "tonepairs", label: "Tone pairs", unit: "rounds", href: "#tonpar", perMin: 2, weight: 0.5, focus: ["tones", "speaking"] }] });
 // the quick topic generator now lives under Scenes (modules/scenes.js); #amne?q=… fills in the topic
 MOD.register({ id: "amne",
-  views: [{ id: "amne", title: "Quick topic", tab: "scenes", render: (el, qs) => { renderRecent(); const q = new URLSearchParams(qs || "").get("q"); if (q) $("#topicText").value = q; } }],
+  views: [{ id: "amne", title: "Quick topic", tab: "scenes", render: (el, qs) => { renderRecent(); if (Mandapp.difficulty) $("#amneLevel").replaceChildren(Mandapp.difficulty.picker("topic")); const q = new URLSearchParams(qs || "").get("q"); if (q) $("#topicText").value = q; } }],
   activities: [{ type: "readText", label: "Read a text", unit: "texts", href: "#amne", perMin: 0.1, weight: 1, focus: ["reading", "characters"] }] });
 MOD.register({ id: "repetera", tab: { label: "Review", icon: "复", order: 30, badgeId: "dueBadge" },
   views: [{ id: "repetera", title: "Review", render: () => { if (!RV.sessionStarted) renderReview(); } }],
@@ -1854,6 +1882,8 @@ initStorage().then(async () => { await MOD.boot(Mandapp.app); route(); loadDict(
 <script src="modules/week.js"></script>
 <script src="modules/teacher.js"></script>
 <script src="modules/teacher-chat.js"></script>
+<script src="modules/difficulty.js"></script>
+<script src="modules/shadow-texts.js"></script>
 <script src="modules/idiom.js"></script>
 <script src="modules/teacher-write.js"></script>
 <script src="modules/memory.js"></script>

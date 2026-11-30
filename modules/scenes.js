@@ -14,6 +14,7 @@
   const save = () => ctx.kv.set(KEY, S).catch(e => console.warn("scenes save", e));
   const byId = id => S.find(s => s.id === id);
   const stepsDone = s => STEPS.filter(([k]) => s.steps && s.steps[k]).length;
+  const lvl = () => Mandapp.difficulty ? Mandapp.difficulty.prompt("scene") : "Pitch it at their level.";
   const str = (x, n) => String(x == null ? "" : x).slice(0, n || 400);
 
   /* ---------- generation ---------- */
@@ -22,7 +23,7 @@
     const mine = ctx.words().map(w => w.hanzi).slice(0, 300);
     const j = await ctx.claude(
 `A Mandarin learner wants to handle one real-life situation, as a small intensive "scene": «${situation}». ${ctx.profileSummary()}.
-Build a short course that makes them able to get through this situation for real. Pitch it at their level; it is fine to be a bit above it for the words that the situation needs.
+Build a short course that makes them able to get through this situation for real. ${lvl()} It is fine to go a bit above that for the words that the situation needs.
 - title: short English name; zh: short Chinese name; goal: one sentence, what they will be able to do.
 - words: the 12 most useful words for this situation that they probably do not know yet${mine.length ? " (they already have: " + mine.join("、") + ")" : ""}; note = short tip in ${ctx.explainIn()} or empty.
 - people: ${Mandapp.style.PEOPLE_ASK}
@@ -48,6 +49,7 @@ Answer only with JSON: {"title":"...","zh":"...","goal":"...","words":[{"hanzi":
   async function regenWord(s, i) {
     const old = s.words[i]; const avoid = s.words.map(w => w.hanzi).concat(ctx.words().map(w => w.hanzi).slice(0, 300));
     const j = await ctx.claude(`A Mandarin learner is preparing for this situation: «${s.situation}». ${ctx.profileSummary()}.
+${lvl()}
 Give 1 other useful word for it that they probably do not know, none of: ${avoid.join("、")}.
 Answer only with JSON: {"hanzi":"...","pinyin":"with tone marks","gloss":"short English meaning","note":"short tip in ${ctx.explainIn()}, or empty"}`, { modelTier: "quick" });
     if (!j || !j.hanzi) throw { code: "invalid_json" };
@@ -93,6 +95,7 @@ Answer only with JSON: {"hanzi":"...","pinyin":"with tone marks","gloss":"short 
       h("div", { class: "card stack" },
         h("label", { class: "lbl" }, "New scene: which situation do you want to handle?"), input,
         h("div", { class: "row", style: "flex-wrap:wrap;gap:6px" }, IDEAS.filter(x => !S.some(s => s.situation === t(x))).slice(0, 6).map(x => h("button", { class: "chip", type: "button", onclick: () => { input.value = t(x); } }, x))),
+        Mandapp.difficulty ? Mandapp.difficulty.picker("scene") : null,
         h("div", { class: "row" }, btn), note),
       active.length ? h("div", { class: "lbl" }, "In progress") : null,
       ...active.map(s => h("a", { class: "card scrow", href: "#scene?q=" + s.id },
@@ -160,7 +163,8 @@ Answer only with JSON: {"hanzi":"...","pinyin":"with tone marks","gloss":"short 
       ...ppl.map(p => h("div", { class: "small", "data-noi18n": "" }, Mandapp.style.describe(p) + (Mandapp.voice && Mandapp.voice.on() && p.voice ? " · 🔊 " + Mandapp.voice.name(p.voice) : "")))) : null;
     const dialogue = step("dialogue", 2, STEPS[2][1], [cast,
       h("div", { class: "row", style: "margin:6px 0;flex-wrap:wrap" }, h("button", { class: "btn", type: "button", onclick: playAll }, "▶ Play the dialogue"),
-        h("button", { class: "chip", type: "button", onclick: ev => { hide = !hide; ev.currentTarget.classList.toggle("on", hide); drawLines(); } }, "Role-play: hide my lines")),
+        h("button", { class: "chip", type: "button", onclick: ev => { hide = !hide; ev.currentTarget.classList.toggle("on", hide); drawLines(); } }, "Role-play: hide my lines"),
+        c.SK() && c.SK().shadowTexts ? h("button", { class: "chip", type: "button", onclick: () => { const V = Mandapp.voice; const others = V ? V.cast(ppl) : ppl; c.SK().shadowTexts(s.dialogue.map(d => { const o = { zh: d.zh, sv: d.sv }; if (V) { const ch = d.who === "A" ? V.choose({ role: "learner", others, style: d.style }) : V.choose({ person: others.find(p => p.id === d.who) || others[0] || { gender: "" }, style: d.style }); o.voice = ch.voice; o.style = ch.style; } return o; }), { title: s.zh || s.title, source: "gen" }); } }, "说 Shadow the dialogue") : null),
       lines,
       h("div", { class: "note" }, "In role-play your lines are hidden and the player pauses so you can say them."),
       nNative ? h("button", { class: "btn block", type: "button", style: "margin-top:6px", onclick: () => c.SK().startTopic(s.words.map(w => w.hanzi), s.title) }, t("Shadow {n} native sentences with these words", { n: Math.min(15, nNative) })) : null], t("I practised the dialogue"));

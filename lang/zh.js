@@ -11,7 +11,7 @@ I18N.add("zh", {
 
   // Shadow home and player
   "Free practice": "自由练习", "Search and pick from all sentences": "在所有句子中搜索和选择",
-  "Hear longer sentences, read later": "先听长句，再看文字", "All 20 pairs with real voices": "全部 20 种组合，真人录音",
+  "Hear sentences at your level, read later": "听适合你水平的句子，再看文字", "All 20 pairs with real voices": "全部 20 种组合，真人录音",
   "Tones and minimal pairs": "声调和最小对立组", "Your own phrases and Tatoeba": "你自己的短语和 Tatoeba",
   "Recordings and ear training": "录音和听力训练", "Back to Shadow": "返回跟读", "‹ Shadow": "‹ 跟读",
   "Choose voice": "选择声音", "Voice": "声音", "Mode": "模式", "Manual": "手动", "Loop": "循环",
@@ -224,5 +224,19 @@ I18N.add("zh", {
   "Storage: only this browser on this device. Export a backup now and then.": "存储：只在这台设备的这个浏览器里。请不时导出备份。", "Read-aloud:": "朗读：",
   "no Chinese voice found on the device": "设备上没有找到中文语音", "Backup saved": "备份已保存", "Copy the text and save it as a file:": "复制文字并保存为文件：",
   "Imported {n} word": "已导入 {n} 个词", "Imported {n} words": "已导入 {n} 个词", "The import failed": "导入失败",
-  "Level:": "水平：", "Placement test:": "分级测试：", "Interests:": "兴趣：", "Goals:": "目标：", "Focus:": "重点："
+  "Level:": "水平：", "Placement test:": "分级测试：", "Interests:": "兴趣：", "Goals:": "目标：", "Focus:": "重点：",
+
+  // own and generated texts, Azure voice in the shadow player, Listen first for your level
+  "(Azure voice)": "（Azure 声音）", "Getting the Azure voice…": "正在获取 Azure 声音…", "Azure voice: {v}": "Azure 声音：{v}", "Device voice": "设备声音", "Voice": "声音", "Native": "真人", "▶ Voice": "▶ 声音", "▶ Native": "▶ 真人",
+  "Azure voice (text-to-speech), not a native recording. The pitch curve is compared with it.": "Azure 合成声音，不是真人录音。音高曲线和它比较。",
+  "Add an Azure key under 我 to hear this text in a natural voice and compare pitch curves. Until then ▶ uses the device voice.": "在“我”里添加 Azure 密钥，就能用自然的声音听这段文字并比较音高曲线。在那之前 ▶ 使用设备声音。",
+  "There is no Chinese text to shadow": "没有可以跟读的中文", "Your text": "你的文字",
+  "Written for your level": "按你的水平写", "Native recordings": "真人录音", "Sentences": "句子",
+  "Sentences for your level need an Anthropic API key (Settings, 我). Until then native recordings are used.": "按水平生成句子需要 Anthropic API 密钥（设置，我）。在那之前使用真人录音。",
+  "Claude writes new sentences from words you know and are learning; Azure voices read them (several voices).": "Claude 用你认识和正在学的词写新句子，由 Azure 声音朗读（多种声音）。",
+  "Claude writes new sentences from words you know and are learning. Add an Azure key under 我 for natural voices; until then the device voice reads them.": "Claude 用你认识和正在学的词写新句子。在“我”里添加 Azure 密钥可以用自然的声音；在那之前由设备声音朗读。",
+  "8–12 characters": "8–12 个字", "14–28 characters": "14–28 个字", "Claude is writing sentences for your level…": "Claude 正在按你的水平写句子…", "Something went wrong": "出错了",
+  "You hear a sentence without seeing the text. Listen as many times as you like, choose how much you caught, then see characters, pinyin and translation. Sentences you miss come back on the same review schedule as the word cards.": "你先听一个句子，看不到文字。想听几遍都可以，选出你听懂了多少，然后再看汉字、拼音和翻译。没听懂的句子会按和词卡一样的复习计划再出现。",
+  "说 Shadow the dialogue": "说 跟读对话", "说 Shadow the phrases": "说 跟读句子", "说 Shadow the text": "说 跟读短文",
+  "▶ reads aloud with Azure voices.": "▶ 用 Azure 声音朗读。", "▶ reads aloud with the device voice (add an Azure key in Settings for natural voices).": "▶ 用设备的语音朗读（在设置里加 Azure 密钥可以用更自然的声音）。"
 });
