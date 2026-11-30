@@ -405,10 +405,11 @@ function renderTakes() {
 }
 // Two views of the same analysis (analysis.js: pYIN, gaps filled, Chao scale 1–5 from each speaker's own range):
 // "Shape" = one stylised curve per syllable in equal slots (only the model voice and you, no ideal tone shapes);
-// "Curve" = the continuous curve, stretched syllable by syllable onto the native timing. No verdicts.
+// "Curve" = the continuous curve, stretched syllable by syllable onto the native timing;
+// "Overlay" = native on its own timeline with your curve warped onto it frame by frame (DTW) and the gap shaded. No verdicts.
 let CURVE_VIEW = "shape";
 try { CURVE_VIEW = localStorage.getItem("studio-curve") || "shape"; } catch { }
-function setCurveView(v) { CURVE_VIEW = v; try { localStorage.setItem("studio-curve", v); } catch { } $("#cvShape").classList.toggle("on", v === "shape"); $("#cvCurve").classList.toggle("on", v === "curve"); drawMimic(); }
+function setCurveView(v) { CURVE_VIEW = v; try { localStorage.setItem("studio-curve", v); } catch { } $("#cvShape").classList.toggle("on", v === "shape"); $("#cvCurve").classList.toggle("on", v === "curve"); $("#cvOverlay").classList.toggle("on", v === "overlay"); drawMimic(); }
 const curT = () => { const syls = CUR ? itemSyls(CUR) : []; return { syls, tones: CUR ? MA.sandhi(syls, CUR.zh).tones : [], chars: CUR ? [...CUR.zh].filter(c => /[㐀-鿿]/.test(c)) : [] }; };
 // syllable boundaries in seconds: the model's when Syllables is on, otherwise energy valleys (native) / DTW onto native (you)
 function boundsFor(pt, n, ref) {
@@ -442,6 +443,10 @@ function drawMimic(live) {
     const ref = nb || tb; const tot = ref[n] - ref[0] || 1; slots = [];
     let x = L; for (let k = 0; k < n; k++) { const w = CURVE_VIEW === "shape" && !live ? (W - L) / n : (ref[k + 1] - ref[k]) / tot * (W - L); slots.push([x, w]); x += w; }
   } else if (n) { slots = []; for (let k = 0; k < n; k++) slots.push([L + k * (W - L) / n, (W - L) / n]); }
+  // Overlay: one shared time axis = the native recording's own timeline; syllable labels sit where native says them
+  const OV = CURVE_VIEW === "overlay" && !live && P && P.ch.length > 1;
+  const xN = OV ? (t => { const a = P.startSec + P.off, e = a + (P.ch.length - 1) * P.hop; return L + Math.max(0, Math.min(1, (t - a) / (e - a || 1))) * (W - L); }) : null;
+  if (OV && nb) slots = nb.slice(0, n).map((t, k) => [xN(t), Math.max(1, xN(nb[k + 1]) - xN(t))]);
   if (slots) {
     g.save(); g.setLineDash([3, 4]); g.strokeStyle = css("--line"); for (let k = 1; k < n; k++) { g.beginPath(); g.moveTo(slots[k][0], top - 4); g.lineTo(slots[k][0], H); g.stroke(); } g.restore();
     g.textAlign = "center"; g.textBaseline = "top";
@@ -455,7 +460,26 @@ function drawMimic(live) {
     pts.forEach((v, i) => { if (v == null) { pen = false; return; } const X = L + i / Math.max(pts.length, P ? P.ch.length : 1, 2) * (W - L); pen ? g.lineTo(X, yC(v)) : g.moveTo(X, yC(v)); pen = true; }); g.stroke();
     return;
   }
-  if (CURVE_VIEW === "shape" && slots) {
+  let inv = null;
+  if (OV) {
+    // your curve warped frame by frame onto the native timeline (DTW), drawn on top, with the gap between them shaded
+    curveRaw(g, P, null, null, n, yC, W, L, css("--muted"), 6, 0.85);
+    if (take) {
+      const U = take.pt; if (!U.map || U.mapRef !== P) { U.map = MA.dtwMap(P, U); U.mapRef = P; }
+      if (U.map) {
+        const N = P.ch.length, at = (arr, j) => { const lo = Math.floor(j), hi = Math.min(arr.length - 1, lo + 1), f = j - lo; const a = arr[lo], b = arr[hi]; return a == null ? b : b == null ? a : a + (b - a) * f; };
+        const w = { ch: [], fill: new Uint8Array(N), en: new Array(N).fill(0), startSec: P.startSec, hop: P.hop, off: P.off };
+        for (let i = 0; i < N; i++) { const j = U.map[i]; w.ch.push(at(U.ch, j)); w.fill[i] = U.fill[Math.round(j)] || 0; }
+        const xi = i => L + i / (N - 1) * (W - L);
+        g.save(); g.fillStyle = css("--accent"); g.globalAlpha = 0.16;
+        for (let i = 0; i < N - 1; i++) { const a0 = P.ch[i], a1 = P.ch[i + 1], b0 = w.ch[i], b1 = w.ch[i + 1]; if ([a0, a1, b0, b1].some(v => v == null)) continue; g.beginPath(); g.moveTo(xi(i), yC(a0)); g.lineTo(xi(i + 1), yC(a1)); g.lineTo(xi(i + 1), yC(b1)); g.lineTo(xi(i), yC(b0)); g.closePath(); g.fill(); }
+        g.restore();
+        curveRaw(g, w, null, null, n, yC, W, L, css("--accent"), 3, 1);
+        // your audio time → native frame (inverse of the monotone DTW map) → x
+        inv = t => { const j = (t - U.startSec - U.off) / U.hop; let lo = 0, hi = N - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (U.map[m] < j) lo = m + 1; else hi = m; } return xi(lo); };
+      }
+    }
+  } else if (CURVE_VIEW === "shape" && slots) {
     const one = (pt, b, color, lw) => { if (!pt || !b) return; for (let k = 0; k < n; k++) { const s = MA.stylize(pt, b[k], b[k + 1]); if (!s) continue; const [x, w] = slots[k], m = w * 0.16; line(s.pts, x + m, w - 2 * m, color, lw, s.conf < 0.35 ? 0.55 : 1, s.conf < 0.35 ? [2, 5] : null); } };
     one(P, nb, css("--muted"), 7);
     if (take) one(take.pt, tb, css("--accent"), 3);
@@ -465,7 +489,7 @@ function drawMimic(live) {
   }
   g.font = "11px " + css("--mono"); g.fillStyle = css("--muted");
   if (!P && CUR && CUR.audio) g.fillText(T("reading native…"), 16, H - 12);
-  MIMIC = live ? null : { slots, nb, tb, n, W, H, top, L, P, take };
+  MIMIC = live ? null : { slots, nb, tb, n, W, H, top, L, P, take, xN, inv };
   drawPlayhead();
 }
 /* ---------- playhead: a vertical line that moves over the curve in step with the audio ---------- */
@@ -474,6 +498,7 @@ function drawMimic(live) {
 let MIMIC = null, PH_RAF = 0;
 function timeToX(pt, b, t) {
   const M = MIMIC; if (!M || !pt) return null;
+  if (M.xN) { if (pt === M.P) return M.xN(t); if (M.inv) return M.inv(t); }
   if (b && M.slots && M.n) {
     if (t <= b[0]) return M.slots[0][0];
     if (t >= b[M.n]) return M.slots[M.n - 1][0] + M.slots[M.n - 1][1];
@@ -647,7 +672,7 @@ $("#playNative").onclick = () => { audioEl.pause(); meEl.pause(); playNativeP();
 $("#playMe").onclick = () => { audioEl.pause(); playMe(); };
 $("#playBoth").onclick = () => { audioEl.pause(); meEl.pause(); playNativeP(); playMe(); };
 $("#playSeq").onclick = async () => { audioEl.pause(); meEl.pause(); await playNativeP(); await new Promise(r => setTimeout(r, 250)); playMe(); };
-$("#cvShape").onclick = () => setCurveView("shape"); $("#cvCurve").onclick = () => setCurveView("curve"); setCurveView(CURVE_VIEW);
+$("#cvShape").onclick = () => setCurveView("shape"); $("#cvCurve").onclick = () => setCurveView("curve"); $("#cvOverlay").onclick = () => setCurveView("overlay"); setCurveView(CURVE_VIEW);
 $("#sylMode").onchange = e => setSyl(e.target.checked);
 if (SYL.on) setSyl(true);
 window.addEventListener("resize", () => drawMimic());

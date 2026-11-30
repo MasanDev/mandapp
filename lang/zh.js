@@ -15,7 +15,7 @@ I18N.add("zh", {
   "Tones and minimal pairs": "声调和最小对立组", "Your own phrases and Tatoeba": "你自己的短语和 Tatoeba",
   "Recordings and ear training": "录音和听力训练", "Back to Shadow": "返回跟读", "‹ Shadow": "‹ 跟读",
   "Choose voice": "选择声音", "Voice": "声音", "Mode": "模式", "Manual": "手动", "Loop": "循环",
-  "Pitch curves for native and you": "母语者和你的音高曲线", "━ native": "━ 母语者", "━ you": "━ 你", "Same length": "等长", "Curve view": "曲线视图", "Shape": "形状", "Curve": "曲线",
+  "Pitch curves for native and you": "母语者和你的音高曲线", "━ native": "━ 母语者", "━ you": "━ 你", "Same length": "等长", "Curve view": "曲线视图", "Shape": "形状", "Curve": "曲线", "Overlay": "叠加", "Your curve on top of the native one on the same time axis, lined up sound by sound; the gap between them is shaded": "你的曲线叠在母语者的曲线上，用同一时间轴逐音对齐；两者之间的差距用阴影标出",
   "One simplified shape per syllable on a 1–5 scale of each voice's own range": "每个音节一条简化曲线，按各自音域的 1–5 度标示",
   "The whole pitch curve, stretched syllable by syllable onto the native timing": "完整的音高曲线，按音节对齐到母语者的节奏",
   "Exact syllable boundaries from a model that runs in the browser (116 MB, downloaded once). Without it the boundaries are estimated. No judgement.": "用在浏览器中运行的模型得到准确的音节边界（116 MB，只下载一次）。不用模型时边界是估计的。不做评判。",

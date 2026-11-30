@@ -354,7 +354,7 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 8px);background:var(--
     <div class="curvebox" id="mimicCard">
       <canvas id="live" data-ratio="0.42" aria-label="Pitch curves for native and you"></canvas>
       <div class="leg"><span><span>━ native</span> &nbsp; <span style="color:var(--accent)">━ you</span> &nbsp; <span class="mono" id="takeInfo"></span></span>
-        <span class="cvseg" role="group" aria-label="Curve view"><button type="button" id="cvShape" title="One simplified shape per syllable on a 1–5 scale of each voice's own range">Shape</button><button type="button" id="cvCurve" title="The whole pitch curve, stretched syllable by syllable onto the native timing">Curve</button></span>
+        <span class="cvseg" role="group" aria-label="Curve view"><button type="button" id="cvShape" title="One simplified shape per syllable on a 1–5 scale of each voice's own range">Shape</button><button type="button" id="cvCurve" title="The whole pitch curve, stretched syllable by syllable onto the native timing">Curve</button><button type="button" id="cvOverlay" title="Your curve on top of the native one on the same time axis, lined up sound by sound; the gap between them is shaded">Overlay</button></span>
         <label title="Exact syllable boundaries from a model that runs in the browser (116 MB, downloaded once). Without it the boundaries are estimated. No judgement."><input type="checkbox" id="sylMode"> Syllables</label></div>
       <div class="note" id="sylNote" hidden></div>
     </div>
