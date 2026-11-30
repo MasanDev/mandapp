@@ -1,9 +1,9 @@
-/* Level: how hard generated Chinese should be. The base is the learner's level from the placement test (profile.placement.level,
-   or profile.level such as "HSK 4"); on top of that the learner (or the teacher) picks Easy / Medium / Hard per area.
+/* Difficulty: how hard generated Chinese should be. The base is the learner's level (Mandapp.level.get().band from
+   modules/level.js when it exists, else profile.placement.level or profile.level such as "HSK 4"); on top of that the learner (or the teacher) picks Easy / Medium / Hard per area.
    - Medium = at the learner's level or slightly above (about 95 % known words, i+1). Easy = a bit below. Hard = clearly above.
    - Areas: shadow (generated shadowing texts), listen (Listen first), topic (Quick topic), scene (Scenes). Stored in
      localStorage "mandapp-difficulty-v1" as { area: "easy" | "medium" | "hard" }.
-   - Mandapp.level.prompt(area) is a sentence to put in a Claude prompt; Mandapp.level.picker(area) is the Easy/Medium/Hard control.
+   - Mandapp.difficulty.prompt(area) is a sentence to put in a Claude prompt; Mandapp.difficulty.picker(area) is the Easy/Medium/Hard control.
    - Teacher tool set_difficulty changes it (with the learner's approval). */
 (function () {
   "use strict";
@@ -20,6 +20,7 @@
 
   // the learner's HSK level as a number 1–7 (7 = beyond HSK 6), from the placement test; default 4
   function base() {
+    try { if (Mandapp.level && Mandapp.level.get) { const L = Mandapp.level.get(); if (L && L.band != null) return Math.max(1, Math.min(7, Math.round(L.band) || 1)); } } catch { }
     let p = {}; try { p = (Mandapp.app && Mandapp.app.profile && Mandapp.app.profile()) || {}; } catch { }
     let n = p.placement && +p.placement.level;
     if (!n) { const m = String(p.level || "").match(/(\d)/); n = m ? +m[1] : 0; }
@@ -46,8 +47,8 @@
     draw(); return box;
   }
 
-  Mandapp.level = { base, hsk, hskName, get, set, all, prompt, picker, LEVELS, AREAS };
-  Mandapp.modules.register({ id: "level" });
+  Mandapp.difficulty = { base, hsk, hskName, get, set, all, prompt, picker, LEVELS, AREAS };
+  Mandapp.modules.register({ id: "difficulty" });
 
   if (Mandapp.teacherTools) {
     Mandapp.teacherTools.register({

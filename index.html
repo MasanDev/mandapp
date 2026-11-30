@@ -1290,7 +1290,7 @@ function renderRecent() {
   const box = $("#recentBox"); box.replaceChildren(); const hist = (STATE.profile.todayHistory || []).slice(0, 6); if (!hist.length) return;
   box.append(h("div", { class: "lbl" }, "Recent topics"), h("div", { class: "row" }, hist.map(x => h("button", { class: "chip", type: "button", onclick: () => { $("#topicText").value = x.text; } }, x.text.length > 30 ? x.text.slice(0, 29) + "…" : x.text))));
 }
-const lvl = () => window.Mandapp && Mandapp.level ? Mandapp.level.prompt("topic") : "";
+const lvl = () => window.Mandapp && Mandapp.difficulty ? Mandapp.difficulty.prompt("topic") : "";
 const bankList = n => [...STATE.words.values()].map(w => w.hanzi).slice(0, n);
 const cleanWord = x => ({ hanzi: String(x.hanzi || "").trim(), pinyin: String(x.pinyin || ""), sv: String(x.gloss || x.sv || ""), note: String(x.note || "") });
 const avoidList = () => [...new Set([...AM.words.map(w => w.hanzi), ...AM.rejected, ...bankList(400)])].filter(Boolean);
@@ -1811,7 +1811,7 @@ MOD.register({ id: "skugga", tab: { label: "Shadow", icon: "声", order: 10 },
     { type: "tonepairs", label: "Tone pairs", unit: "rounds", href: "#tonpar", perMin: 2, weight: 0.5, focus: ["tones", "speaking"] }] });
 // the quick topic generator now lives under Scenes (modules/scenes.js); #amne?q=… fills in the topic
 MOD.register({ id: "amne",
-  views: [{ id: "amne", title: "Quick topic", tab: "scenes", render: (el, qs) => { renderRecent(); if (Mandapp.level) $("#amneLevel").replaceChildren(Mandapp.level.picker("topic")); const q = new URLSearchParams(qs || "").get("q"); if (q) $("#topicText").value = q; } }],
+  views: [{ id: "amne", title: "Quick topic", tab: "scenes", render: (el, qs) => { renderRecent(); if (Mandapp.difficulty) $("#amneLevel").replaceChildren(Mandapp.difficulty.picker("topic")); const q = new URLSearchParams(qs || "").get("q"); if (q) $("#topicText").value = q; } }],
   activities: [{ type: "readText", label: "Read a text", unit: "texts", href: "#amne", perMin: 0.1, weight: 1, focus: ["reading", "characters"] }] });
 MOD.register({ id: "repetera", tab: { label: "Review", icon: "复", order: 30, badgeId: "dueBadge" },
   views: [{ id: "repetera", title: "Review", render: () => { if (!RV.sessionStarted) renderReview(); } }],
@@ -1867,7 +1867,7 @@ initStorage().then(async () => { await MOD.boot(Mandapp.app); route(); loadDict(
 <script src="modules/week.js"></script>
 <script src="modules/teacher.js"></script>
 <script src="modules/teacher-chat.js"></script>
-<script src="modules/level.js"></script>
+<script src="modules/difficulty.js"></script>
 <script src="modules/shadow-texts.js"></script>
 <script src="modules/idiom.js"></script>
 <script src="modules/teacher-write.js"></script>

@@ -1,7 +1,7 @@
 /* Shadow source: what the learner shadows, chosen at the top of the Shadow start screen (#skugga).
    - Native recordings: today's session and free practice with real recordings (as before).
    - Your own text: paste or write Chinese; it is split into sentences and read by an Azure voice (Settings → voice for texts).
-   - Generate a text: Claude writes a short coherent text at the learner's level (Mandapp.level, area "shadow": Easy = a bit
+   - Generate a text: Claude writes a short coherent text at the learner's level (Mandapp.difficulty, area "shadow": Easy = a bit
      below, Medium = at the level or slightly above, Hard = above), from words they know and are learning; each line can be
      regenerated (↻). Also read by Azure.
    Own and generated texts are saved in the shadow library (SK.shadowTexts) and listed under "Your texts". The choice is kept
@@ -36,17 +36,17 @@
     const k = known(200), l = learning();
     const j = await ctx.claude(
 `Write a short text for shadowing practice: the learner hears each sentence read aloud by a natural voice and imitates it. ${ctx.profileSummary()}.
-${Mandapp.level.prompt("shadow")}
+${Mandapp.difficulty.prompt("shadow")}
 Topic: ${topic || "something from everyday life in China that fits the learner's interests"}.
 Write ${n} sentences that together make one coherent piece (a short monologue, a little story, a voice message, or one side of a conversation), each 6–22 characters, with natural spoken rhythm that is good to imitate aloud. ${Mandapp.style.TEXT}${k.length ? " Use mainly words the learner knows, for example: " + k.join("、") + "." : ""}${l.length ? " Weave in some words they are learning: " + l.join("、") + "." : ""}
 Answer only with JSON: {"title":"short Chinese title","en":"short English title","lines":[{"zh":"...","pinyin":"pinyin with tone numbers, one syllable per character, e.g. ni3 hao3","sv":"natural English translation"}]}`, { modelTier: "default" });
     const lines = (j && Array.isArray(j.lines) ? j.lines : []).map(cleanLine).filter(x => han(x.zh)).slice(0, 20);
     if (!lines.length) throw { code: "invalid_json" };
-    return { topic, title: String(j.title || "").slice(0, 30), en: String(j.en || "").slice(0, 60), lines, level: Mandapp.level.get("shadow") };
+    return { topic, title: String(j.title || "").slice(0, 30), en: String(j.en || "").slice(0, 60), lines, level: Mandapp.difficulty.get("shadow") };
   }
   async function regenLine(d, i) {
     const j = await ctx.claude(
-`A Mandarin learner is shadowing this text. ${ctx.profileSummary()}. ${Mandapp.level.prompt("shadow")}
+`A Mandarin learner is shadowing this text. ${ctx.profileSummary()}. ${Mandapp.difficulty.prompt("shadow")}
 ${d.lines.map((x, k) => (k + 1) + ". " + x.zh).join("\n")}
 Rewrite line ${i + 1} so that it says something different but still fits between the lines before and after, 6–22 characters, natural to say aloud.
 Answer only with JSON: {"zh":"...","pinyin":"pinyin with tone numbers, one syllable per character","sv":"natural English translation"}`, { modelTier: "quick" });
@@ -100,7 +100,7 @@ Answer only with JSON: {"lines":[{"pinyin":"...","sv":"..."}]} in the same order
         if (busy) return; busy = true; go.disabled = true; note.textContent = t("Claude is writing a text for your level…");
         try { LOADING.clear(); saveDraft(await generate(topic.value.trim(), genCount)); render(); } catch (e) { note.textContent = ctx.sampleMsg(e); } finally { busy = false; go.disabled = false; }
       } }, d ? "Generate a new text" : "Generate");
-      body.append(topic, Mandapp.level.picker("shadow"), h("div", { class: "row", style: "gap:8px;align-items:center" }, cnt, go), note);
+      body.append(topic, Mandapp.difficulty.picker("shadow"), h("div", { class: "row", style: "gap:8px;align-items:center" }, cnt, go), note);
       if (d) {
         const list = h("div", { class: "card", style: "padding:4px 12px" }, d.lines.map((x, i) => LOADING.has(i) ? h("div", { class: "wrow" }, h("div", { class: "shim" }), h("span", { class: "ib" }, "▶"), h("span", { class: "ib" }, "↻")) : h("div", { class: "wrow" },
           h("div", { style: "min-width:0" }, h("div", { class: "zh", "data-noi18n": "" }, x.zh), h("small", { "data-noi18n": "" }, x.sv)),

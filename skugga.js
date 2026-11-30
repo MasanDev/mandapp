@@ -1104,7 +1104,7 @@ async function results() {
 $("#fromBank").onclick = () => exportToStudio();
 
 /* ---------- LISTEN FIRST, READ LATER ---------- */
-// Listening comprehension. By default the sentences are generated for the learner's level (Mandapp.level, area "listen":
+// Listening comprehension. By default the sentences are generated for the learner's level (Mandapp.difficulty, area "listen":
 // Easy / Medium / Hard) from words they know and are learning, and read by Azure voices (alternating voices); without an
 // API key, or if chosen, native sentences from the sentence bank are used. The text is hidden while listening. You choose how much you caught,
 // then characters, pinyin and translation are shown. The grade is scheduled with FSRS in a separate schedule (kv "lsrs").
@@ -1137,7 +1137,7 @@ async function lsBuildGen() {
   let known = [], learning = [];
   try { known = typeof knownSample === "function" ? knownSample(150) : []; learning = learningWords().slice(0, 15); } catch { }
   const recent = lsGenItems().slice(-40).map(i => i.zh);
-  const L = window.Mandapp && Mandapp.level;
+  const L = window.Mandapp && Mandapp.difficulty;
   const j = await claudeJson(
 `Write ${n} separate sentences in Simplified Chinese for a listening exercise: the learner hears each one read aloud by a natural voice without seeing the text, then reads it. ${typeof profileSummary === "function" ? profileSummary() : ""}.
 ${L ? L.prompt("listen") : ""}
@@ -1196,7 +1196,7 @@ function lsIntro() {
       h("button", { type: "button", class: "chip" + (LS.src === "gen" ? " on" : ""), onclick: () => setSrc("gen") }, "Written for your level"),
       h("button", { type: "button", class: "chip" + (LS.src === "native" ? " on" : ""), onclick: () => setSrc("native") }, "Native recordings")),
     LS.src === "gen" && !hasClaude() ? h("div", { class: "banner" }, "Sentences for your level need an Anthropic API key (Settings, 我). Until then native recordings are used.") : null,
-    gen && window.Mandapp && Mandapp.level ? Mandapp.level.picker("listen", () => lsIntro()) : null,
+    gen && window.Mandapp && Mandapp.difficulty ? Mandapp.difficulty.picker("listen", () => lsIntro()) : null,
     gen ? h("div", { class: "note" }, V && V.on() ? T("Claude writes new sentences from words you know and are learning; Azure voices read them (several voices).") : T("Claude writes new sentences from words you know and are learning. Add an Azure key under 我 for natural voices; until then the device voice reads them.")) : null,
     h("div", { class: "lbl" }, "Sentence length"),
     h("div", { class: "lslen", role: "group", "aria-label": "Sentence length" }, Object.entries(LS_LEN).map(([k, v]) => h("button", { type: "button", class: "chip" + (LS.len === k ? " on" : ""), onclick: () => { LS.len = k; try { localStorage.setItem("ls-len", k); } catch { } lsIntro(); } }, gen ? (k === "mid" ? T("8–12 characters") : k === "long" ? T("14–28 characters") : T(v[2])) : v[2]))),

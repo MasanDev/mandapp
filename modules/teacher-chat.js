@@ -43,7 +43,7 @@ How to teach:
       const p = ctx.profile() || {}; const plan = Mandapp.week ? Mandapp.week.plan() : null; const week = Mandapp.activity.thisWeek();
       return { summary: ctx.profileSummary(), level: p.level, placement: p.placement ? { date: p.placement.date, summary: p.placement.summary } : null, goals: p.goals || "", goalDate: p.goalDate || "", focus: p.focus || [], minutesPerDay: p.minutesPerDay || null, daysPerWeek: p.daysPerWeek || null, interests: p.interests || "", newWordsPerDay: p.newPerDay,
         thisWeek: plan ? plan.goals.map(g => ({ exercise: g.type, done: week[g.type] || 0, target: g.target })) : [], daysStudiedThisWeek: Mandapp.week ? Mandapp.week.daysStudied() : null, wordBankSize: ctx.words().length,
-        difficultyOfGeneratedTexts: Mandapp.level ? Object.assign({ note: "Easy = a bit below the level, medium = at it or slightly above, hard = above. Change with set_difficulty." }, Mandapp.level.all()) : null };
+        difficultyOfGeneratedTexts: Mandapp.difficulty ? Object.assign({ note: "Easy = a bit below the level, medium = at it or slightly above, hard = above. Change with set_difficulty." }, Mandapp.difficulty.all()) : null };
     },
     get_activity({ days }) {
       const n = Math.max(1, Math.min(60, days || 14)); const from = Mandapp.activity.day(Date.now() - (n - 1) * DAY);

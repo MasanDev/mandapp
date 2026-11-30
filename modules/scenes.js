@@ -14,7 +14,7 @@
   const save = () => ctx.kv.set(KEY, S).catch(e => console.warn("scenes save", e));
   const byId = id => S.find(s => s.id === id);
   const stepsDone = s => STEPS.filter(([k]) => s.steps && s.steps[k]).length;
-  const lvl = () => Mandapp.level ? Mandapp.level.prompt("scene") : "Pitch it at their level.";
+  const lvl = () => Mandapp.difficulty ? Mandapp.difficulty.prompt("scene") : "Pitch it at their level.";
   const str = (x, n) => String(x == null ? "" : x).slice(0, n || 400);
 
   /* ---------- generation ---------- */
@@ -95,7 +95,7 @@ Answer only with JSON: {"hanzi":"...","pinyin":"with tone marks","gloss":"short 
       h("div", { class: "card stack" },
         h("label", { class: "lbl" }, "New scene: which situation do you want to handle?"), input,
         h("div", { class: "row", style: "flex-wrap:wrap;gap:6px" }, IDEAS.filter(x => !S.some(s => s.situation === t(x))).slice(0, 6).map(x => h("button", { class: "chip", type: "button", onclick: () => { input.value = t(x); } }, x))),
-        Mandapp.level ? Mandapp.level.picker("scene") : null,
+        Mandapp.difficulty ? Mandapp.difficulty.picker("scene") : null,
         h("div", { class: "row" }, btn), note),
       active.length ? h("div", { class: "lbl" }, "In progress") : null,
       ...active.map(s => h("a", { class: "card scrow", href: "#scene?q=" + s.id },
