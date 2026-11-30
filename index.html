@@ -191,6 +191,7 @@ canvas{width:100%;display:block;background:var(--surface);border:1px solid var(-
 .pyl{font:600 1.1rem var(--body);letter-spacing:.02em}
 .svl{color:var(--muted)}
 .curvebox{display:flex;flex-direction:column;gap:4px}
+.cvseg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}.cvseg button{border:0;background:none;color:var(--muted);font:inherit;padding:3px 10px;cursor:pointer}.cvseg button.on{background:var(--accent-soft);color:var(--fg)}.ghostkey{opacity:.6}
 .leg{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.78rem;color:var(--muted);flex-wrap:wrap}
 .segctl{display:grid;grid-template-columns:repeat(3,1fr);background:var(--sunk);border-radius:12px;padding:3px;gap:3px}
 .segctl .chip{justify-content:center;background:transparent;border-radius:9px;padding:7px 0;font-weight:600;font-size:.88rem;color:var(--muted)}
@@ -352,8 +353,9 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 8px);background:var(--
     </div>
     <div class="curvebox" id="mimicCard">
       <canvas id="live" data-ratio="0.42" aria-label="Pitch curves for native and you"></canvas>
-      <div class="leg"><span><span>━ native</span> &nbsp; <span style="color:var(--accent)">━ you</span> &nbsp; <span class="mono" id="takeInfo"></span></span>
-        <span><label id="sameLenLbl"><input type="checkbox" id="sameLen" checked> Same length</label> <label title="Splits the curves syllable by syllable with a model that runs in the browser (116 MB, downloaded once). No judgement."><input type="checkbox" id="sylMode"> Syllables</label></span></div>
+      <div class="leg"><span><span>━ native</span> &nbsp; <span style="color:var(--accent)">━ you</span> &nbsp; <span class="ghostkey">▬ expected tone</span> &nbsp; <span class="mono" id="takeInfo"></span></span>
+        <span class="cvseg" role="group" aria-label="Curve view"><button type="button" id="cvShape" title="One simplified shape per syllable on a 1–5 scale of each voice's own range">Shape</button><button type="button" id="cvCurve" title="The whole pitch curve, stretched syllable by syllable onto the native timing">Curve</button></span>
+        <label title="Exact syllable boundaries from a model that runs in the browser (116 MB, downloaded once). Without it the boundaries are estimated. No judgement."><input type="checkbox" id="sylMode"> Syllables</label></div>
       <div class="note" id="sylNote" hidden></div>
     </div>
     <div class="segctl" id="speedChips" role="group" aria-label="Speed"><button type="button" class="chip" data-r="1">1×</button><button type="button" class="chip" data-r="0.75">0.75×</button><button type="button" class="chip" data-r="0.5">0.5×</button></div>

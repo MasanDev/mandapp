@@ -1,6 +1,6 @@
 /* Exercise info: a small "i" button beside each exercise's title that opens an overlay explaining what the exercise is,
    how to do it and why it helps, with the research behind it where there is any.
-   - Mandapp.info.add(key, entry, views): an entry is { en: { title, what, how: [..], why }, zh: { … }, refs: [{ en, zh, cite }] }.
+   - Mandapp.info.add(key, entry, views): an entry is { en: { title, what, how: [..], why, more?: [heading, text] }, zh: { … }, refs: [{ en, zh, cite }] }.
      `views` are the view ids (#view) whose header shows the button.
    - Mandapp.info.button(key) returns a button for use inside an exercise (focus views without a header, cards …).
    - Mandapp.info.open(key) opens the overlay.
@@ -27,6 +27,7 @@
       sec(en ? "What it is" : "这是什么", el("p", null, x.what)),
       sec(en ? "How to do it" : "怎么练", el("ol", null, (x.how || []).map(s => el("li", null, s)))),
       sec(en ? "Why it helps" : "为什么有用", el("p", null, x.why)),
+      x.more ? sec(x.more[0], el("p", null, x.more[1])) : null,
       e.refs && e.refs.length ? sec(en ? "Research" : "相关研究", el("ul", { class: "inforefs" }, e.refs.map(r => el("li", null, el("span", null, r[l] || r.en), el("cite", null, r.cite))))) : null,
       e.note ? el("p", { class: "infonote" }, e.note[l] || e.note.en) : null);
     open_ = el("div", { class: "infoscrim", onclick: ev => { if (ev.target === open_) close(); } }, card);
@@ -99,6 +100,9 @@ body.infoopen{overflow:hidden}
     ellis: "Ellis, R. (2003). Task-based Language Learning and Teaching. Oxford University Press.",
     wray: "Wray, A. (2002). Formulaic Language and the Lexicon. Cambridge University Press.",
     meara: "Meara, P., & Buxton, B. (1987). An alternative to multiple choice vocabulary tests. Language Testing, 4(2), 142–154.",
+    pyin: "Mauch, M., & Dixon, S. (2014). pYIN: A fundamental frequency estimator using probabilistic threshold distributions. Proceedings of ICASSP 2014, 659–663.",
+    chao: "Chao, Y. R. (1930). A system of tone-letters. Le Maître Phonétique, 45, 24–27.",
+    mertens: "Mertens, P. (2004). The Prosogram: Semi-automatic transcription of prosody based on a tonal perception model. Proceedings of Speech Prosody 2004, 549–552.",
     lextale: "Lemhöfer, K., & Broersma, M. (2012). Introducing LexTALE: A quick and valid Lexical Test for Advanced Learners of English. Behavior Research Methods, 44(2), 325–343."
   };
 
@@ -107,18 +111,23 @@ body.infoopen{overflow:hidden}
       title: "Shadowing",
       what: "You listen to a sentence spoken by a native speaker (or a natural Azure voice for your own and generated texts) and say it again at the same time or right after, copying the rhythm, tones and melody as closely as you can. Your recording is drawn as a pitch curve next to the model's, and you rate yourself.",
       how: ["Listen once or twice without speaking. Look at the characters and pinyin if you need them.", "Speak along with the recording (true shadowing) or right after it (echo). Copy the whole melody, not single words.", "Record yourself and compare your pitch curve with the native one. Look for the tones that go the wrong way.", "Rate yourself honestly. Sentences you find hard come back sooner in the daily session.", "Loop mode repeats the sentence and listens for your voice, so you can practise hands-free."],
-      why: "Shadowing makes you process speech at native speed, so recognising sounds becomes faster and more automatic, and it links what you hear to what you say. Seeing your pitch next to the model's makes tone errors visible that are hard to hear in your own voice."
+      why: "Shadowing makes you process speech at native speed, so recognising sounds becomes faster and more automatic, and it links what you hear to what you say. Seeing your pitch next to the model's makes tone errors visible that are hard to hear in your own voice.",
+      more: ["Reading the pitch curve", "Pitch is measured with pYIN, gaps over voiceless sounds (sh, c, p) are filled in, and each voice is put on its own 1–5 scale (Chao's tone numbers: 5 = top of that voice's range, 1 = bottom), so a low male voice and your voice can be compared. “Shape” shows one simplified curve per syllable with the expected tone as a wide coloured line behind it; “Curve” shows the whole curve, stretched syllable by syllable onto the native timing (faint parts are filled in). The expected tone is the textbook shape after tone sandhi; in fast natural speech natives often flatten tones, so copy the native curve first. Tick “Syllables” for exact syllable boundaries from a model in the browser; otherwise they are estimated."]
     },
     zh: {
       title: "跟读（影子跟读）",
       what: "听一句母语者的录音（自己的文本和生成的文本由 Azure 自然语音朗读），同时或紧接着把它说出来，尽量模仿节奏、声调和语调。你的录音会画成音高曲线，和原声的曲线放在一起，然后你给自己打分。",
       how: ["先只听一两遍，不说话。需要的话看汉字和拼音。", "跟着录音一起说（影子跟读），或者在它后面马上说（回声跟读）。模仿整句的语调，而不是一个个字。", "录下自己，把你的音高曲线和母语者的比较，找出方向不对的声调。", "诚实地给自己打分。难的句子会更早回到每天的练习里。", "“循环”模式会重复句子并检测你的声音，可以不用手练习。"],
-      why: "跟读让你用母语者的语速处理语音，辨音会变得更快、更自动化，同时把听到的和说出的联系起来。把自己的音高和原声放在一起看，能看到自己耳朵很难听出的声调错误。"
+      why: "跟读让你用母语者的语速处理语音，辨音会变得更快、更自动化，同时把听到的和说出的联系起来。把自己的音高和原声放在一起看，能看到自己耳朵很难听出的声调错误。",
+      more: ["怎么看音高曲线", "音高用 pYIN 测量，清辅音（sh、c、p）处的空缺会被补上，每个声音按自己的音域换算成 1–5 度（赵元任的五度标记：5 = 该声音的最高处，1 = 最低处），所以低沉的男声和你的声音也能比较。“形状”为每个音节画一条简化曲线，后面的宽彩色线是标准声调；“曲线”显示完整曲线，按音节对齐到母语者的节奏（浅色部分是补上的）。标准声调是变调后的教科书形状；自然语流中母语者常把声调说得更平，所以先模仿母语者的曲线。勾选“音节”会用浏览器里的模型得到准确的音节边界，否则边界是估计的。"]
     },
     refs: [
       { en: "Shadowing improved listening comprehension in a classroom study; the paper looks at which learners gain most.", zh: "一项课堂研究中，跟读提高了听力理解；文章还分析了哪些学习者收获最大。", cite: C.hamada },
       { en: "A book-length account of shadowing as training for fast sound processing and as a bridge between input and output.", zh: "一本专著，把跟读看作快速语音处理的训练，以及连接输入和输出的桥梁。", cite: C.kadota },
-      { en: "Training with a visual display of pitch improved learners' intonation, and the gains carried over to new sentences.", zh: "借助音高可视化的训练改善了学习者的语调，进步也迁移到了新的句子上。", cite: C.hardison }
+      { en: "Training with a visual display of pitch improved learners' intonation, and the gains carried over to new sentences.", zh: "借助音高可视化的训练改善了学习者的语调，进步也迁移到了新的句子上。", cite: C.hardison },
+      { en: "The pitch tracker behind the curve: YIN candidates weighted by a distribution of thresholds, then the smoothest path, which avoids octave jumps.", zh: "曲线背后的音高算法：按阈值分布给 YIN 候选打分，再选最平滑的路径，避免八度跳跃。", cite: C.pyin },
+      { en: "The five-level tone numbers (55, 35, 214, 51) behind the 1–5 scale and the expected tone shapes.", zh: "五度标记（55、35、214、51），即 1–5 度刻度和标准声调形状的来源。", cite: C.chao },
+      { en: "Simplifying pitch into one short line per syllable, as the Prosogram does, brings the curve closer to what listeners actually hear.", zh: "像 Prosogram 那样把音高简化为每个音节一条短线，更接近听者实际听到的。", cite: C.mertens }
     ]
   }, ["skugga", "ova"]);
 

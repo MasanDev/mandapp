@@ -403,26 +403,90 @@ function renderTakes() {
   $("#takeInfo").textContent = TAKES.length ? T.n("{n} take", "{n} takes", TAKES.length) : "";
   if (TAKES.length > 1) { row.append(h("span", { class: "note" }, T("Takes:"))); TAKES.forEach((t, i) => row.append(h("button", { class: "chip" + (i === TAKE_SEL ? " on" : ""), onclick: () => { TAKE_SEL = i; renderTakes(); drawMimic(); } }, String(t.n)))); }
 }
+// Two views of the same analysis (analysis.js: pYIN, gaps filled, Chao scale 1–5 from each speaker's own range):
+// "Shape" = one stylised curve per syllable in equal slots, with the expected tone shape as a wide ghost line behind;
+// "Curve" = the continuous curve, stretched syllable by syllable onto the native timing. No verdicts.
+let CURVE_VIEW = "shape";
+try { CURVE_VIEW = localStorage.getItem("studio-curve") || "shape"; } catch { }
+function setCurveView(v) { CURVE_VIEW = v; try { localStorage.setItem("studio-curve", v); } catch { } $("#cvShape").classList.toggle("on", v === "shape"); $("#cvCurve").classList.toggle("on", v === "curve"); drawMimic(); }
+const curT = () => { const syls = CUR ? itemSyls(CUR) : []; return { syls, tones: CUR ? MA.sandhi(syls, CUR.zh).tones : [], chars: CUR ? [...CUR.zh].filter(c => /[㐀-鿿]/.test(c)) : [] }; };
+// syllable boundaries in seconds: the model's when Syllables is on, otherwise energy valleys (native) / DTW onto native (you)
+function boundsFor(pt, n, ref) {
+  if (!pt || !n) return null;
+  if (SYL.on && pt.seg && pt.seg.bounds.length === n + 1) return pt.seg.bounds;
+  if (ref && ref !== pt) {
+    const rb = boundsFor(ref, n, null); if (!rb) return null;
+    if (!pt.map || pt.mapRef !== ref) { pt.map = MA.dtwMap(ref, pt); pt.mapRef = ref; }
+    if (pt.map) {
+      const toUser = tb => { const i = Math.max(0, Math.min(ref.ch.length - 1, Math.round((tb - ref.startSec - ref.off) / ref.hop))); return pt.startSec + pt.map[i] * pt.hop + pt.off; };
+      const b = rb.map(toUser); b[0] = Math.min(b[0], pt.startSec + pt.off); b[n] = Math.max(b[n], pt.startSec + (pt.ch.length - 1) * pt.hop + pt.off + 0.01);
+      for (let k = 1; k <= n; k++) if (b[k] <= b[k - 1]) b[k] = b[k - 1] + 0.01;
+      return b;
+    }
+  }
+  if (!pt.auto || pt.autoN !== n) { pt.auto = MA.autoBounds(pt, n); pt.autoN = n; }
+  return pt.auto;
+}
 function drawMimic(live) {
   const c = $("#live"); const { g, W, H } = setupCanvas(c); g.clearRect(0, 0, W, H);
-  const pad = 10, R = 9; const yOf = v => H / 2 - Math.max(-R, Math.min(R, v)) / R * (H / 2 - pad);
-  g.strokeStyle = css("--line"); g.lineWidth = 1; [-6, 0, 6].forEach(v => { g.beginPath(); g.moveTo(0, yOf(v)); g.lineTo(W, yOf(v)); g.stroke(); });
-  const same = $("#sameLen").checked; const take = TAKES[TAKE_SEL];
-  if (!live && SYL.on && NATIVE && NATIVE.seg && (!take || take.pt.seg)) { drawSylView(g, W, H, yOf, take); return; }
-  const durs = [NATIVE ? NATIVE.st.length : 0, take ? take.pt.st.length : 0, live ? live.length : 0]; const maxLen = Math.max(1, ...durs);
-  const draw = (arr, color, w, en) => {
-    const n = arr.length; if (!n) return; const span = same ? W : W * n / maxLen; const xOf = i => i / Math.max(1, n - 1) * span;
-    if (en) { g.fillStyle = color; g.globalAlpha = 0.12; for (let i = 0; i < n; i++) { const hh = en[i] * (H - 2 * pad) * 0.5; g.fillRect(xOf(i), H - pad - hh, Math.max(1, span / n), hh); } g.globalAlpha = 1; }
-    g.strokeStyle = color; g.lineWidth = w; g.lineJoin = "round"; g.lineCap = "round"; g.beginPath(); let pen = false;
-    for (let i = 0; i < n; i++) { const v = arr[i]; if (v == null) { pen = false; continue; } const X = xOf(i), Y = yOf(v); if (!pen) { g.moveTo(X, Y); pen = true; } else g.lineTo(X, Y); }
-    g.stroke();
-  };
-  if (NATIVE) draw(NATIVE.st, css("--muted"), 5, NATIVE.en);
-
-  if (live) draw(live, css("--accent"), 2.5);
-  else if (take) draw(take.pt.st, css("--accent"), 3, take.pt.en);
+  const take = TAKES[TAKE_SEL], { syls, tones, chars } = curT(), n = syls.length;
+  const top = n ? 32 : 8, pad = 8, yC = v => H - pad - (Math.max(0.6, Math.min(5.4, v)) - 0.6) / 4.8 * (H - pad - top);
+  // Chao grid: 5 = top of your range, 1 = bottom
+  g.strokeStyle = css("--line"); g.lineWidth = 1; g.fillStyle = css("--muted"); g.font = "9px " + css("--mono"); g.textBaseline = "middle";
+  for (let v = 1; v <= 5; v++) { const y = yC(v); g.globalAlpha = v === 3 ? 0.9 : 0.45; g.beginPath(); g.moveTo(12, y); g.lineTo(W, y); g.stroke(); g.globalAlpha = 0.8; g.fillText(String(v), 2, y); }
+  g.globalAlpha = 1; g.textBaseline = "alphabetic";
+  const P = NATIVE, nb = boundsFor(P, n, null), tb = take ? boundsFor(take.pt, n, P || null) : null;
+  // slots: equal width in Shape, native timing in Curve
+  let slots = null; const L = 12;
+  if (n && (nb || tb)) {
+    const ref = nb || tb; const tot = ref[n] - ref[0] || 1; slots = [];
+    let x = L; for (let k = 0; k < n; k++) { const w = CURVE_VIEW === "shape" && !live ? (W - L) / n : (ref[k + 1] - ref[k]) / tot * (W - L); slots.push([x, w]); x += w; }
+  } else if (n) { slots = []; for (let k = 0; k < n; k++) slots.push([L + k * (W - L) / n, (W - L) / n]); }
+  if (slots) {
+    g.save(); g.setLineDash([3, 4]); g.strokeStyle = css("--line"); for (let k = 1; k < n; k++) { g.beginPath(); g.moveTo(slots[k][0], top - 4); g.lineTo(slots[k][0], H); g.stroke(); } g.restore();
+    g.textAlign = "center"; g.textBaseline = "top";
+    for (let k = 0; k < n; k++) { const cx = slots[k][0] + slots[k][1] / 2; g.fillStyle = css("--fg"); g.font = "15px system-ui, sans-serif"; g.fillText(chars[k] || "", cx, 1); if (slots[k][1] > 24) { g.fillStyle = css("--t" + tones[k]) || css("--muted"); g.font = "10px " + css("--mono"); g.fillText(MA.marked(syls[k].syl, syls[k].tone), cx, 18); } }
+    g.textAlign = "start"; g.textBaseline = "alphabetic";
+  }
+  const line = (pts, x0, w, color, lw, alpha, dash) => { g.save(); g.globalAlpha = alpha; g.strokeStyle = color; g.lineWidth = lw; g.lineCap = "round"; g.lineJoin = "round"; if (dash) g.setLineDash(dash); g.beginPath(); pts.forEach((v, i) => { const X = x0 + i / Math.max(1, pts.length - 1) * w, Y = yC(v); i ? g.lineTo(X, Y) : g.moveTo(X, Y); }); g.stroke(); g.restore(); };
+  // ghost: expected tone shape (after tone sandhi)
+  if (slots && !live) for (let k = 0; k < n; k++) {
+    const [x, w] = slots[k], shp = MA.expectedShape(tones, k), m = tones[k] === 5 ? w * 0.3 : w * 0.16;
+    line(shp, x + m, w - 2 * m, css("--t" + tones[k]) || css("--muted"), Math.min(14, Math.max(6, w * 0.16)), 0.22);
+  }
+  if (live) { // while recording: your curve so far, full width (register not known yet)
+    if (P) curveRaw(g, P, nb, slots, n, yC, W, L, css("--muted"), 4, 0.5);
+    const pts = live.map(MA.liveChao); g.strokeStyle = css("--accent"); g.lineWidth = 2.5; g.lineCap = "round"; g.beginPath(); let pen = false;
+    pts.forEach((v, i) => { if (v == null) { pen = false; return; } const X = L + i / Math.max(pts.length, P ? P.ch.length : 1, 2) * (W - L); pen ? g.lineTo(X, yC(v)) : g.moveTo(X, yC(v)); pen = true; }); g.stroke();
+    return;
+  }
+  if (CURVE_VIEW === "shape" && slots) {
+    const one = (pt, b, color, lw) => { if (!pt || !b) return; for (let k = 0; k < n; k++) { const s = MA.stylize(pt, b[k], b[k + 1]); if (!s) continue; const [x, w] = slots[k], m = w * 0.16; line(s.pts, x + m, w - 2 * m, color, lw, s.conf < 0.35 ? 0.55 : 1, s.conf < 0.35 ? [2, 5] : null); } };
+    one(P, nb, css("--muted"), 7);
+    if (take) one(take.pt, tb, css("--accent"), 3);
+  } else {
+    if (P) curveRaw(g, P, nb, slots, n, yC, W, L, css("--muted"), 6, 0.85);
+    if (take) curveRaw(g, take.pt, tb, slots, n, yC, W, L, css("--accent"), 3, 1);
+  }
   g.font = "11px " + css("--mono"); g.fillStyle = css("--muted");
-  if (!NATIVE && CUR && CUR.audio) g.fillText(T("reading native…"), 6, 14);
+  if (!P && CUR && CUR.audio) g.fillText(T("reading native…"), 16, H - 12);
+}
+// continuous curve; with boundaries each syllable is stretched into its slot. Filled-in (unvoiced) parts are drawn faint.
+function curveRaw(g, pt, b, slots, n, yC, W, L, color, lw, alpha) {
+  const N = pt.ch.length; if (!N) return;
+  const xOf = i => {
+    const t = pt.startSec + i * pt.hop + pt.off;
+    if (b && slots) { let k = 0; while (k < n - 1 && t >= b[k + 1]) k++; const u = Math.max(0, Math.min(1, (t - b[k]) / (b[k + 1] - b[k] || 1))); return slots[k][0] + u * slots[k][1]; }
+    return L + i / Math.max(1, N - 1) * (W - L);
+  };
+  g.save(); g.fillStyle = color; g.globalAlpha = 0.1 * alpha; const H0 = yC(0.6);
+  for (let i = 0; i < N; i++) { const x = xOf(i), hh = pt.en[i] * 22; g.fillRect(x, H0 - hh, Math.max(1, xOf(i + 1) - x), hh); }
+  g.restore();
+  for (const faint of [true, false]) {
+    g.save(); g.strokeStyle = color; g.lineCap = "round"; g.lineJoin = "round"; g.lineWidth = faint ? lw * 0.6 : lw; g.globalAlpha = (faint ? 0.35 : 1) * alpha; g.beginPath(); let pen = false;
+    for (let i = 0; i < N; i++) { const v = pt.ch[i]; const ok = v != null && (faint ? true : !pt.fill[i]); if (!ok) { pen = false; continue; } const X = xOf(i), Y = yC(v); pen ? g.lineTo(X, Y) : g.moveTo(X, Y); pen = true; }
+    g.stroke(); g.restore();
+  }
 }
 /* ---------- syllable by syllable (model in the browser, align.js) ---------- */
 const SYL = { on: false, ready: false };
@@ -442,41 +506,9 @@ async function runSeg(pt, x) {
 }
 function setSyl(on) {
   SYL.on = on; try { localStorage.setItem("studio-syl", on ? "1" : "0"); } catch { }
-  $("#sylMode").checked = on; $("#sameLenLbl").hidden = on;
+  $("#sylMode").checked = on;
   if (on) { if (NATIVE && !NATIVE.seg) runSeg(NATIVE); TAKES.forEach(t => { if (!t.pt.seg) runSeg(t.pt, t.x); }); } else sylNote("");
   drawMimic();
-}
-function drawSylView(g, W, H, yOf, take) {
-  const b = NATIVE.seg.bounds, n = b.length - 1; const tot = b[n] - b[0] || 1;
-  const top = 26; const slotX = [], slotW = [];
-  let acc = 0; for (let k = 0; k < n; k++) { slotX.push(acc / tot * W); slotW.push((b[k + 1] - b[k]) / tot * W); acc += b[k + 1] - b[k]; }
-  const syls = CUR ? itemSyls(CUR) : []; const tones = CUR ? MA.sandhi(syls, CUR.zh).tones : []; const chars = CUR ? [...CUR.zh].filter(c => /[㐀-鿿]/.test(c)) : [];
-  g.save(); g.setLineDash([3, 4]); g.strokeStyle = css("--line"); g.lineWidth = 1;
-  for (let k = 1; k < n; k++) { g.beginPath(); g.moveTo(slotX[k], top - 4); g.lineTo(slotX[k], H); g.stroke(); }
-  g.restore();
-  g.textAlign = "center"; g.textBaseline = "top";
-  for (let k = 0; k < n; k++) {
-    const cx = slotX[k] + slotW[k] / 2; g.fillStyle = css("--fg"); g.font = "15px system-ui, sans-serif"; g.fillText(chars[k] || "", cx, 2);
-    if (slotW[k] > 26 && syls[k]) { g.fillStyle = css("--t" + tones[k]) || css("--muted"); g.font = "10px " + css("--mono"); g.fillText(MA.marked(syls[k].syl, syls[k].tone), cx, 18); }
-  }
-  g.textAlign = "start"; g.textBaseline = "alphabetic";
-  const yS = v => Math.max(top + 8, yOf(v));
-  const drawSeg = (pt, color, w) => {
-    const bb = pt.seg.bounds; if (bb.length - 1 !== n) return;
-    g.strokeStyle = color; g.lineWidth = w; g.lineJoin = "round"; g.lineCap = "round";
-    for (let k = 0; k < n; k++) {
-      g.beginPath(); let pen = false; const a = bb[k], e = bb[k + 1];
-      for (let i = 0; i < pt.st.length; i++) {
-        const t = pt.startSec + i * 0.01 + 0.02; if (t < a || t >= e) continue;
-        const v = pt.st[i]; if (v == null) { pen = false; continue; }
-        const X = slotX[k] + (t - a) / (e - a || 1) * slotW[k], Y = yS(v);
-        if (!pen) { g.moveTo(X, Y); pen = true; } else g.lineTo(X, Y);
-      }
-      g.stroke();
-    }
-  };
-  drawSeg(NATIVE, css("--muted"), 5);
-  if (take) drawSeg(take.pt, css("--accent"), 3);
 }
 /* ---------- test recordings: save now, mark later (ideally by a native speaker), upload to GitHub ---------- */
 const TEST_INI = ["b","p","m","f","d","t","n","l","g","k","h","j","q","x","zh","ch","sh","r","z","c","s","y","w"];
@@ -583,7 +615,7 @@ $("#playNative").onclick = () => { audioEl.pause(); meEl.pause(); playNativeP();
 $("#playMe").onclick = () => { audioEl.pause(); playMe(); };
 $("#playBoth").onclick = () => { audioEl.pause(); meEl.pause(); playNativeP(); playMe(); };
 $("#playSeq").onclick = async () => { audioEl.pause(); meEl.pause(); await playNativeP(); await new Promise(r => setTimeout(r, 250)); playMe(); };
-$("#sameLen").onchange = () => drawMimic();
+$("#cvShape").onclick = () => setCurveView("shape"); $("#cvCurve").onclick = () => setCurveView("curve"); setCurveView(CURVE_VIEW);
 $("#sylMode").onchange = e => setSyl(e.target.checked);
 if (SYL.on) setSyl(true);
 window.addEventListener("resize", () => drawMimic());
