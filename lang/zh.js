@@ -268,3 +268,24 @@ I18N.add("zh", {
 });
 I18N.add("zh", { "Search your saved phrases": "搜索收藏的句子", "No saved phrases match": "没有匹配的收藏句子", "▶ Shadow all": "▶ 全部跟读", "Delete this text?": "删除这篇文本？",
   "Nothing saved yet. Phrases from scenes and the word bank, texts you write or generate under Explore, and sentences you rate Hard show up here.": "还没有收藏。场景和词库里的句子、你在“自选”里写的或生成的文本、以及评为“难”的句子都会显示在这里。" });
+// Productive cards, dictation, many voices, text stages
+I18N.add("zh", {
+  "English → Chinese": "英文 → 中文", "Which word fills the gap?": "空格里填哪个词？", "Say or type the Chinese word": "说出或写出这个中文词", "The word: ": "这个词：",
+  "Characters or pinyin (optional)": "汉字或拼音（可不填）", "Check": "检查", "Correct!": "正确！", "Right sound, other characters": "读音对，汉字不同",
+  "Right syllables, wrong tone": "音节对，声调错", "Right syllables (no tones typed)": "音节对（没写声调）", "Not quite": "不太对", "Did you recall it? Grade yourself.": "想起来了吗？给自己打分。",
+  "Also recall the Chinese from the meaning (typed or said)": "也从意思回想中文（写出或说出）",
+  "How you answer": "回答方式", "Rate how much I caught": "评估听懂了多少", "Type what I hear (dictation)": "写下听到的（听写）",
+  "Type the sentence in characters or in pinyin with tone numbers (ni3 hao3). The app compares it syllable by syllable and shows tone errors, same-sound characters and missed words.": "用汉字或带声调数字的拼音（ni3 hao3）写下这句话。应用会逐个音节比较，标出声调错误、同音别字和漏掉的词。",
+  "Type what you hear: characters or pinyin (wo3 xiang3…)": "写下你听到的：汉字或拼音（wo3 xiang3…）", "Dictation": "听写", "I can't, show me": "写不出来，直接看答案",
+  "Your dictation: {p} %": "你的听写：{p}%", "{a} of {b} syllables right": "{b} 个音节对了 {a} 个", "{n} tone error": "{n} 个声调错误", "{n} tone errors": "{n} 个声调错误",
+  "{n} same-sound character": "{n} 个同音别字", "{n} same-sound characters": "{n} 个同音别字", "{n} missed": "漏掉 {n} 个", "{n} extra": "多写 {n} 个",
+  "no tones typed, so tones were not checked": "没写声调，所以没有检查声调", "You typed:": "你写的：", "right": "正确", "wrong tone": "声调错", "same sound, other character": "同音别字", "missed": "漏掉",
+  "Suggested from your dictation. Change it if it feels wrong.": "根据你的听写建议的打分，觉得不对可以改。",
+  "Dictation: {a} of {b} syllables right ({p} %), {t} tone errors": "听写：{b} 个音节对了 {a} 个（{p}%），{t} 个声调错误",
+  "Many voices: tones in sentences": "多种声音：句子里的声调", "Many voices": "多种声音", "Finding sentences with many voices…": "正在找多种声音的句子…",
+  "Not enough native sentences are loaded yet. Open Shadow once, then try again.": "母语录音句子还没有加载够。先打开一次“跟读”，再试一次。",
+  "A real sentence from one of {n} native speakers. The word with the gap has two syllables: choose the tones you hear, as they are said in the sentence.": "一句来自 {n} 位母语者之一的真实句子。空着的词有两个音节：选出你听到的声调，也就是它在句子里的实际读音。",
+  "Written {a}, said {b} (tone sandhi).": "写作 {a}，读作 {b}（变调）。",
+  "Text: step by step": "文字：逐步", "Text: hidden": "文字：隐藏", "Text: characters": "文字：汉字", "Text: characters + meaning": "文字：汉字 + 意思", "Text: everything": "文字：全部",
+  "{m}, tap to change": "{m}，点一下切换", "Text hidden: listen and shadow first. Tap to peek.": "文字已隐藏：先听、先跟读。点一下可以查看。"
+});

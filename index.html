@@ -188,7 +188,10 @@ canvas{width:100%;display:block;background:var(--surface);border:1px solid var(-
 .modeseg{display:grid;grid-template-columns:1fr 1fr;background:var(--sunk);border-radius:999px;padding:3px;width:190px;align-self:center}
 .modeseg button{border:0;background:transparent;border-radius:999px;padding:5px 0;font-weight:600;font-size:.85rem;color:var(--muted)}
 .modeseg button.on{background:var(--surface);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.12)}
-.sentcard{text-align:center;display:flex;flex-direction:column;gap:4px;padding:4px 0}
+.sentcard{text-align:center;display:flex;flex-direction:column;gap:4px;padding:4px 0;cursor:pointer}
+.sentcard .txthid{display:none;min-height:96px;place-items:center;border:1.5px dashed var(--line);border-radius:16px;color:var(--muted);padding:12px}
+.sentcard[data-txt=hide] .txthid{display:grid}
+.sentcard[data-txt=hide] .pzh,.sentcard[data-txt=hide] .pyl,.sentcard[data-txt=hide] .svl,.sentcard[data-txt=zh] .pyl,.sentcard[data-txt=zh] .svl,.sentcard[data-txt=zhsv] .pyl{display:none}
 .pzh{font-family:var(--han);font-size:clamp(2rem,10vw,2.9rem);font-weight:700;letter-spacing:.05em;line-height:1.25}
 .pyl{font:600 1.1rem var(--body);letter-spacing:.02em}
 .svl{color:var(--muted)}
@@ -274,6 +277,14 @@ canvas{width:100%;display:block;background:var(--surface);border:1px solid var(-
 .lsdots{display:flex;gap:4px;justify-content:center;flex-wrap:wrap}
 .lsdots i{width:8px;height:8px;border-radius:50%;background:var(--line)}
 .lsdots i.d{background:var(--accent)} .lsdots i.n{background:var(--accent);opacity:.45}
+.dictline{display:flex;flex-wrap:wrap;gap:4px 2px;justify-content:center}
+.dc{display:inline-flex;flex-direction:column;align-items:center;padding:2px 4px;border-radius:6px;border-bottom:3px solid transparent}
+.dc b{font-size:1.35rem;font-weight:500}.dc small{font-size:.72rem}
+.dc.ok{background:var(--good-soft);border-color:var(--good)}
+.dc.tone{background:var(--warn-soft);border-color:var(--warn)}
+.dc.sound{background:var(--surface);border-color:var(--accent)}
+.dc.miss{background:var(--bad-soft);border-color:var(--bad)}
+.dictkey .dc{display:inline-block;font-size:.8rem;padding:1px 6px}
 .lshid{min-height:150px;display:grid;place-items:center;border:1.5px dashed var(--line);border-radius:16px;color:var(--muted);text-align:center;padding:16px}
 .lsplay{width:84px;height:84px;border-radius:50%;border:1.5px solid var(--accent);background:var(--surface);color:var(--accent);font-size:1.6rem;display:grid;place-items:center;margin:0 auto}
 .lsplay.on{background:var(--accent);color:var(--on-accent)}
@@ -291,6 +302,7 @@ canvas{width:100%;display:block;background:var(--surface);border:1px solid var(-
 .lslen .chip.on{background:var(--surface);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.12)}
 
 /* skugga: tonpar, hör */
+.gapc{display:inline-block;min-width:1.1em;border-bottom:2px solid var(--accent);color:var(--accent)}
 .toneopts{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
 .toneopts button{padding:8px 0;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-weight:600}
 .toneopts button.sel{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
@@ -384,10 +396,12 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 8px);background:var(--
       <div class="pyl" id="oPy"></div>
       <div class="svl" id="oSv"></div>
       <div class="note" id="oVoice"></div>
+      <div class="txthid">Text hidden: listen and shadow first. Tap to peek.</div>
     </div>
     <div class="pchips">
       <button class="vpill" id="voiceBtn" type="button" aria-label="Choose voice"><span class="dot"></span><span id="voiceLbl">Voice</span> ▾</button>
       <button type="button" class="chip" id="speedChip" aria-label="Speed">1×</button>
+      <button type="button" class="chip" id="txtChip">Text: everything</button>
       <button type="button" class="chip" id="handsBtn" aria-pressed="false" title="Repeat the loop by itself until you tap the button">Hands-free</button>
     </div>
     <div class="curvebox" id="mimicCard">
@@ -496,7 +510,7 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 8px);background:var(--
     <div class="subhead"><a href="#listen">‹ Listen</a></div>
     <div class="note">All 20 tone pairs with real recordings of common words. Tap a pair to listen, shadow or take a listening test. The colour shows how sure you are (speaking and hearing).</div>
     <div class="tpgrid" id="tpGrid"></div>
-    <div class="row"><button class="btn primary" id="tpMix" type="button">Listening test: mixed tone pairs</button></div>
+    <div class="row"><button class="btn primary" id="tpMix" type="button">Listening test: mixed tone pairs</button><button class="btn" id="tpVoices" type="button">Many voices: tones in sentences</button></div>
     <div id="tpArea" class="stack"></div>
     <div class="note">Recordings: Yue Tan via <a href="https://github.com/hugolpz/audio-cmn" target="_blank" rel="noopener">audio-cmn</a>, CC BY-SA. Pairs follow the written tone; 3+3 is pronounced 2+3.</div>
   </section>
@@ -635,6 +649,7 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 8px);background:var(--
 <script src="core/modules.js"></script>
 <script src="vendor/ts-fsrs-5.4.2.umd.js"></script>
 <script src="analysis.js"></script>
+<script src="core/answer.js"></script>
 <script src="align.js"></script>
 <script src="skugga.js"></script>
 <script>
@@ -1142,33 +1157,52 @@ const lookupCounts = new Map();
 function logLookup(word) { lookupCounts.set(word, (lookupCounts.get(word) || 0) + 1); Store.appendLog({ k: "lookup", h: word, t: now() }); }
 
 /* ============ REVIEW ============ */
-const RV = { queue: [], cur: null, revealed: false, shownAt: 0, done: 0, newToday: 0, sessionStarted: false, mode: (() => { try { return localStorage.getItem("mandapp-mode") || "tecken"; } catch { return "tecken"; } })() };
+const RV = { queue: [], cur: null, prod: false, revealed: false, shownAt: 0, done: 0, newToday: 0, sessionStarted: false, mode: (() => { try { return localStorage.getItem("mandapp-mode") || "tecken"; } catch { return "tecken"; } })(),
+  produce: (() => { try { return localStorage.getItem("mandapp-produce") !== "0"; } catch { return true; } })() };
+// Productive cards (meaning or a sentence with a gap → the Chinese word): their own FSRS state w.pcard, queued as "p:<id>".
+// A word gets one once its normal card has graduated (state 2), at most PROD_NEW per day.
+const PROD_NEW = 10;
 function dueWords() {
   const t = now(); return [...STATE.words.values()].filter(w => !w.suspended && w.card && w.card.state !== 0 && w.card.due <= t).sort((a, b) => a.card.due - b.card.due);
 }
-async function newIntroducedToday() { const d = await Store.getLog(dayKey()); return (d.entries || []).filter(e => e.k === "rev" && e.s === 0).length; }
+function dueProd() {
+  if (!RV.produce) return []; const t = now();
+  return [...STATE.words.values()].filter(w => !w.suspended && w.pcard && w.pcard.state !== 0 && w.pcard.due <= t).sort((a, b) => a.pcard.due - b.pcard.due);
+}
+async function newIntroducedToday(k) { const d = await Store.getLog(dayKey()); return (d.entries || []).filter(e => e.k === (k || "rev") && e.s === 0).length; }
 async function buildQueue() {
   const due = dueWords().map(w => w.id);
+  if (RV.produce) {   // productive cards, mixed in among the normal ones
+    const pdue = dueProd().map(w => "p:" + w.id);
+    const plimit = Math.max(0, PROD_NEW - await newIntroducedToday("prev"));
+    const pnew = [...STATE.words.values()].filter(w => !w.suspended && w.card && w.card.state === 2 && (!w.pcard || w.pcard.state === 0) && w.hanzi && (w.sv || w.defs)).sort((a, b) => (b.card.stability || 0) - (a.card.stability || 0)).slice(0, plimit).map(w => "p:" + w.id);
+    [...pdue, ...pnew].forEach((id, i) => due.splice(Math.min(due.length, i * 3 + 2), 0, id));
+  }
   const limit = Math.max(0, (+STATE.profile.newPerDay || 15) - await newIntroducedToday());
   const fresh = [...STATE.words.values()].filter(w => !w.suspended && (!w.card || w.card.state === 0)).sort((a, b) => (b.flagged - a.flagged) || (a.added - b.added)).slice(0, limit).map(w => w.id);
   // interleave new cards among due
   const q = due.slice(); fresh.forEach((id, i) => q.splice(Math.min(q.length, (i + 1) * 4), 0, id));
   RV.queue = q; RV.newToday = fresh.length;
 }
-function dueCountForBadge() { return dueWords().length; }
+function dueCountForBadge() { return dueWords().length + dueProd().length; }
 async function startReview() { await buildQueue(); RV.sessionStarted = true; nextCard(); }
 function nextCard() {
   // drop ids that no longer exist / not due anymore
+  const wordOf = id => STATE.words.get(String(id).replace(/^p:/, ""));
   while (RV.queue.length) {
-    const id = RV.queue[0]; const w = STATE.words.get(id);
+    const id = RV.queue[0]; const w = wordOf(id); const prod = String(id).startsWith("p:");
     if (!w || w.suspended) { RV.queue.shift(); continue; }
-    if (w.card.state !== 0 && w.card.due > now() + 60000) { RV.queue.shift(); continue; }
+    const c = prod ? w.pcard : w.card;
+    if (c && c.state !== 0 && c.due > now() + 60000) { RV.queue.shift(); continue; }
     break;
   }
-  RV.cur = RV.queue.length ? STATE.words.get(RV.queue[0]) : null; RV.revealed = false; RV.shownAt = now(); RV.curAudio = Math.random() < 0.4;
+  RV.cur = RV.queue.length ? wordOf(RV.queue[0]) : null; RV.prod = RV.queue.length ? String(RV.queue[0]).startsWith("p:") : false;
+  RV.revealed = false; RV.shownAt = now(); RV.curAudio = Math.random() < 0.4; RV.typed = ""; RV.check = null; RV.cloze = null;
+  if (RV.prod && RV.cur) RV.cloze = clozeFor(RV.cur);
   renderReview();
+  if (RV.prod && RV.cur) setTimeout(() => { const i = $("#prodIn"); if (i && !matchMedia("(pointer:coarse)").matches) i.focus(); }, 50);
   // prefetch sentences for next card (user just acted)
-  const nxt = RV.queue[1] && STATE.words.get(RV.queue[1]);
+  const nxt = RV.queue[1] && wordOf(RV.queue[1]);
   if (nxt && (!nxt.sentences || !nxt.sentences.length)) ensureSentences(nxt, true);
 }
 const pendingSent = new Map();
@@ -1190,16 +1224,18 @@ function renderReview() {
   const area = $("#reviewArea"); area.replaceChildren();
   if (!RV.sessionStarted) {
     const due = dueCountForBadge();
+    const prodNew = RV.produce ? Math.min(PROD_NEW, [...STATE.words.values()].filter(w => !w.suspended && w.card && w.card.state === 2 && (!w.pcard || w.pcard.state === 0) && w.hanzi && (w.sv || w.defs)).length) : 0;
     const newAvail = [...STATE.words.values()].filter(w => !w.suspended && w.card && w.card.state === 0).length;
     if (!STATE.words.size) {
       area.append(h("div", { class: "card empty" }, h("b", null, "Your word bank is empty"), "Add words by typing, taking a photo or using Topic.", h("div", { style: "margin-top:14px" }, h("a", { class: "btn primary", href: "#lagg-till", style: "text-decoration:none;display:inline-block" }, "Add words"))));
       return;
     }
     area.append(h("div", { class: "card stack" },
-      h("div", { class: "tiles" }, h("div", { class: "tile" }, h("b", null, due), "to review"), h("div", { class: "tile" }, h("b", null, Math.min(newAvail, +STATE.profile.newPerDay || 15)), "new today"), h("div", { class: "tile" }, h("b", null, STATE.words.size), "words in total")),
+      h("div", { class: "tiles" }, h("div", { class: "tile" }, h("b", null, due), "to review"), h("div", { class: "tile" }, h("b", null, Math.min(newAvail, +STATE.profile.newPerDay || 15) + prodNew), "new today"), h("div", { class: "tile" }, h("b", null, STATE.words.size), "words in total")),
       h("div", { class: "row" }, h("span", { class: "small muted" }, "Front:"),
         ...[["tecken", "Characters"], ["ljud", "Audio"], ["blandat", "Mixed"]].map(([k, l]) => h("button", { class: "chip" + (RV.mode === k ? " on" : ""), type: "button", onclick: () => { RV.mode = k; try { localStorage.setItem("mandapp-mode", k); } catch { } renderReview(); } }, l))),
-      h("button", { class: "btn primary block", type: "button", onclick: startReview }, due || newAvail ? "Start review" : "Nothing to review right now"),
+      h("label", { class: "small", style: "display:flex;gap:8px;align-items:flex-start" }, h("input", { type: "checkbox", checked: RV.produce, onchange: e => { RV.produce = e.target.checked; try { localStorage.setItem("mandapp-produce", RV.produce ? "1" : "0"); } catch { } renderReview(); setDueBadges(dueCountForBadge()); } }), h("span", null, "Also recall the Chinese from the meaning (typed or said)")),
+      h("button", { class: "btn primary block", type: "button", onclick: startReview }, due || newAvail || prodNew ? "Start review" : "Nothing to review right now"),
       h("div", { class: "note" }, "How to grade: Again = could not recall. Hard = had to struggle. Good = recalled within about 3 seconds. Easy = use sparingly.")));
     return;
   }
@@ -1214,6 +1250,7 @@ function renderReview() {
   area.append(h("div", { class: "progress" }, h("span", null, t("{n} left", { n: RV.queue.length })), statusPill(w)));
   area.append(h("div", { class: "bar" }, h("i", { style: "width:" + (total ? Math.round(RV.done / total * 100) : 0) + "%" })));
   const card = h("div", { class: "card rcard" });
+  if (RV.prod) { card.append(h("div", { class: "row", style: "justify-content:center" }, h("span", { class: "chip" }, "English → Chinese"))); renderProdCard(w, card); area.append(card); return; }
   const audioFront = !RV.revealed && w.card.state !== 0 && (RV.mode === "ljud" || (RV.mode === "blandat" && RV.curAudio));
   if (audioFront) {
     card.append(h("div", { style: "text-align:center;margin-top:20px" }, h("button", { class: "btn", type: "button", style: "font-size:2rem;padding:18px 28px", "aria-label": "Listen again", onclick: () => speak(w.hanzi) }, "🔊")), h("div", { class: "note", style: "text-align:center" }, "Listen and try to understand the word."));
@@ -1250,18 +1287,20 @@ function sentenceBox(w) {
   return box;
 }
 function gradeButtons(w) {
-  const prev = F.repeat(dataToCard(w.card), new Date());
+  const prev = F.repeat(dataToCard(RV.prod ? (w.pcard || newCardData()) : w.card), new Date());
   const g = h("div", { class: "grades" });
   const labels = [[R.Again, "Again", "g1"], [R.Hard, "Hard", "g2"], [R.Good, "Good", "g3"], [R.Easy, "Easy", "g4"]];
   for (const [r, l, c] of labels) {
     const due = +new Date(prev[r].card.due);
     const b = h("button", { type: "button", class: c, onclick: () => grade(w, r) }, l, h("small", null, fmtIvl(due - now())));
-    if (r === R.Hard && (RV.revealMs || 0) > 3000 && w.card.state !== 0) b.classList.add("suggest");
+    if (RV.prod) { const k = RV.check && RV.check.kind; if ((k === "wrong" && r === R.Again) || ((k === "tone" || k === "sound") && r === R.Hard) || (k === "ok" && r === R.Good)) b.classList.add("suggest"); }
+    else if (r === R.Hard && (RV.revealMs || 0) > 3000 && w.card.state !== 0) b.classList.add("suggest");
     g.append(b);
   }
   return g;
 }
 async function grade(w, rating) {
+  if (RV.prod) return gradeProd(w, rating);
   const before = w.card.state; const t = now();
   const rec = F.next(dataToCard(w.card), new Date(t), rating);
   w.card = cardToData(rec.card); w.sentIdx = (w.sentIdx || 0) + 1;
@@ -1272,6 +1311,45 @@ async function grade(w, rating) {
   Store.appendLog({ k: "rev", w: w.id, h: w.hanzi, r: rating, s: before, ms: RV.revealMs || 0, t });
   Mandapp.activity.record("review"); if (before === 0) Mandapp.activity.record("newWord");
   nextCard();
+}
+async function gradeProd(w, rating) {
+  const t = now(); const prev = w.pcard ? dataToCard(w.pcard) : dataToCard(newCardData()); const before = w.pcard ? w.pcard.state : 0;
+  w.pcard = cardToData(F.next(prev, new Date(t), rating).card);
+  RV.queue.shift(); RV.done++;
+  if (w.pcard.due - t < 20 * 60000) RV.queue.splice(Math.min(RV.queue.length, 3), 0, "p:" + w.id);
+  Store.saveWord(w).catch(handleDbError);
+  Store.appendLog({ k: "prev", w: w.id, h: w.hanzi, r: rating, s: before, ms: RV.revealMs || 0, t, a: RV.check ? RV.check.kind : "" });
+  Mandapp.activity.record("review");
+  nextCard();
+}
+// A sentence with the word blanked out, from the word's example sentences (null if none contains the word)
+function clozeFor(w) {
+  const list = (w.sentences || []).filter(s => s && s.zh && s.zh.includes(w.hanzi) && s.zh.length > w.hanzi.length + 2);
+  if (!list.length || Math.random() < 0.4) return null;
+  const s = list[Math.floor(Math.random() * list.length)];
+  return { zh: s.zh, sv: s.sv || "", gap: s.zh.split(w.hanzi).join("＿".repeat([...w.hanzi].length)) };
+}
+const PROD_RES = { ok: ["ok", "Correct!"], sound: ["warn", "Right sound, other characters"], tone: ["warn", "Right syllables, wrong tone"], toneless: ["warn", "Right syllables (no tones typed)"], wrong: ["bad", "Not quite"], empty: ["", "Did you recall it? Grade yourself."] };
+function renderProdCard(w, card) {
+  const meaning = (w.sv || cleanDefs(w.defs) || "").trim();
+  card.append(h("div", { class: "note", style: "text-align:center" }, RV.cloze ? "Which word fills the gap?" : "Say or type the Chinese word"));
+  if (RV.cloze) card.append(h("div", { class: "big", style: "font-size:1.6rem;line-height:1.5", lang: "zh-CN", "data-noi18n": "" }, RV.cloze.gap), h("div", { class: "mean", style: "text-align:center" }, RV.cloze.sv), h("div", { class: "note", style: "text-align:center" }, h("span", null, "The word: "), h("span", { "data-noi18n": "" }, meaning)));
+  else card.append(h("div", { class: "big", style: "font-size:1.5rem;line-height:1.35", "data-noi18n": "" }, meaning));
+  if (!RV.revealed) {
+    const inp = h("input", { type: "text", id: "prodIn", autocomplete: "off", autocapitalize: "off", spellcheck: "false", lang: "zh-CN", placeholder: t("Characters or pinyin (optional)"), style: "text-align:center;font-size:1.2rem", value: RV.typed || "" });
+    inp.oninput = () => { RV.typed = inp.value; };
+    inp.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); RV.typed = inp.value; reveal(); } };
+    card.append(h("div", { style: "flex:1" }), inp, h("button", { class: "btn primary block", type: "button", id: "btnReveal", onclick: () => { RV.typed = inp.value; reveal(); } }, "Check"));
+    return;
+  }
+  if (!RV.check) RV.check = Answer.word({ hanzi: w.hanzi, pinyin: w.pinyin }, RV.typed);
+  const [cls, msg] = PROD_RES[RV.check.kind] || PROD_RES.empty;
+  card.append(h("div", { class: "big", lang: "zh-CN" }, w.hanzi));
+  card.append(h("div", { class: "py" }, wordPinyinNode(w), " ", speakBtn(w.hanzi)));
+  card.append(h("div", { class: cls || "note", style: "text-align:center" }, t(msg), RV.check.typed ? h("span", { class: "note", "data-noi18n": "" }, " · " + RV.check.typed) : null));
+  card.append(gradeButtons(w));
+  if (RV.cloze) card.append(h("div", { class: "ctx" }, zhText(RV.cloze.zh, w.hanzi), h("div", { class: "sv" }, RV.cloze.sv), h("div", { class: "row", style: "margin-top:4px" }, speakBtn(RV.cloze.zh))));
+  if (w.pinyin) card.append(pronBlock(w.pinyin, w.hanzi));
 }
 document.addEventListener("keydown", e => {
   if (location.hash.slice(1) !== "repetera") return;
