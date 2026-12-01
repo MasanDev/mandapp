@@ -98,8 +98,9 @@ canvas{width:100%;display:block;background:var(--surface);border:1px solid var(-
 .subhead{display:flex;align-items:center;gap:10px}
 .subhead a{text-decoration:none;font-weight:600;font-size:.9rem}
 .subhead h2{margin:0}
-.subtabs{display:grid;grid-template-columns:repeat(3,1fr);background:var(--sunk);border-radius:12px;padding:3px}
+.subtabs{display:grid;grid-template-columns:repeat(4,1fr);background:var(--sunk);border-radius:12px;padding:3px}
 .subtabs a{text-align:center;text-decoration:none;color:var(--muted);padding:7px 4px;border-radius:9px;font-weight:600;font-size:.88rem}
+.subtabs .sbadge{display:inline-block;margin-left:4px;background:var(--seal);color:#fff;font:600 .62rem var(--mono);border-radius:999px;padding:0 5px;vertical-align:1px}
 .subtabs a.on{background:var(--surface);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.08)}
 
 /* review */
@@ -555,12 +556,13 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 8px);background:var(--
 
   <!-- REVIEW -->
   <section class="view" id="v-repetera">
+    <div class="subtabs"><a href="#repetera" class="on">Review<span class="sbadge" id="dueBadge3" hidden></span></a><a href="#ord">Word bank</a><a href="#lagg-till">Add</a><a href="#statistik">Progress</a></div>
     <div id="reviewArea"></div>
   </section>
 
   <!-- WORDS: WORD BANK -->
   <section class="view" id="v-ord">
-    <div class="subtabs"><a href="#ord" class="on">Word bank</a><a href="#lagg-till">Add</a><a href="#statistik">Progress</a></div>
+    <div class="subtabs"><a href="#repetera">Review<span class="sbadge" id="dueBadge2" hidden></span></a><a href="#ord" class="on">Word bank</a><a href="#lagg-till">Add</a><a href="#statistik">Progress</a></div>
     <div class="row">
       <input type="search" id="wq" placeholder="Search your word bank" style="flex:1;min-width:0">
     </div>
@@ -579,7 +581,7 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 8px);background:var(--
 
   <!-- WORDS: ADD -->
   <section class="view" id="v-lagg-till">
-    <div class="subtabs"><a href="#ord">Word bank</a><a href="#lagg-till" class="on">Add</a><a href="#statistik">Progress</a></div>
+    <div class="subtabs"><a href="#repetera">Review<span class="sbadge" id="dueBadge2" hidden></span></a><a href="#ord">Word bank</a><a href="#lagg-till" class="on">Add</a><a href="#statistik">Progress</a></div>
     <div class="segtabs" role="tablist">
       <button type="button" id="tabText" class="on">Type</button>
       <button type="button" id="tabFoto">Photo</button>
@@ -603,7 +605,7 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 8px);background:var(--
 
   <!-- WORDS: PROGRESS -->
   <section class="view" id="v-statistik">
-    <div class="subtabs"><a href="#ord">Word bank</a><a href="#lagg-till">Add</a><a href="#statistik" class="on">Progress</a></div>
+    <div class="subtabs"><a href="#repetera">Review<span class="sbadge" id="dueBadge2" hidden></span></a><a href="#ord">Word bank</a><a href="#lagg-till">Add</a><a href="#statistik" class="on">Progress</a></div>
     <div id="statsArea" class="stack"></div>
   </section>
 </div>
@@ -1879,11 +1881,12 @@ MOD.register({ id: "listen", tab: { label: "Listen", icon: "听", order: 15 },
 MOD.register({ id: "amne",
   views: [{ id: "amne", title: "Quick topic", tab: "scenes", render: (el, qs) => { renderRecent(); if (Mandapp.difficulty) $("#amneLevel").replaceChildren(Mandapp.difficulty.picker("topic")); const q = new URLSearchParams(qs || "").get("q"); if (q) $("#topicText").value = q; } }],
   activities: [{ type: "readText", label: "Read a text", unit: "texts", href: "#amne", perMin: 0.1, weight: 1, focus: ["reading", "characters"] }] });
-MOD.register({ id: "repetera", tab: { label: "Review", icon: "复", order: 30, badgeId: "dueBadge" },
-  views: [{ id: "repetera", title: "Review", render: () => { if (!RV.sessionStarted) renderReview(); } }],
+// Words and Review are one tab: the tab opens today's review, with Word bank, Add and Progress as sub-pages
+MOD.register({ id: "repetera",
+  views: [{ id: "repetera", title: "Words", tab: "ord", render: () => { if (!RV.sessionStarted) renderReview(); } }],
   activities: [{ type: "review", label: "Review cards", unit: "cards", href: "#repetera", perMin: 4, weight: 2, focus: ["vocabulary", "characters"] },
     { type: "newWord", label: "Learn new words", unit: "words", href: "#repetera", perDay: p => p.newPerDay == null ? 15 : p.newPerDay }] });
-MOD.register({ id: "ord", tab: { label: "Words", icon: "词", order: 40 },
+MOD.register({ id: "ord", tab: { label: "Words", icon: "词", order: 40, badgeId: "dueBadge", view: "repetera" },
   views: [{ id: "ord", title: "Words", render: () => renderWords() }, { id: "lagg-till", title: "Words", tab: "ord", render: () => { loadDict().catch(() => { }); } },
     { id: "statistik", title: "Words", tab: "ord", render: () => { (window.SK && SK.syncPron ? SK.syncPron().catch(() => { }) : Promise.resolve()).then(renderStats); } }] });
 // cards that modules put on the Home start screen
@@ -1910,14 +1913,15 @@ function route() {
 window.addEventListener("hashchange", route);
 window.addEventListener("langchange", () => { MOD.buildTabs(); onWordsChanged(); updateSubtitle(); route(); });
 function onWordsChanged() {
-  const n = dueCountForBadge(); const b = $("#dueBadge"); if (b) { b.textContent = n; b.hidden = !n; }
+  const n = dueCountForBadge(); setDueBadges(n);
   const v = location.hash.slice(1).split("?")[0] || "hem";
   if (v === "ord" && !sheetEls) renderWords();
   if (v === "repetera" && !RV.sessionStarted) renderReview();
   if (v === "skugga" && window.SK) SK.show("skugga");
   if (v === "hem") renderHomeCards();
 }
-setInterval(() => { const n = dueCountForBadge(); const b = $("#dueBadge"); if (b) { b.textContent = n; b.hidden = !n; } }, 60000);
+function setDueBadges(n) { for (const id of ["dueBadge", "dueBadge2", "dueBadge3"]) { const b = document.getElementById(id); if (b) { b.textContent = n; b.hidden = !n; } } }
+setInterval(() => setDueBadges(dueCountForBadge()), 60000);
 
 /* ============ boot ============ */
 applyTheme();
