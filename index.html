@@ -1092,6 +1092,7 @@ function openWordSheet(word, sentence) {
   } else box.append(h("div", { class: "muted small" }, "Not in the dictionary."));
   if (inDeck) box.append(h("div", { class: "row" }, h("span", { class: "chip" }, "In your word bank"), statusPill(inDeck), inDeck.sv ? h("span", { class: "small" }, inDeck.sv) : null));
   if (best) box.append(pronBlock(best.p, word));
+  { const hz = window.Mandapp && Mandapp.hanzi && Mandapp.hanzi.block(word); if (hz) box.append(hz); }
   { const sl = shadowLink(word); if (sl) box.append(sl); }
   // explain in sentence
   if (sentence && sentence !== word && STATE.sample) {
@@ -1272,6 +1273,7 @@ function renderReview() {
       h("button", { class: "chip", type: "button", onclick: async () => { w.shadow = !w.shadow; await Store.saveWord(w).catch(handleDbError); toast(t(w.shadow ? "Will be added to Shadow from Library" : "Removed from Shadow")); renderReview(); } }, w.shadow ? "To shadow ✓" : "Shadow")));
     if (w.pinyin) card.append(pronBlock(w.pinyin, w.hanzi));
     { const sl = shadowLink(w.hanzi); if (sl) card.append(sl); }
+    { const hz = Mandapp.hanzi && Mandapp.hanzi.block(w.hanzi); if (hz) card.append(hz); }
   }
   area.append(card);
 }
@@ -1350,6 +1352,7 @@ function renderProdCard(w, card) {
   card.append(gradeButtons(w));
   if (RV.cloze) card.append(h("div", { class: "ctx" }, zhText(RV.cloze.zh, w.hanzi), h("div", { class: "sv" }, RV.cloze.sv), h("div", { class: "row", style: "margin-top:4px" }, speakBtn(RV.cloze.zh))));
   if (w.pinyin) card.append(pronBlock(w.pinyin, w.hanzi));
+  { const hz = Mandapp.hanzi && Mandapp.hanzi.block(w.hanzi); if (hz) card.append(hz); }
 }
 document.addEventListener("keydown", e => {
   if (location.hash.slice(1) !== "repetera") return;
@@ -1462,7 +1465,7 @@ ${lvl()}
 ${asks.join("\n")}
 Answer only with JSON: {${form.join(",")}}`, { modelTier: "default" });
 }
-function genText(topic, len) {
+function genText(topic, len, extra) {
   const known = knownSample(250);
   const learning = [...STATE.words.values()].filter(w => !w.suspended && w.card && (w.card.state === 1 || w.card.state === 3 || (w.card.state === 2 && w.card.due <= now() + DAY))).slice(0, 12).map(w => w.hanzi);
   return STATE.sample.json(
@@ -1470,7 +1473,7 @@ function genText(topic, len) {
 Topic: ${topic}. Length: about ${len} characters.
 ${lvl()}
 ${Mandapp.style.TEXT}
-Important (Hacking Chinese: read texts where 95–98 % of the words are known): use mainly words at the learner's level${known.length ? " and words the learner already knows, for example: " + known.join("、") : ""}.${learning.length ? " Weave in as many as possible of these words the learner is learning: " + learning.join("、") + "." : ""} Avoid rare words.
+Important (Hacking Chinese: read texts where 95–98 % of the words are known): use mainly words at the learner's level${known.length ? " and words the learner already knows, for example: " + known.join("、") : ""}.${learning.length ? " Weave in as many as possible of these words the learner is learning: " + learning.join("、") + "." : ""} Avoid rare words.${extra || ""}
 Also give an English translation and 3 comprehension questions in Chinese with short answers.
 Answer only with JSON: {"genre":"short English name of the genre, e.g. news article","title":"Chinese title","text":"...","sv":"English translation","questions":[{"q":"...","a":"..."}]}`, { modelTier: "default" }).then(r => Object.assign(r || {}, { learning }));
 }
@@ -1607,6 +1610,9 @@ function renderGen() {
       h("div", { class: "row", style: "justify-content:space-between" }, h("b", { class: "zh", style: "font-size:1.15rem" }, String(r.title || "")), h("button", { class: "chip", type: "button", onclick: () => speak(text, { role: /news|新闻/i.test(String(r.genre || "")) ? "news" : "" }) }, "▶ Read aloud")),
       h("div", { style: "font-size:1.15rem;line-height:2" }, zhText(text)),
       used.length ? h("div", { class: "note" }, t("Words from your word bank in the text:") + " ", h("span", { class: "zh" }, used.join("、"))) : null,
+      Mandapp.coverage ? Mandapp.coverage.block(text, 0.98) : null,
+      (() => { if (!Mandapp.coverage || !STATE.sample) return null; const cv = Mandapp.coverage.of(text); if (cv.pct >= 0.95) return null;
+        return h("button", { class: "btn block", type: "button", onclick: async ev => { const b = ev.currentTarget; b.disabled = true; b.textContent = t("Claude is rewriting the text…"); try { AM.text = await genText(AM.topic, String(text).length, " The previous version had too many words the learner does not know." + Mandapp.coverage.avoidLine(cv.unknown)); renderGen(); } catch (e) { toast(sampleMsg(e)); b.disabled = false; b.textContent = t("Write it easier"); } } }, "Write it easier"); })(),
       (() => { const d = h("details", null, h("summary", { class: "small" }, "Show translation")); d.append(h("div", { class: "small muted", style: "margin-top:6px" }, String(r.sv || ""))); return d; })(),
       window.SK && SK.shadowTexts ? h("button", { class: "btn block", type: "button", onclick: () => SK.shadowTexts(Mandapp.shadowTexts.split(text).map(zh => ({ zh, role: /news|新闻/i.test(String(r.genre || "")) ? "news" : "" })), { title: String(r.title || AM.topic).slice(0, 30), source: "gen" }) }, "说 Shadow the text") : null));
     out.append(h("div", { class: "note" }, "Tap words you do not know. Words you look up often appear under Words → Progress."));
@@ -1831,6 +1837,7 @@ async function renderStats() {
   const looks = {}; for (const d of days) for (const e of (logs[d].entries || [])) if (e.k === "lookup" && !STATE.byHanzi.has(e.h)) looks[e.h] = (looks[e.h] || 0) + 1;
   const topLooks = Object.entries(looks).filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).slice(0, 10);
   if (topLooks.length) { area.append(h("h2", null, "Looked up often but not added")); const r = h("div", { class: "row" }); topLooks.forEach(([w, n]) => r.append(h("button", { class: "chip", type: "button", onclick: () => openWordSheet(w) }, h("span", { class: "zh" }, w), " ×" + n))); area.append(r); }
+  if (Mandapp.progress) try { area.append(Mandapp.progress.trends(logs)); area.append(Mandapp.progress.diary()); } catch (e) { console.warn(e); }
   // pronunciation
   const P = STATE.profile.pron;
   area.append(h("h2", null, "Pronunciation"));
@@ -2127,6 +2134,11 @@ initStorage().then(async () => { await MOD.boot(Mandapp.app); route(); loadDict(
 <script src="modules/scene-map.js"></script>
 <script src="modules/grammar-patterns.js"></script>
 <script src="modules/grammar.js"></script>
+<script src="modules/coverage.js"></script>
+<script src="modules/rewrite.js"></script>
+<script src="modules/fluency.js"></script>
+<script src="modules/hanzi.js"></script>
+<script src="modules/progress-extra.js"></script>
 <script src="modules/app-guide.js"></script>
 <script src="modules/info.js"></script>
 </body>

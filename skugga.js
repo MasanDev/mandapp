@@ -963,7 +963,7 @@ async function pairQuiz(keys, only) {
     chk.onclick = async () => {
       if (!pick[0] || !pick[1]) { toast(T("Choose both tones")); return; }
       Mandapp.activity.record("tonepairs");
-      const ans = [+k[0], +k[1]]; const ok = pick[0] === ans[0] && pick[1] === ans[1]; i++; if (ok) right++; else missed.push([k, w]);
+      const ans = [+k[0], +k[1]]; const ok = pick[0] === ans[0] && pick[1] === ans[1]; i++; if (ok) right++; else missed.push([k, w]); try { Store.appendLog({ k: "tone", p: k, ok: ok ? 1 : 0, v: 0, t: Date.now() }); } catch { }
       rows.forEach((r, j) => [...r.children].forEach((b, idx) => { if (!b.classList) return; const t = idx + 1; b.classList.remove("sel"); if (t === ans[j]) b.classList.add("right"); else if (t === pick[j]) b.classList.add("wrong"); }));
       await bumpListen(s => { s.tp = s.tp || {}; const o = s.tp[k] = s.tp[k] || { n: 0, ok: 0 }; o.n++; if (ok) o.ok++; if (!ok) { s.tpConf = s.tpConf || {}; const c = pairLabel(k) + "→" + pick[0] + "+" + (pick[1] === 5 ? 0 : pick[1]); s.tpConf[c] = (s.tpConf[c] || 0) + 1; } });
       area.append(h("div", { class: "card" }, h("div", { class: ok ? "ok" : "bad" }, ok ? T("Correct!") : T("It was {w}.", { w: pairLabel(k) }), " ", pairIcon(k)), h("div", null, h("span", { class: "zh", style: "font-size:1.4rem" }, w.zh), " ", pyNode(MA.parsePinyin(w.pinyin)), " ", h("span", { class: "note" }, w.en)), k === "33" ? h("div", { class: "note" }, "Two third tones: the first is pronounced as a second tone.") : null));
@@ -1061,7 +1061,7 @@ async function voicesQuiz(only) {
     chk.onclick = async () => {
       if (!pick[0] || !pick[1]) { toast(T("Choose both tones")); return; }
       Mandapp.activity.record("tonepairs");
-      const ans = [+c.key[0], +c.key[1]]; const ok = pick[0] === ans[0] && pick[1] === ans[1]; i++; if (ok) right++; else missed.push(c);
+      const ans = [+c.key[0], +c.key[1]]; const ok = pick[0] === ans[0] && pick[1] === ans[1]; i++; if (ok) right++; else missed.push(c); try { Store.appendLog({ k: "tone", p: c.key, ok: ok ? 1 : 0, v: 1, t: Date.now() }); } catch { }
       rows.forEach((r, j) => [...r.children].forEach((b, idx) => { if (!b.classList) return; const t = idx + 1; b.classList.remove("sel"); if (t === ans[j]) b.classList.add("right"); else if (t === pick[j]) b.classList.add("wrong"); }));
       const S = await tvStats(); const o = S.pairs[c.key] = S.pairs[c.key] || { n: 0, ok: 0, box: 1 }; o.n++; o.t = Date.now();
       if (ok) { o.ok++; o.box = Math.min(4, o.box + 1); } else { o.box = 0; const cf = pairLabel(c.key) + "→" + pick[0] + "+" + (pick[1] === 5 ? 0 : pick[1]); S.conf[cf] = (S.conf[cf] || 0) + 1; }
@@ -1631,6 +1631,7 @@ async function lsReveal() {
     h("div", { class: "row", style: "justify-content:center" },
       h("button", { class: "chip", type: "button", id: "lsPlayBtn2", onclick: lsPlay }, "▶ Listen again"),
       h("button", { class: "chip", type: "button", onclick: () => lsToShadow([it.id], T("From Listen")) }, "说 Shadow it")),
+    window.Mandapp && Mandapp.coverage && (Mandapp.coverage.of(it.zh).ready) ? Mandapp.coverage.block(it.zh, 0.95) : null,
     h("div", { class: "note" }, isTts(it) ? (it.audio && it.ttsVoice && window.Mandapp && Mandapp.voice ? T("Azure voice: {v}", { v: Mandapp.voice.name(it.ttsVoice) }) : T("Device voice")) : (it.voice ? vLabel(it.voice) : ""), it.credit && !it.voice && !isTts(it) ? it.credit : "")), gloss);
   if (LS.dict[it.id]) { $("#lsQ").textContent = T("Suggested from your dictation. Change it if it feels wrong."); card.after(lsDictResult(LS.dict[it.id])); }
   $("#lsReveal").replaceChildren(h("button", { class: "btn primary block", type: "button", onclick: lsNext }, LS.i + 1 < LS.ids.length ? T("Next ›") : T("Done")));

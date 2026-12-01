@@ -24,7 +24,9 @@ How to teach:
 - If asked to quiz, ask one question at a time and wait for the answer.
 - When the learner asks how the app works (where something is, what a button or exercise does, settings, API key, backup, the scene map), call get_app_guide and answer from it with links; do not guess about the app.
 - At the start of a conversation, read your notes about the learner (get_notes) if that tool exists, and save a note (save_note) when you learn something lasting about them.
-- Each user message starts with a line in brackets from the app with the date and the reply language. Follow it; never mention it.`;
+- Each user message starts with a line in brackets from the app with the date and the reply language. Follow it; never mention it.
+- When that line says "practice mode", the learner is practising writing Chinese with you. Reply in Chinese at their level (pinyin and a short English gloss only for words above it), 1–3 sentences, and keep the conversation going with a question. If their message has a real mistake, first give a short hint in English that names the kind of mistake and where, without the answer, and ask them to try again; give the corrected sentence only after a second wrong try or when they ask. Do not correct style or punctuation.`;
+  let practice = false; try { practice = localStorage.getItem("mandapp-teacher-practice") === "1"; } catch { }
 
   const TOOLS = [
     { name: "get_learner", description: "The learner's profile: level, placement test result, goals, focus, minutes per day, interests, the chosen difficulty (easy/medium/hard) of generated texts per exercise, and this week's exercise plan with progress.", input_schema: { type: "object", properties: {}, additionalProperties: false } },
@@ -95,7 +97,7 @@ How to teach:
     if (busy || !text.trim()) return;
     if (!ctx.hasClaude()) { ctx.toast(ctx.sampleMsg({ code: "no_key" })); return; }
     const d = load(); if (undecided(d).length) { ctx.toast(t("Approve or decline the suggested change first")); return; }
-    const lang = I18N.explainLang() === "zh" ? "simple Simplified Chinese at the learner's level" : "English";
+    const lang = practice ? "practice mode: Chinese, hint before correction" : I18N.explainLang() === "zh" ? "simple Simplified Chinese at the learner's level" : "English";
     const undone = Object.values(d.changes || {}).filter(c => c.status === "undone" && !c.told).map(c => { c.told = true; return c.summary; });
     d.messages.push({ role: "user", content: [{ type: "text", text: `[app: ${new Date().toDateString()}; reply in ${lang}${undone.length ? "; since the last message the learner undid: " + undone.join(" / ") : ""}]` }, { type: "text", text: text.trim() }] });
     save(d); await loop(d, text);
@@ -221,6 +223,7 @@ How to teach:
         h("div", { class: "row", style: "flex-wrap:wrap;gap:6px" }, SUGGEST.map(s => h("button", { class: "chip", type: "button", onclick: () => ask(t(s)) }, s)))),
       h("div", { class: "stack", id: "tcList", style: "gap:8px" }, msgs),
       h("div", { class: "note thinking", id: "tcStatus", hidden: !status || null }, status ? t(status) : ""),
+      h("label", { class: "small", style: "display:flex;gap:8px;align-items:center;align-self:flex-start" }, h("input", { type: "checkbox", checked: practice || null, onchange: e => { practice = e.target.checked; try { localStorage.setItem("mandapp-teacher-practice", practice ? "1" : "0"); } catch { } } }), h("span", null, "Practise Chinese: the teacher answers in Chinese and hints at my mistakes")),
       h("div", { class: "row tcin" }, input, h("button", { class: "btn primary", type: "button", disabled: busy || null, onclick: send }, "Send")),
       msgs.length ? h("button", { class: "btn ghost", type: "button", style: "align-self:center", onclick: newConversation }, "New conversation") : null,
       Mandapp.memory ? h("a", { href: "#memory", class: "note", style: "align-self:center" }, t("What the teacher remembers ({n})", { n: Mandapp.memory.list().length })) : null].filter(Boolean));
@@ -264,7 +267,7 @@ How to teach:
     init(c) { ctx = c; updateFab(); }
   });
 
-  I18N.add("zh", {
+  I18N.add("zh", { "Practise Chinese: the teacher answers in Chinese and hints at my mistakes": "练中文：老师用中文回答，并提示我的错误",
     "Teacher": "老师", "New tip": "新提示", "Close": "关闭", "Close the teacher": "关闭老师", "Your teacher": "你的老师", "Ask your teacher…": "问问老师…", "Send": "发送", "New conversation": "新对话", "Thinking…": "思考中…",
     "Ask anything about Chinese, your studies or how the app works. The teacher can see your level, your words and what you have practised. Changes, like adding words, only happen when you approve them.": "可以问任何关于中文、学习或这个应用用法的问题。老师能看到你的水平、你的词和你练习过的内容。添加词语等修改只有在你同意后才会进行。",
     "Suggested change": "建议的修改", "Approved": "已同意", "Done": "已完成", "Declined": "已拒绝", "Undone": "已撤销", "Could not be done": "无法完成", "Approve": "同意", "Decline": "拒绝", "Undo": "撤销",

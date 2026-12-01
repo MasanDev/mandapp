@@ -106,6 +106,10 @@ Answer only with JSON: {"hanzi":"...","pinyin":"with tone marks","gloss":"short 
         h("div", { style: "min-width:0;flex:1" }, h("span", null, "✓ "), h("b", { "data-noi18n": "" }, s.title), " ", h("span", { class: "zh muted", "data-noi18n": "" }, s.zh),
           h("div", { class: "note" }, (s.knownMarked ? t("Marked as known") + " · " : "") + (s.realLife && s.triedForReal ? t("Tried for real") + " · " : "") + (ov.length ? t("Shares words:") + " " + ov.join(", ") : t("{n} words", { n: s.words.length })))),
         h("span", { class: "muted" }, "›")); })) : null,
+      h("div", { class: "lbl" }, "Use your Chinese"),
+      h("div", { class: "tiles2" },
+        h("a", { class: "card scrow", href: "#write", style: "flex-direction:column;align-items:flex-start;gap:2px" }, h("b", null, "✎ " + t("Write and rewrite")), h("span", { class: "note" }, "Write, compare with a model, rewrite")),
+        h("a", { class: "card scrow", href: "#fluency", style: "flex-direction:column;align-items:flex-start;gap:2px" }, h("b", null, "🎙 " + t("Speak freely")), h("span", { class: "note" }, "4/3/2 talk and retelling"))),
       h("a", { href: "#amne", class: "note", style: "align-self:center" }, "Quick topic: words, a dialogue or a text for anything")
     ].filter(Boolean));
   }
@@ -184,10 +188,97 @@ Answer only with JSON: {"hanzi":"...","pinyin":"with tone marks","gloss":"short 
         : [h("b", null, "Finish the scene"), h("div", { class: "note" }, all ? "All steps are done. Can you handle this situation now?" : t("Do the steps above first ({a} of {b} done).", { a: stepsDone(s), b: STEPS.length })),
           h("button", { class: "btn primary", type: "button", disabled: !all || null, onclick: async () => { s.status = "done"; s.doneDate = Mandapp.activity.day(); await save(); c.toast(t("Scene done: {s}", { s: s.title })); redraw(); } }, "I can handle this"),
           h("button", { class: "btn ghost", type: "button", style: "align-self:flex-start", onclick: async () => { s.status = "done"; s.knownMarked = Mandapp.activity.day(); s.doneDate = s.knownMarked; await save(); c.toast(t("Marked as known: {s}", { s: s.title })); redraw(); } }, "I already handle this (mark as known)")]);
-    el.replaceChildren(...[head, learn, customs, dialogue, quiz, finish,
+    const talk = h("details", { class: "card scstep", open: s.talk && !s.talk.feedback ? true : null }, h("summary", null, h("span", { class: "scn" }, "说"), " ", h("b", null, t("Talk with someone from the scene")), (s.talks || []).length ? h("span", { class: "note" }, " · " + t("{n} done", { n: s.talks.length })) : null, Mandapp.info ? Mandapp.info.button("talk") : null), talkBox(c, s));
+    el.replaceChildren(...[head, learn, customs, dialogue, talk, quiz, finish,
       h("div", { class: "row", style: "justify-content:space-between" }, h("a", { class: "btn", href: "#scenes", style: "text-decoration:none" }, "‹ " + t("Scenes")),
         h("a", { class: "note", href: "#amne?q=" + encodeURIComponent(s.situation) }, "Read a text about it"),
         h("button", { class: "btn ghost", type: "button", onclick: async e => { if (!e.currentTarget.dataset.arm) { e.currentTarget.dataset.arm = 1; e.currentTarget.textContent = t("Tap again to delete"); return; } S = S.filter(x => x !== s); await save(); location.hash = "scenes"; } }, "Delete"))].filter(Boolean));
+  }
+
+  /* ---------- talk with a persona (text role-play with feedback) ----------
+     Claude plays one of the scene's people. The learner gets a goal (something they must find out or get done) and
+     writes in Chinese (the keyboard microphone works). After each message Claude answers in character and, when the
+     learner's Chinese has a mistake, gives a short hint first (no answer), so the learner can try again: prompts work
+     better than recasts (Lyster & Saito 2010). "Finish" gives up to 5 corrected mistakes and whether the goal was met. */
+  function talkBox(c, s) {
+    const h = c.h; const ppl = s.people || []; const box = h("div", { class: "stack", style: "gap:8px;margin-top:6px" });
+    const T0 = () => s.talk || null;
+    const persona = () => { const tk = T0(); return ppl.find(p => p.id === (tk && tk.who)) || ppl[0] || { id: "B", name: "", role: t("The other person") }; };
+    const hist = tk => tk.turns.map(x => (x.me ? "Learner: " : "You: ") + x.zh).join("\n");
+    const draw = () => {
+      const tk = T0();
+      if (!tk) {
+        box.replaceChildren(h("div", { class: "note" }, "Chat in Chinese with someone from this scene. You get a goal; they answer in character, and if your Chinese has a mistake you first get a hint so you can try again. At the end you get your mistakes corrected."),
+          ppl.length > 1 ? h("div", { class: "row", style: "flex-wrap:wrap;gap:6px" }, ppl.map(p => h("button", { class: "chip", type: "button", "data-noi18n": "", onclick: () => start(p) }, Mandapp.style.label(p)))) : h("button", { class: "btn primary", type: "button", onclick: () => start(ppl[0]) }, ppl[0] ? t("Talk with {p}", { p: Mandapp.style.label(ppl[0]) }) : t("Start the conversation")));
+        return;
+      }
+      const p = persona(); const list = h("div", { class: "stack", style: "gap:6px" });
+      for (const x of tk.turns) list.append(h("div", { class: "tcb" + (x.me ? " tcme" : ""), style: x.me ? "align-self:flex-end" : "" },
+        h("div", { lang: "zh-CN", "data-noi18n": "" }, x.me ? x.zh : c.zhText(x.zh)), !x.me && x.sv ? h("details", null, h("summary", { class: "small" }, "Translation"), h("div", { class: "small", "data-noi18n": "" }, x.sv)) : null,
+        !x.me ? h("button", { class: "chip", type: "button", style: "margin-top:4px", onclick: () => Mandapp.style.speakLine(c, { who: p.id, zh: x.zh }, ppl) }, "▶") : null,
+        x.hint ? h("div", { class: "note warn", style: "margin-top:4px" }, "💡 ", h("span", { "data-noi18n": "" }, x.hint)) : null));
+      const input = h("textarea", { rows: 2, lang: "zh-CN", placeholder: t("Write in Chinese…"), style: "flex:1" });
+      const lastMe = [...tk.turns].reverse().find(x => x.me); const lastHint = tk.turns.length && tk.turns[tk.turns.length - 1].hint;
+      if (lastHint && lastMe) input.value = lastMe.zh;
+      const note = h("div", { class: "note" });
+      const send = async () => {
+        const v = input.value.trim(); if (!v || box.dataset.busy) return; box.dataset.busy = 1; note.textContent = t("Thinking…");
+        try {
+          const retry = !!lastHint; if (retry && tk.turns[tk.turns.length - 1].hint) tk.turns[tk.turns.length - 1].retried = true;
+          tk.turns.push({ me: true, zh: v.slice(0, 300) });
+          const j = await c.claude(`Role-play for a Mandarin learner. ${c.profileSummary()}.
+Situation: «${s.situation}». You are ${Mandapp.style.describe(p) || "the other person"}. Stay in character. What only you know: ${tk.secret}.
+The learner's goal: ${tk.goal}. ${lvl()} Reply in spoken Mandarin (口语), 1–2 short sentences, at the learner's level; keep the conversation going and let the learner do the work of reaching the goal.
+Conversation so far:
+${hist(tk)}
+If the learner's LAST message has a real mistake in Chinese (grammar, wrong word, word order, wrong measure word; not missing punctuation or a style choice), give "hint": one short sentence in ${c.explainIn()} that says what kind of mistake and where, WITHOUT giving the correct form. Otherwise hint is "". Set goalReached true once the learner has reached the goal.
+Answer only with JSON: {"reply":"...","sv":"English translation","hint":"...","goalReached":false}`, { modelTier: "default" });
+          if (!j || !j.reply) throw { code: "invalid_json" };
+          tk.turns.push({ zh: String(j.reply).slice(0, 200), sv: String(j.sv || "").slice(0, 300), hint: String(j.hint || "").slice(0, 300) });
+          if (j.goalReached) tk.goalReached = true; await save(); Mandapp.activity.record("talk");
+          Mandapp.style.speakLine(c, { who: p.id, zh: String(j.reply) }, ppl);
+        } catch (e) { tk.turns.pop(); note.textContent = c.sampleMsg(e); delete box.dataset.busy; return; }
+        delete box.dataset.busy; draw();
+      };
+      input.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
+      const finish = async ev => {
+        const b = ev.currentTarget; b.disabled = true; note.textContent = t("Claude is reading the conversation…");
+        try {
+          const j = await c.claude(`A Mandarin learner just had this role-play conversation (situation «${s.situation}», goal: ${tk.goal}). ${c.profileSummary()}.
+${hist(tk)}
+List up to 5 of the learner's most useful mistakes to learn from (skip trivial ones): what they wrote, a natural corrected version, and a one-sentence reason in ${c.explainIn()}. Also one sentence of encouragement on what went well, and whether the goal was reached.
+Answer only with JSON: {"good":"...","goalReached":true,"mistakes":[{"you":"...","better":"...","why":"..."}]}`, { modelTier: "default" });
+          tk.feedback = { good: String(j.good || ""), goalReached: !!j.goalReached || !!tk.goalReached, mistakes: (Array.isArray(j.mistakes) ? j.mistakes : []).slice(0, 5).map(m => ({ you: String(m.you || ""), better: String(m.better || ""), why: String(m.why || "") })) };
+          s.talks = [{ date: Mandapp.activity.day(), who: tk.who, goal: tk.goal, feedback: tk.feedback, n: tk.turns.filter(x => x.me).length }].concat(s.talks || []).slice(0, 10);
+          await save(); draw();
+        } catch (e) { note.textContent = c.sampleMsg(e); b.disabled = false; }
+      };
+      const fb = tk.feedback;
+      box.replaceChildren(...[
+        h("div", { class: "ctx small" }, h("b", null, t("Your goal:") + " "), h("span", { "data-noi18n": "" }, tk.goal), tk.goalReached ? h("span", { class: "ok" }, " ✓ " + t("Goal reached")) : null),
+        list,
+        fb ? null : h("div", { class: "row", style: "gap:6px;align-items:flex-end" }, input, h("button", { class: "btn primary", type: "button", onclick: send }, lastHint ? "Try again" : "Send")),
+        note,
+        fb ? h("div", { class: "card stack", style: "gap:6px" }, h("b", null, "Feedback"), h("div", { class: fb.goalReached ? "ok" : "note" }, fb.goalReached ? t("Goal reached") : t("Goal not reached yet")), fb.good ? h("div", { "data-noi18n": "" }, fb.good) : null,
+          ...fb.mistakes.map(m => h("div", { class: "ctx small" }, h("div", { class: "bad", lang: "zh-CN", "data-noi18n": "" }, "✗ " + m.you), h("div", { class: "ok", lang: "zh-CN", "data-noi18n": "" }, "✓ " + m.better), h("div", { class: "note", "data-noi18n": "" }, m.why))),
+          fb.mistakes.length && c.SK && c.SK() && c.SK().shadowTexts ? h("button", { class: "btn", type: "button", onclick: () => c.SK().shadowTexts(fb.mistakes.map(m => ({ zh: m.better })), { title: t("Corrections: {s}", { s: s.zh || s.title }), source: "gen" }) }, "说 Shadow the corrected sentences") : null) : null,
+        h("div", { class: "row", style: "flex-wrap:wrap" },
+          fb ? null : h("button", { class: "btn", type: "button", disabled: !tk.turns.some(x => x.me) || null, onclick: finish }, "Finish and get feedback"),
+          h("button", { class: "btn ghost", type: "button", onclick: async () => { s.talk = null; await save(); draw(); } }, fb ? "New conversation" : "Start over"))].filter(Boolean));
+    };
+    const start = async p => {
+      if (!c.hasClaude()) { c.toast(c.sampleMsg({ code: "no_key" })); return; }
+      box.replaceChildren(h("div", { class: "note thinking" }, t("Setting up the conversation…")));
+      try {
+        const j = await c.claude(`Set up a short role-play for a Mandarin learner. ${c.profileSummary()}. Situation: «${s.situation}». The other person: ${Mandapp.style.describe(p) || "someone in this situation"}.
+Invent a concrete goal for the learner that needs 3–6 messages (find out or get something), and the information only the other person has. Then write the other person's first line in spoken Mandarin at the learner's level. ${lvl()}
+Answer only with JSON: {"goal":"one sentence in ${c.explainIn()}","secret":"what only the other person knows, in English","opener":"...","sv":"English translation"}`, { modelTier: "default" });
+        if (!j || !j.opener) throw { code: "invalid_json" };
+        s.talk = { who: p ? p.id : "B", goal: String(j.goal || "").slice(0, 300), secret: String(j.secret || "").slice(0, 400), turns: [{ zh: String(j.opener).slice(0, 200), sv: String(j.sv || "").slice(0, 300) }] };
+        await save(); draw(); Mandapp.style.speakLine(c, { who: s.talk.who, zh: s.talk.turns[0].zh }, ppl);
+      } catch (e) { box.replaceChildren(h("div", { class: "note" }, c.sampleMsg(e))); setTimeout(draw, 3000); }
+    };
+    draw(); return box;
   }
 
   function runQuiz(c, s, box, done) {
@@ -239,7 +330,8 @@ Answer only with JSON: {"hanzi":"...","pinyin":"with tone marks","gloss":"short 
     tab: { label: "Scenes", icon: "场", order: 20 },
     views: [{ id: "scenes", title: "Scenes", render: listView }, { id: "scene", title: "Scene", tab: "scenes", render: sceneView }],
     home: { order: 1.5, render: home },
-    activities: [{ type: "scene", label: "Scene steps", unit: "steps", href: "#scenes", perDay: () => 1, focus: ["speaking", "vocabulary"] }],
+    activities: [{ type: "scene", label: "Scene steps", unit: "steps", href: "#scenes", perDay: () => 1, focus: ["speaking", "vocabulary"] },
+      { type: "talk", label: "Talk in a scene", unit: "messages", href: "#scenes", perMin: 1, weight: 0.8, focus: ["speaking"] }],
     init(c) { ctx = c; load(); }
   });
   Mandapp.scenes = { list: async () => { await load(); return S; }, create, ideas: () => IDEAS.slice(), steps: STEPS.length, stepsDone };
@@ -258,7 +350,7 @@ Answer only with JSON: {"hanzi":"...","pinyin":"with tone marks","gloss":"short 
     "e.g. order food in a Sichuan restaurant with friends": "例如：和朋友在川菜馆点菜", "Write a situation first.": "请先写一个场景。", "Claude is building your scene… (up to a minute)": "Claude 正在为你准备场景…（最多一分钟）", "Build the scene": "生成场景",
     "Learn Chinese one real situation at a time. Each scene is a short, intensive course; when you finish it, go and try it for real. Scenes soon start to overlap.": "一次学会一个真实场景。每个场景都是一个短而密集的小课程；学完就去现实里试一试。场景之间很快就会有重叠。",
     "New scene: which situation do you want to handle?": "新场景：你想应付哪个场景？", "In progress": "进行中", "Situations you can handle ({n})": "你能应付的场景（{n}）", "Tried for real": "已实际试过", "Shares words:": "共同词语：", "{n} with {s}": "与{s}共 {n} 个", "{n} words": "{n} 个词",
-    "Quick topic: words, a dialogue or a text for anything": "快速主题：任何话题的词语、对话或短文", "This scene was not found.": "找不到这个场景。", "You can handle this situation.": "你能应付这个场景了。",
+    "Use your Chinese": "用你的中文", "Write and rewrite": "写作和重写", "Write, compare with a model, rewrite": "写、和范文比较、重写", "4/3/2 talk and retelling": "4/3/2 说话和复述", "Quick topic: words, a dialogue or a text for anything": "快速主题：任何话题的词语、对话或短文", "This scene was not found.": "找不到这个场景。", "You can handle this situation.": "你能应付这个场景了。",
     "Words ({n})": "词语（{n}）", "Phrases ({n})": "句子（{n}）", "You hear": "你会听到", "You say": "你说", "Add all to Review and Shadow": "全部加入复习和跟读", "Add any new ones again": "再加入新的", "Tap a word to hear it. The words become cards in Review; phrases and dialogue lines go to the shadow library.": "点词语可以听发音。词语会成为复习卡片；句子和对话会加入跟读素材库。",
     "Added {a} words to Review and {b} phrases to the shadow library": "已把 {a} 个词加入复习，{b} 个句子加入跟读素材库", "Got it": "明白了", "The other person": "对方", "You": "你", "Say it, then check": "先说，再看", "▶ Play the dialogue": "▶ 播放对话", "Role-play: hide my lines": "角色扮演：隐藏我的台词",
     "In role-play your lines are hidden and the player pauses so you can say them.": "角色扮演时你的台词会被隐藏，播放会暂停让你说出来。", "Shadow {n} native sentences with these words": "跟读 {n} 个含这些词的母语句子", "I practised the dialogue": "我练过这段对话了",
@@ -266,6 +358,11 @@ Answer only with JSON: {"hanzi":"...","pinyin":"with tone marks","gloss":"short 
     "Now try it for real": "现在去现实里试试", "I tried it for real": "我已经实际试过了", "Tried for real on {d}": "{d} 已实际试过", "Finish the scene": "完成场景", "All steps are done. Can you handle this situation now?": "所有步骤都完成了。你现在能应付这个场景吗？", "Do the steps above first ({a} of {b} done).": "请先完成上面的步骤（已完成 {a}/{b}）。", "I can handle this": "我能应付了", "Scene done: {s}": "完成场景：{s}",
     "Read a text about it": "读一篇相关短文", "Delete": "删除", "Tap again to delete": "再点一次删除", "Not enough material for a quiz.": "内容不够出题。", "{a} of {b} right": "{b} 题答对 {a} 题", "Step done!": "这一步完成了！", "Review the words and try again.": "复习一下词语再试。",
     "Question {a} of {b}": "第 {a}/{b} 题", "{n} right": "答对 {n}", "Someone says this to you. What does it mean?": "有人对你这么说。是什么意思？", "What does it mean?": "是什么意思？", "{a} of {b} steps": "{a}/{b} 步",
-    "Looking at your scenes…": "正在查看你的场景…", "Create a new scene: {s}": "新建场景：{s}", "Read aloud": "朗读"
+    "Looking at your scenes…": "正在查看你的场景…",
+    "Talk with someone from the scene": "和场景里的人聊天", "{n} done": "已完成 {n} 次", "Talk with {p}": "和{p}聊天", "Start the conversation": "开始对话",
+    "Chat in Chinese with someone from this scene. You get a goal; they answer in character, and if your Chinese has a mistake you first get a hint so you can try again. At the end you get your mistakes corrected.": "用中文和这个场景里的人聊天。你会得到一个目标；对方按角色回答。如果你的中文有错误，先给你提示让你再试一次。最后会帮你改正错误。",
+    "Translation": "翻译", "Write in Chinese…": "用中文写…", "Thinking…": "思考中…", "Your goal:": "你的目标：", "Goal reached": "目标达成", "Goal not reached yet": "目标还没达成", "Feedback": "反馈",
+    "Corrections: {s}": "改正：{s}", "说 Shadow the corrected sentences": "说 跟读改正后的句子", "Finish and get feedback": "结束并获取反馈", "New conversation": "新对话", "Start over": "重新开始",
+    "Setting up the conversation…": "正在准备对话…", "Claude is reading the conversation…": "Claude 正在看对话…", "Send": "发送", "Create a new scene: {s}": "新建场景：{s}", "Read aloud": "朗读"
   });
 })();

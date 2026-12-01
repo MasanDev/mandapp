@@ -80,6 +80,14 @@ body.infoopen{overflow:hidden}
 
   /* ---------------- the exercises ---------------- */
   const C = {
+    hanaoka: "Hanaoka, O. (2007). Output, noticing, and learning: An investigation into the role of spontaneous attention to form in a four-stage writing task. Language Teaching Research, 11(4), 459–479.",
+    lyster: "Lyster, R., & Ranta, L. (1997). Corrective feedback and learner uptake: Negotiation of form in communicative classrooms. Studies in Second Language Acquisition, 19(1), 37–66.",
+    mackey: "Mackey, A., & Goo, J. (2007). Interaction research in SLA: A meta-analysis and research synthesis. In A. Mackey (Ed.), Conversational Interaction in Second Language Acquisition (pp. 407–452). Oxford University Press.",
+    nation89: "Nation, P. (1989). Improving speaking fluency. System, 17(3), 377–384.",
+    dejong: "de Jong, N., & Perfetti, C. A. (2011). Fluency training in the ESL classroom: An experimental study of fluency development and proceduralization. Language Learning, 61(2), 533–568.",
+    shen: "Shen, H. H. (2005). An investigation of Chinese-character learning strategies among non-native speakers of Chinese. System, 33(1), 49–68.",
+    taft: "Taft, M., & Chung, K. (1999). Using radicals in teaching Chinese characters to second language learners. Psychologia, 42(4), 243–251.",
+    guan: "Guan, C. Q., Liu, Y., Chan, D. H. L., Ye, F., & Perfetti, C. A. (2011). Writing strengthens orthography and alphabetic-coding strengthens phonology in learning to read Chinese. Journal of Educational Psychology, 103(3), 509–522.",
     hamada: "Hamada, Y. (2016). Shadowing: Who benefits and how? Uncovering a booming EFL teaching technique for listening comprehension. Language Teaching Research, 20(1), 35–52.",
     kadota: "Kadota, S. (2019). Shadowing as a Practice in Second Language Acquisition: Connecting Inputs and Outputs. Routledge.",
     hardison: "Hardison, D. M. (2004). Generalization of computer-assisted prosody training: Quantitative and qualitative findings. Language Learning & Technology, 8(1), 34–52.",
@@ -341,4 +349,81 @@ body.infoopen{overflow:hidden}
     },
     note: { en: "No specific research behind this exercise; it is here for culture and reading.", zh: "这个练习没有特定的研究依据，主要是为了文化和阅读。" }
   }, ["idiom"]);
+  add("write", {
+    en: {
+      title: "Write and rewrite",
+      what: "Write a short text on your own, compare it with a model text Claude writes on the same task, pick up to three useful phrases from the model, then write your text again without looking.",
+      how: ["Write first, without help. Gaps are fine: they show you what you are missing.", "Read the model and the notes on your text. Pick the phrases you wish you had used.", "Hide the model and rewrite your own text, using the phrases you picked.", "Shadow the model text afterwards if you like."],
+      why: "When you try to say something and get stuck, you notice the gap. A model text right after that gives the missing pieces at the moment you are looking for them, and learners take far more from it than from a model shown first. Rewriting from memory turns noticing into use."
+    },
+    zh: {
+      title: "写作和重写",
+      what: "先自己写一段短文，然后和 Claude 就同一个任务写的范文比较，从范文中选最多三个有用的表达，再不看范文重写你的短文。",
+      how: ["先写，不要查。写不出来没关系：这正说明你缺什么。", "读范文和对你短文的说明。选出你希望自己用过的表达。", "盖住范文，用你选的表达重写自己的短文。", "愿意的话，之后跟读范文。"],
+      why: "想表达却卡住时，你会注意到自己的空白。紧接着看范文，正好在你寻找的时候给你缺的东西，学到的比先看范文多得多。凭记忆重写把注意到的变成会用的。"
+    },
+    refs: [
+      { en: "In a write → compare with a model → rewrite task, learners noticed mostly the problems they had run into while writing, and used the model's solutions when they rewrote.", zh: "在“写 → 和范文比较 → 重写”的任务中，学习者主要注意到自己写作时遇到的问题，并在重写时用上了范文的解决办法。", cite: C.hanaoka }
+    ]
+  }, ["write"]);
+
+  add("talk", {
+    en: {
+      title: "Talk with someone from the scene",
+      what: "A short role-play in Chinese with a person from the scene, with a goal to reach (for example to change a reservation). When you make a mistake you first get a hint, so you can try to fix it yourself.",
+      how: ["Read the goal, then answer the opener in Chinese.", "When a hint appears, edit your sentence and send it again before you look at the answer.", "Finish to get a short list of what went well and what to fix.", "Shadow the corrected sentences."],
+      why: "Real conversation forces you to put words together under time pressure and to make yourself understood. Feedback that asks you to correct yourself (a prompt) helps more than simply hearing the right form (a recast), because you do the retrieval."
+    },
+    zh: {
+      title: "和场景里的人对话",
+      what: "用中文和场景里的一个人进行简短的角色扮演，要完成一个目标（比如改订位）。说错时先给你提示，让你自己改。",
+      how: ["读目标，然后用中文回答开场白。", "出现提示时，先改你的句子再发一次，再看答案。", "结束后得到一份简短的反馈：哪里好，哪里要改。", "跟读改正后的句子。"],
+      why: "真实对话逼你在时间压力下组织句子，并让别人听懂。让你自己改正的反馈（提示）比只听到正确说法（重述）更有用，因为是你自己去提取。"
+    },
+    refs: [
+      { en: "Conversation with feedback improved grammar and vocabulary, and the effect held on delayed tests.", zh: "带反馈的对话提高了语法和词汇，效果在延迟测试中也保持。", cite: C.mackey },
+      { en: "Prompts that let the learner self-correct led to more repair than recasts.", zh: "让学习者自我纠正的提示比重述带来更多修正。", cite: C.lyster }
+    ]
+  }, []);
+
+  add("fluency", {
+    en: {
+      title: "Speak freely",
+      what: "Two fluency exercises with no model voice and no pronunciation verdicts: 4/3/2 (tell the same thing in 4, then 3, then 2 minutes) and Retell (hear a short story, retell it twice). The app measures speaking time, pauses and an estimate of syllables per second from the microphone level.",
+      how: ["Pick a topic you know well, so the challenge is speed, not content.", "Keep talking until the time runs out; go around words you do not know instead of stopping.", "In each new round, say the same things faster and with fewer pauses.", "Compare your rounds in the table and listen to the first and the last."],
+      why: "Fluency is a separate skill from knowing words: it grows when you use what you know under time pressure. Repeating the same content with less time made speech faster and smoother, and the gain carried over to new topics."
+    },
+    zh: {
+      title: "自由说",
+      what: "两个流利度练习，没有示范声音，也不评判发音：4/3/2（同样的内容先说 4 分钟，再 3 分钟，再 2 分钟）和复述（听一个小故事，复述两遍）。应用根据麦克风音量测量说话时间、停顿和每秒音节的估计。",
+      how: ["选一个你熟悉的话题，这样挑战在速度，不在内容。", "一直说到时间结束；不会的词就绕过去，不要停下来。", "每一轮把同样的内容说得更快、停顿更少。", "在表格里比较各轮，听听第一轮和最后一轮。"],
+      why: "流利是一种和词汇量不同的能力：在时间压力下使用已会的语言，它才会增长。用更短的时间重复同样的内容让说话更快更顺，而且这种进步能迁移到新话题上。"
+    },
+    refs: [
+      { en: "Described the 4/3/2 activity: speech got faster and had fewer hesitations from round to round.", zh: "提出 4/3/2 活动：一轮比一轮说得快、犹豫少。", cite: C.nation89 },
+      { en: "With 4/3/2 practice, learners' fluency improved and carried over to new topics, but only when the content was repeated.", zh: "用 4/3/2 练习后，学习者的流利度提高并迁移到新话题，但只在内容重复时才有效。", cite: C.dejong }
+    ],
+    note: { en: "The speed is estimated from loudness peaks without speech recognition and can be off by about 20 %. Compare your own rounds rather than a fixed number.", zh: "语速是在没有语音识别的情况下根据音量峰值估计的，可能有约 20% 的误差。请和自己的几轮比较，而不是和固定数字比较。" }
+  }, ["fluency"]);
+
+  add("hanzi", {
+    en: {
+      title: "Character parts",
+      what: "Under a word, open Character parts to see what each character is built from: a meaning part and a sound part for most characters, with a short hint. ✍ Write shows the stroke order and lets you trace the character or write it from memory.",
+      how: ["Look at the meaning part (red) and the sound part (blue).", "Check if the sound part sounds like the character; often it does, or rhymes.", "If you want to write by hand: watch the stroke order, trace, then write from memory."],
+      why: "About 80 % of characters combine a meaning part and a sound part. Learners who are taught these parts remember characters better and can guess at new ones. Writing by hand helps character recognition, but typing pinyin is what most adult learners use every day, so writing is optional here."
+    },
+    zh: {
+      title: "汉字部件",
+      what: "在一个词下面打开“汉字部件”，看每个字由什么组成：大多数字有形旁和声旁，还有简短提示。✍ 写 显示笔顺，可以描写或默写。",
+      how: ["看形旁（红色）和声旁（蓝色）。", "看看声旁读音是否和这个字一样；常常一样或押韵。", "想手写的话：先看笔顺，再描写，最后默写。"],
+      why: "大约 80% 的汉字由形旁和声旁组成。学过这些部件的学习者记字更好，也能猜新字。手写有助于认字，但大多数成年学习者每天用的是拼音输入，所以这里手写是可选的。"
+    },
+    refs: [
+      { en: "Learners taught the radicals of characters remembered new characters better.", zh: "学过偏旁的学习者对新字记得更好。", cite: C.taft },
+      { en: "Learners rated strategies that use a character's parts and sound as among the most useful.", zh: "学习者认为利用部件和读音的策略最有用。", cite: C.shen },
+      { en: "Handwriting strengthened character recognition; pinyin typing strengthened sound.", zh: "手写加强了字形认知；拼音输入加强了语音。", cite: C.guan }
+    ],
+    note: { en: "Character data: Make Me a Hanzi (LGPL / Arphic Public License). Stroke tool: Hanzi Writer (MIT).", zh: "汉字数据：Make Me a Hanzi（LGPL / Arphic 公共许可证）。笔画工具：Hanzi Writer（MIT）。" }
+  }, []);
 })();
