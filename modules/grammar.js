@@ -40,7 +40,28 @@
     r.status = "learning"; r.added = Date.now(); if (!r.card) r.card = window.newCardData(); r.steps.understand = r.steps.understand || day();
     addToWeek(id); await save(); return true;
   }
-  function rate(r, g) { r.card = window.cardToData(fsrs().next(window.dataToCard(r.card), new Date(), g).card); }
+  function rate(r, g) { r.card = window.cardToData(fsrs().next(window.dataToCard(r.card), new Date(), g).card); if (g === 1 && r.known) { delete r.known; delete r.knownPrev; delete r.knownBatch; } }
+
+  /* ---------- mark as known: a pattern you already master gets a card due in about two months (same as known words);
+     the first Again in Build sentences puts it back into normal review. The state before is kept so it can be undone. ---------- */
+  const KNOWN_DAYS = 60;
+  const knownCard = card => { const n = Date.now(); return Object.assign({}, card || window.newCardData(), { state: 2, stability: KNOWN_DAYS, difficulty: 5, elapsed_days: 0, scheduled_days: KNOWN_DAYS, learning_steps: 0, reps: Math.max(1, (card && card.reps) || 0), lapses: (card && card.lapses) || 0, due: n + KNOWN_DAYS * 864e5, last_review: n }); };
+  const isKnown = id => !!(G.p[id] && G.p[id].known && G.p[id].status === "learning");
+  function markKnown(id, batch) {
+    const r = rec(id); if (r.known) return false;
+    r.knownPrev = { status: r.status || "", card: r.card ? JSON.parse(JSON.stringify(r.card)) : null };
+    r.status = "learning"; r.card = knownCard(r.card); r.known = Date.now(); r.steps.understand = r.steps.understand || day();
+    if (batch) r.knownBatch = batch; else delete r.knownBatch;
+    if (G.week) G.week.ids = G.week.ids.filter(x => x !== id);
+    return true;
+  }
+  function unmarkKnown(id) {
+    const r = G.p[id]; if (!r || !r.known) return false;
+    const pv = r.knownPrev || { status: "", card: null };
+    r.status = pv.status; r.card = pv.card || (pv.status === "learning" ? window.newCardData() : r.card);
+    if (!pv.status && !pv.card) delete r.card;
+    delete r.known; delete r.knownPrev; delete r.knownBatch; return true;
+  }
   function preview(r) { try { const x = fsrs().repeat(window.dataToCard(r.card), new Date()); const out = {}; for (const [, g] of RATINGS) out[g] = +new Date(x[g].card.due) - Date.now(); return out; } catch { return {}; } }
 
   /* ---------- the week's patterns ---------- */
@@ -199,10 +220,39 @@ Answer only with JSON: {"correct":true,"usedPattern":true,"hint":"","corrected":
   const back = (c, href, label) => c.h("div", { class: "subhead" }, c.h("a", { href }, "‹ " + t(label)));
   const noKey = c => c.h("div", { class: "note" }, c.sampleMsg({ code: "no_key" }));
   function patRow(c, p) {
-    const r = G.p[p.id]; const due = r && r.status === "learning" && r.card && r.card.due <= Date.now();
+    const r = G.p[p.id]; const due = r && r.status === "learning" && r.card && r.card.due <= Date.now(); const kn = isKnown(p.id);
     return c.h("a", { class: "hrow gmrow", href: "#grammar-p?q=" + p.id },
       c.h("span", { style: "min-width:0;flex:1" }, c.h("b", { class: "zh", "data-noi18n": "" }, p.name), " ", c.h("small", { class: "muted", "data-noi18n": "" }, p.f), c.h("small", { "data-noi18n": "" }, p.en)),
-      r && r.status === "learning" ? c.h("span", { class: "chip" + (due ? " on" : "") }, due ? t("Due") : t("Learning")) : null, c.h("span", { class: "muted" }, "›"));
+      r && r.status === "learning" ? c.h("span", { class: "chip" + (due ? " on" : "") }, due ? t("Due") : kn ? t("Known") : t("Learning")) : null, c.h("span", { class: "muted" }, "›"));
+  }
+
+  /* ---------- mark HSK levels as known (bulk, one batch can be undone) ---------- */
+  function knownBox(c, redraw) {
+    const h = c.h; const b = band();
+    const opts = v => [1, 2, 3, 4, 5, 6].map(n => h("option", { value: n, selected: n === v || null }, "HSK " + n));
+    const from = h("select", { "aria-label": t("From") }, opts(1)), to = h("select", { "aria-label": t("To") }, opts(Math.max(1, b - 1)));
+    const go = h("button", { class: "btn primary", type: "button" });
+    const range = () => { let a = +from.value, z = +to.value; if (a > z) [a, z] = [z, a]; return [a, z]; };
+    const ids = () => { const [a, z] = range(); return PATTERNS.filter(p => p.hsk >= a && p.hsk <= z && !isKnown(p.id) && !(G.p[p.id] && G.p[p.id].card && G.p[p.id].status === "learning" && (G.p[p.id].card.stability || 0) >= KNOWN_DAYS)).map(p => p.id); };
+    const update = () => { const n = ids().length; go.textContent = n ? t("Mark {n} patterns as known", { n }) : t("All of these are known already"); go.disabled = !n || null; };
+    from.onchange = to.onchange = update;
+    go.onclick = async () => {
+      const [a, z] = range(); const batch = "kb" + Date.now().toString(36); let n = 0;
+      for (const id of ids()) if (markKnown(id, batch)) n++;
+      G.knownLast = { id: batch, label: a === z ? "HSK " + a : "HSK " + a + "–" + z }; await save();
+      c.toast(t("{n} patterns marked as known", { n })); redraw();
+    };
+    const L = G.knownLast; const lastN = L ? Object.values(G.p).filter(r => r.known && r.knownBatch === L.id).length : 0;
+    const totalK = Object.values(G.p).filter(r => r.known && P(r.id)).length;
+    update();
+    return h("details", { class: "card" }, h("summary", { class: "small", style: "cursor:pointer;font-weight:600" }, t("Mark HSK levels as known") + (totalK ? " (" + t("{n} known", { n: totalK }) + ")" : "")),
+      h("div", { class: "stack", style: "margin-top:8px" },
+        h("div", { class: "note" }, "For patterns you already master. They are left out of this week's patterns and come back once in about two months in Build sentences; if you miss one, it goes back into normal review."),
+        h("div", { class: "row", style: "gap:8px;align-items:center;flex-wrap:wrap" }, from, h("span", null, "–"), to),
+        h("div", { class: "row" }, go),
+        lastN ? h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center" }, h("span", { class: "small" }, t("Last time: {label}, {n} patterns", { label: L.label, n: lastN })),
+          h("button", { class: "btn ghost", type: "button", onclick: async () => { let k = 0; for (const r of Object.values(G.p)) if (r.known && r.knownBatch === L.id && unmarkKnown(r.id)) k++; G.knownLast = null; await save(); c.toast(t("Undone: {n} patterns", { n: k })); redraw(); } }, "Undo")) : null,
+        h("div", { class: "note" }, "Single patterns: open a pattern and tap I already know this.")));
   }
 
   /* ---------- #grammar: overview ---------- */
@@ -216,9 +266,9 @@ Answer only with JSON: {"correct":true,"usedPattern":true,"hint":"","corrected":
       list.replaceChildren(...[1, 2, 3, 4, 5, 6].map(l => {
         const ps = PATTERNS.filter(p => p.hsk === l && (!q || (p.name + " " + p.f + " " + p.en).toLowerCase().includes(q)));
         if (!ps.length) return null;
-        const n = ps.filter(p => isLearning(p.id)).length;
+        const n = ps.filter(p => isLearning(p.id) && !isKnown(p.id)).length, k = ps.filter(p => isKnown(p.id)).length;
         return h("details", { class: "card gmlvl", open: q || l === b || l === b + 1 ? true : null },
-          h("summary", null, h("b", null, "HSK " + l), " ", h("span", { class: "note" }, t("{a} of {b} learning", { a: n, b: ps.length }))),
+          h("summary", null, h("b", null, "HSK " + l), " ", h("span", { class: "note" }, t("{a} of {b} learning", { a: n, b: ps.length }) + (k ? " · " + t("{n} known", { n: k }) : ""))),
           h("div", null, ps.map(p => patRow(c, p))));
       }).filter(Boolean));
     };
@@ -232,6 +282,7 @@ Answer only with JSON: {"correct":true,"usedPattern":true,"hint":"","corrected":
         h("div", { class: "row", style: "flex-wrap:wrap;gap:8px" },
           h("a", { class: "btn primary", href: "#grammar-review", style: "text-decoration:none" }, due.length ? t("Build sentences ({n} due)", { n: due.length }) : t("Build sentences")),
           h("a", { class: "btn", href: "#grammar-hear", style: "text-decoration:none" }, "Hear the grammar"))),
+      knownBox(c, () => listView(el, qs, c)),
       search, list,
       h("div", { class: "note" }, "Levels follow the HSK grading; the list is a curated core, not the complete official one. Tap a pattern to open it."));
   }
@@ -242,7 +293,7 @@ Answer only with JSON: {"correct":true,"usedPattern":true,"hint":"","corrected":
     ctx = c; await load(); const h = c.h; el.classList.add("stack");
     const p = P(new URLSearchParams(qs || "").get("q"));
     if (!p) { el.replaceChildren(back(c, "#grammar", "Grammar"), h("div", { class: "card note" }, "This pattern was not found.")); return; }
-    const r = G.p[p.id] || null; const L = r && r.status === "learning";
+    const r = G.p[p.id] || null; const L = r && r.status === "learning"; const K = isKnown(p.id);
     const redraw = () => patternView(el, qs, c);
     const step = (k, n, title, body) => h("details", { class: "card scstep", open: (k === "understand" && !L) || (L && k !== "understand" && !(r.steps || {})[k] && STEPS.findIndex(([x]) => !(r.steps || {})[x]) === n) ? true : null },
       h("summary", null, h("span", { class: "scn" + (r && r.steps && r.steps[k] ? " d" : "") }, r && r.steps && r.steps[k] ? "✓" : String(n + 1)), " ", h("b", null, t(title))), ...body.filter(Boolean));
@@ -270,8 +321,10 @@ Answer only with JSON: {"correct":true,"usedPattern":true,"hint":"","corrected":
       ...nat.map(it => h("div", { class: "wrow" }, h("div", { style: "min-width:0" }, marked(it.zh, p), it.sv ? h("small", { "data-noi18n": "" }, it.sv) : null),
         h("button", { class: "ib", type: "button", "aria-label": t("Read aloud"), onclick: () => playItem({ zh: it.zh, native: it }) }, "▶")))) : null;
     const understand = step("understand", 0, "Understand", [infoBox, natBox,
-      L ? h("div", { class: "ok", style: "margin-top:6px" }, t("You are learning this pattern. Next sentence building: {t}", { t: r.card.due <= Date.now() ? t("now") : t("in {t}", { t: c.fmtIvl(r.card.due - Date.now()) }) }))
-        : h("button", { class: "btn primary", type: "button", style: "margin-top:8px", onclick: async () => { await startLearning(p.id); Mandapp.activity.record("grammar"); c.toast(t("Learning {p}", { p: p.name })); redraw(); } }, "Start learning this pattern")]);
+      L && !K ? h("div", { class: "ok", style: "margin-top:6px" }, t("You are learning this pattern. Next sentence building: {t}", { t: r.card.due <= Date.now() ? t("now") : t("in {t}", { t: c.fmtIvl(r.card.due - Date.now()) }) }))
+        : h("div", { class: "row", style: "flex-wrap:wrap;gap:8px;margin-top:8px" },
+          h("button", { class: "btn primary", type: "button", onclick: async () => { await startLearning(p.id); Mandapp.activity.record("grammar"); c.toast(t("Learning {p}", { p: p.name })); redraw(); } }, "Start learning this pattern"),
+          h("button", { class: "btn", type: "button", onclick: async () => { markKnown(p.id); await save(); c.toast(t("Marked as known: back in about two months")); redraw(); } }, "I already know this"))]);
     // 2 notice
     const sk = SKx(); const nN = natives(p).length;
     const notice = step("notice", 1, "Notice", [
@@ -328,9 +381,11 @@ Answer only with JSON: {"correct":true,"usedPattern":true,"hint":"","corrected":
       h("div", { class: "card stack", style: "gap:4px" },
         h("div", { class: "row", style: "justify-content:space-between;align-items:baseline" }, h("b", { class: "zh", style: "font-size:1.5rem", "data-noi18n": "" }, p.name), dots(c, r)),
         h("div", { class: "gmform zh", "data-noi18n": "" }, (r && r.info && r.info.form) || p.f),
-        h("div", { class: "note", "data-noi18n": "" }, p.en + " · HSK " + p.hsk)),
+        h("div", { class: "note", "data-noi18n": "" }, p.en + " · HSK " + p.hsk),
+        K ? h("div", { class: "stack", style: "gap:6px;margin-top:6px" }, h("div", { class: "ok" }, t("Marked as known. It comes back in Build sentences {t}.", { t: r.card.due <= Date.now() ? t("now") : t("in {t}", { t: c.fmtIvl(r.card.due - Date.now()) }) })),
+        h("button", { class: "btn ghost", type: "button", style: "align-self:flex-start", onclick: async () => { unmarkKnown(p.id); await save(); c.toast(t("No longer marked as known")); redraw(); } }, "Not known (undo)")) : null),
       understand, notice, retrieve, use,
-      L ? h("button", { class: "btn ghost", type: "button", style: "align-self:flex-start", onclick: async () => { r.status = ""; if (G.week) G.week.ids = G.week.ids.filter(x => x !== p.id); await save(); redraw(); } }, "Stop learning this pattern") : null].filter(Boolean));
+      L && !K ? h("button", { class: "btn ghost", type: "button", style: "align-self:flex-start", onclick: async () => { r.status = ""; if (G.week) G.week.ids = G.week.ids.filter(x => x !== p.id); await save(); redraw(); } }, "Stop learning this pattern") : null].filter(Boolean));
   }
 
   /* ---------- #grammar-hear: structured input ---------- */
@@ -491,10 +546,10 @@ Answer only with JSON: {"correct":true,"usedPattern":true,"hint":"","corrected":
 
   /* ---------- teacher tools ---------- */
   if (Mandapp.teacherTools) {
-    Mandapp.teacherTools.register({ name: "get_grammar", status: "Looking at your grammar…", description: "The learner's grammar patterns (语法点): this week's patterns, the patterns they are learning with FSRS due date, results in Hear the grammar (structured listening) and Build sentences (retrieval), steps done (understand, notice, retrieve, use) and their recent mistakes from writing tasks; plus not-started patterns near their level. Link a pattern as #grammar-p?q=<id>, the listening exercise as #grammar-hear, sentence building as #grammar-review.", input_schema: { type: "object", properties: {}, additionalProperties: false },
+    Mandapp.teacherTools.register({ name: "get_grammar", status: "Looking at your grammar…", description: "The learner's grammar patterns (语法点): this week's patterns, the patterns they are learning with FSRS due date (known: true means the learner marked it as already mastered; it only comes back every couple of months), results in Hear the grammar (structured listening) and Build sentences (retrieval), steps done (understand, notice, retrieve, use) and their recent mistakes from writing tasks; plus not-started patterns near their level. Link a pattern as #grammar-p?q=<id>, the listening exercise as #grammar-hear, sentence building as #grammar-review.", input_schema: { type: "object", properties: {}, additionalProperties: false },
       run: async (i, c) => { ctx = ctx || c; await load(); const b = band();
         return { level: "HSK " + b, week: weekIds().map(id => ({ id, pattern: P(id).name, formula: P(id).f, learning: isLearning(id) })),
-          learning: learning().map(r => { const p = P(r.id); return { id: r.id, pattern: p.name, formula: p.f, hsk: p.hsk, due: r.card ? new Date(r.card.due).toISOString().slice(0, 10) : null, stability: r.card ? Math.round(r.card.stability || 0) : 0, hear: r.stats.hr + "/" + r.stats.ht, build: r.stats.br + "/" + r.stats.bt, steps: Object.keys(r.steps || {}), mistakes: (r.mistakes || []).slice(-3).map(m => m.what + ": " + m.wrong + " → " + m.right), link: "#grammar-p?q=" + r.id }; }),
+          learning: learning().map(r => { const p = P(r.id); return { id: r.id, known: !!r.known, pattern: p.name, formula: p.f, hsk: p.hsk, due: r.card ? new Date(r.card.due).toISOString().slice(0, 10) : null, stability: r.card ? Math.round(r.card.stability || 0) : 0, hear: r.stats.hr + "/" + r.stats.ht, build: r.stats.br + "/" + r.stats.bt, steps: Object.keys(r.steps || {}), mistakes: (r.mistakes || []).slice(-3).map(m => m.what + ": " + m.wrong + " → " + m.right), link: "#grammar-p?q=" + r.id }; }),
           notStartedNearLevel: PATTERNS.filter(p => Math.abs(p.hsk - b) <= 1 && !isLearning(p.id)).map(p => p.id + " " + p.name + " (HSK " + p.hsk + "): " + p.en) }; } });
     Mandapp.teacherTools.register({ name: "start_grammar_patterns", write: true, description: "Start learning 1–4 grammar patterns (ids from get_grammar): they get a card in Build sentences and join this week's patterns, which also steer generated texts. Requires approval.", input_schema: { type: "object", properties: { ids: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 4 } }, required: ["ids"], additionalProperties: false },
       describe: i => t("Start learning grammar: {p}", { p: (i.ids || []).map(P).filter(Boolean).map(p => p.name).join(", ") || "–" }),
@@ -548,6 +603,11 @@ Answer only with JSON: {"correct":true,"usedPattern":true,"hint":"","corrected":
   document.head.append(css);
 
   I18N.add("zh", {
+    "Known": "已认识", "{n} known": "已认识 {n} 个", "From": "从", "To": "到", "Mark HSK levels as known": "把 HSK 等级标为已认识", "Mark {n} patterns as known": "把 {n} 个语法点标为已认识", "All of these are known already": "这些都已经标为认识了",
+    "{n} patterns marked as known": "已把 {n} 个语法点标为已认识", "Last time: {label}, {n} patterns": "上一次：{label}，{n} 个语法点", "Undone: {n} patterns": "已撤销：{n} 个语法点", "Undo": "撤销",
+    "For patterns you already master. They are left out of this week's patterns and come back once in about two months in Build sentences; if you miss one, it goes back into normal review.": "用于你已经掌握的语法点。它们不会进入本周语法点，大约两个月后在「组句」里出现一次；答错就回到正常复习。",
+    "Single patterns: open a pattern and tap I already know this.": "单个语法点：打开它，点“我已经会了”。", "I already know this": "我已经会了", "Not known (undo)": "还不会（撤销）", "No longer marked as known": "已取消“已认识”标记",
+    "Marked as known: back in about two months": "已标为认识：大约两个月后再出现", "Marked as known. It comes back in Build sentences {t}.": "已标为认识。{t}会在「组句」里再出现。",
     "Grammar": "语法", "Grammar this week": "本周语法", "All patterns": "全部语法点", "Hear the grammar": "听语法", "Build sentences": "组句", "Grammar exercises": "语法练习", "exercises": "个练习",
     "Sentences where the grammar decides the meaning": "靠语法决定意思的句子", "Build sentences ({n} due)": "组句（{n} 个到期）", "Start with {p}": "从「{p}」开始", "Due": "到期", "Learning": "学习中",
     "Grammar patterns in four steps: understand the pattern, notice it when you listen, rebuild sentences from memory, and use it yourself with feedback.": "语法点分四步：理解它、在听力中注意到它、凭记忆组句、自己使用并得到反馈。",

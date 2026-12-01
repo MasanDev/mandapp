@@ -37,19 +37,19 @@
         const hz = w.hanzi.trim();
         if (ctx.hasWord(hz)) {
           const ex = ctx.wordByHanzi(hz);
-          if (i.known && ex && !isKnown(ex) && !(ex.id in prev)) { prev[ex.id] = ex.card ? JSON.parse(JSON.stringify(ex.card)) : null; ex.card = knownCard(ex.card); await ctx.saveWord(ex); marked.push(hz); }
+          if (i.known && ex && !isKnown(ex) && !(ex.id in prev)) { prev[ex.id] = ex.card ? JSON.parse(JSON.stringify(ex.card)) : null; ex.card = knownCard(ex.card); ex.known = Date.now(); ex.knownPrev = prev[ex.id]; await ctx.saveWord(ex); marked.push(hz); }
           else skipped.push(hz);
           continue;
         }
         const nw = await ctx.addWord(hz, { sv: String(w.meaning || "").slice(0, 120), source: "teacher" });
-        if (nw && nw.id) { if (i.known) { nw.card = knownCard(nw.card); await ctx.saveWord(nw); } added.push({ id: nw.id, hanzi: hz }); }
+        if (nw && nw.id) { if (i.known) { nw.card = knownCard(nw.card); nw.known = Date.now(); await ctx.saveWord(nw); } added.push({ id: nw.id, hanzi: hz }); }
       }
       const undo = added.length || marked.length ? { ids: added.map(a => a.id), prev } : null;
       return { result: i.known ? { addedAsKnown: added.map(a => a.hanzi), markedKnown: marked, alreadyThere: skipped } : { added: added.map(a => a.hanzi), skippedAlreadyThere: skipped }, undo };
     },
     async revert(u, ctx) {
       for (const id of (u && u.ids) || []) await ctx.deleteWord(id);
-      for (const [id, card] of Object.entries((u && u.prev) || {})) { const w = ctx.words().find(x => x.id === id); if (w) { w.card = card; await ctx.saveWord(w); } }
+      for (const [id, card] of Object.entries((u && u.prev) || {})) { const w = ctx.words().find(x => x.id === id); if (w) { w.card = card; delete w.known; delete w.knownPrev; await ctx.saveWord(w); } }
     }
   });
 

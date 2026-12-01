@@ -104,7 +104,7 @@ Answer only with JSON: {"hanzi":"...","pinyin":"with tone marks","gloss":"short 
       done.length ? h("div", { class: "lbl" }, t("Situations you can handle ({n})", { n: done.length })) : null,
       done.length ? h("div", { class: "card", style: "padding:4px 14px" }, done.map(s => { const ov = overlaps(s); return h("a", { class: "scrow hrow", href: "#scene?q=" + s.id, style: "padding:10px 0" },
         h("div", { style: "min-width:0;flex:1" }, h("span", null, "✓ "), h("b", { "data-noi18n": "" }, s.title), " ", h("span", { class: "zh muted", "data-noi18n": "" }, s.zh),
-          h("div", { class: "note" }, (s.realLife && s.triedForReal ? t("Tried for real") + " · " : "") + (ov.length ? t("Shares words:") + " " + ov.join(", ") : t("{n} words", { n: s.words.length })))),
+          h("div", { class: "note" }, (s.knownMarked ? t("Marked as known") + " · " : "") + (s.realLife && s.triedForReal ? t("Tried for real") + " · " : "") + (ov.length ? t("Shares words:") + " " + ov.join(", ") : t("{n} words", { n: s.words.length })))),
         h("span", { class: "muted" }, "›")); })) : null,
       h("a", { href: "#amne", class: "note", style: "align-self:center" }, "Quick topic: words, a dialogue or a text for anything")
     ].filter(Boolean));
@@ -175,11 +175,15 @@ Answer only with JSON: {"hanzi":"...","pinyin":"with tone marks","gloss":"short 
     // finish
     const all = stepsDone(s) === STEPS.length;
     const finish = h("div", { class: "card stack" },
-      s.status === "done"
+      s.status === "done" && s.knownMarked
+        ? [h("b", null, "Marked as known"), h("div", { class: "note" }, "You marked this situation as one you already handle, without doing the steps. The words were not added to your word bank."),
+          h("button", { class: "btn ghost", type: "button", style: "align-self:flex-start", onclick: async () => { s.status = "active"; delete s.knownMarked; delete s.doneDate; await save(); c.toast(t("No longer marked as known")); redraw(); } }, "Not known (undo)")]
+      : s.status === "done"
         ? [h("b", null, "Now try it for real"), s.realLife ? h("div", { "data-noi18n": "" }, s.realLife) : null,
           s.triedForReal ? h("div", { class: "ok" }, t("Tried for real on {d}", { d: s.triedForReal })) : h("button", { class: "btn", type: "button", onclick: async () => { s.triedForReal = Mandapp.activity.day(); await save(); redraw(); } }, "I tried it for real")]
         : [h("b", null, "Finish the scene"), h("div", { class: "note" }, all ? "All steps are done. Can you handle this situation now?" : t("Do the steps above first ({a} of {b} done).", { a: stepsDone(s), b: STEPS.length })),
-          h("button", { class: "btn primary", type: "button", disabled: !all || null, onclick: async () => { s.status = "done"; s.doneDate = Mandapp.activity.day(); await save(); c.toast(t("Scene done: {s}", { s: s.title })); redraw(); } }, "I can handle this")]);
+          h("button", { class: "btn primary", type: "button", disabled: !all || null, onclick: async () => { s.status = "done"; s.doneDate = Mandapp.activity.day(); await save(); c.toast(t("Scene done: {s}", { s: s.title })); redraw(); } }, "I can handle this"),
+          h("button", { class: "btn ghost", type: "button", style: "align-self:flex-start", onclick: async () => { s.status = "done"; s.knownMarked = Mandapp.activity.day(); s.doneDate = s.knownMarked; await save(); c.toast(t("Marked as known: {s}", { s: s.title })); redraw(); } }, "I already handle this (mark as known)")]);
     el.replaceChildren(...[head, learn, customs, dialogue, quiz, finish,
       h("div", { class: "row", style: "justify-content:space-between" }, h("a", { class: "btn", href: "#scenes", style: "text-decoration:none" }, "‹ " + t("Scenes")),
         h("a", { class: "note", href: "#amne?q=" + encodeURIComponent(s.situation) }, "Read a text about it"),
@@ -223,7 +227,7 @@ Answer only with JSON: {"hanzi":"...","pinyin":"with tone marks","gloss":"short 
   /* ---------- teacher tools ---------- */
   if (Mandapp.teacherTools) {
     Mandapp.teacherTools.register({ name: "get_scenes", status: "Looking at your scenes…", description: "The learner's scenes (small intensive courses for one real-life situation, e.g. a restaurant or a game of mahjong): title, status (active or done), which of the 4 steps are done, quiz score, whether they tried it for real, and the scene's words. Use it to suggest the next scene, ideally one that overlaps with finished ones. Link a scene as #scene?q=<id>.", input_schema: { type: "object", properties: {}, additionalProperties: false },
-      run: async (i, c) => { ctx = ctx || c; await load(); return { scenes: S.map(s => ({ id: s.id, title: s.title, zh: s.zh, situation: s.situation, status: s.status, created: s.created, done: s.doneDate || null, stepsDone: STEPS.filter(([k]) => s.steps[k]).map(([k]) => k), quizBest: s.quizBest, triedForReal: s.triedForReal || null, words: s.words.map(w => w.hanzi), link: "#scene?q=" + s.id })), ideasNotStarted: IDEAS.filter(x => !S.some(s => s.situation === x)) }; } });
+      run: async (i, c) => { ctx = ctx || c; await load(); return { scenes: S.map(s => ({ id: s.id, title: s.title, zh: s.zh, situation: s.situation, status: s.status, markedKnownWithoutSteps: s.knownMarked || null, created: s.created, done: s.doneDate || null, stepsDone: STEPS.filter(([k]) => s.steps[k]).map(([k]) => k), quizBest: s.quizBest, triedForReal: s.triedForReal || null, words: s.words.map(w => w.hanzi), link: "#scene?q=" + s.id })), ideasNotStarted: IDEAS.filter(x => !S.some(s => s.situation === x)) }; } });
     Mandapp.teacherTools.register({ name: "create_scene", write: true, description: "Create a new scene for a real-life situation the learner wants to handle (builds a short course with words, phrases, customs and a dialogue; takes up to a minute). Requires approval.", input_schema: { type: "object", properties: { situation: { type: "string", description: "the situation in a short sentence, in English" } }, required: ["situation"], additionalProperties: false },
       describe: i => t("Create a new scene: {s}", { s: str(i.situation, 120) }),
       async apply(i, c) { ctx = ctx || c; const s = await create(str(i.situation, 200)); c.refreshHome && c.refreshHome(); return { result: { created: s.title, link: "#scene?q=" + s.id }, undo: { id: s.id } }; },
@@ -246,6 +250,8 @@ Answer only with JSON: {"hanzi":"...","pinyin":"with tone marks","gloss":"short 
   document.head.append(css);
 
   I18N.add("zh", {
+    "Marked as known": "已标为会了", "Not known (undo)": "还不会（撤销）", "No longer marked as known": "已取消“会了”标记", "Marked as known: {s}": "已标为会了：{s}", "I already handle this (mark as known)": "我已经能应付（标为会了）",
+    "You marked this situation as one you already handle, without doing the steps. The words were not added to your word bank.": "你没有做这些步骤，直接把这个场景标为已经能应付。词语没有加入词库。",
     "Scenes": "场景", "Scene": "场景", "Your scene": "你的场景", "Scene steps": "场景步骤", "steps": "步",
     "Learn the words and phrases": "学词语和句子", "Know the customs": "了解习俗", "Listen and speak": "听和说", "Who you will meet": "你会遇到的人", "Check yourself": "自测",
     "Order food in a restaurant": "在饭馆点菜", "Take a taxi": "打车", "Play a game of mahjong": "打一局麻将", "Shop at a market and bargain": "在市场买东西、讲价", "Check in at a hotel": "在酒店办入住", "Introduce yourself at a dinner": "在饭局上自我介绍", "See a doctor": "看医生", "Buy a train ticket": "买火车票", "Sing at KTV": "去KTV唱歌", "Ask for directions": "问路",
