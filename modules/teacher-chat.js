@@ -106,7 +106,10 @@ How to teach:
     try {
       for (let round = 0; round < MAX_ROUNDS; round++) {
         if (lastMsg(d).role === "user") {
-          const j = await ctx.claudeCall({ model: ctx.models.default, max_tokens: 16000, system: SYSTEM, tools: apiTools(), messages: d.messages, output_config: { effort: "low" }, cache_control: { type: "ephemeral" } }, "default");
+          const j = await ctx.claudeCall({ model: ctx.models.default, max_tokens: 16000, system: SYSTEM, tools: apiTools(), messages: d.messages, output_config: { effort: "low" }, cache_control: { type: "ephemeral" },
+            // Saved chats outlive app updates (new tools) and errors trim the history, so old thinking blocks no longer match;
+            // drop those instead of failing the whole request (the API's history check, enforced on newer accounts).
+            thinking: { type: "adaptive", block_binding: { prefix_mismatch_behavior: "drop_block" } } }, "default", { betas: ["thinking-binding-controls-2026-08-01"] });
           d.messages.push({ role: "assistant", content: j.content || [] }); save(d);
           if (j.stop_reason !== "tool_use") break;
         }
@@ -122,7 +125,7 @@ How to teach:
       // drop the unanswered turn so the history stays valid, and show the error (applied changes stay, with Undo)
       const open = m => m.role === "user" || (m.content || []).some(b => b.type === "tool_use");
       while (d.messages.length && open(lastMsg(d))) d.messages.pop();
-      save(d); ctx.toast(ctx.sampleMsg(e)); if (el && draft) el.dataset.draft = draft;
+      save(d); ctx.toast(ctx.sampleMsg(e), e && e.detail ? 9000 : 2200); if (el && draft) el.dataset.draft = draft;
     }
     busy = false; setStatus(""); draw();
   }

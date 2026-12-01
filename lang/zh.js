@@ -210,7 +210,7 @@ I18N.add("zh", {
   "Add your Anthropic API key under Settings (我 at the top right) to use Claude here.": "在设置中（右上角的 我）添加你的 Anthropic API 密钥，才能在这里使用 Claude。",
   "The API key does not work. Check it under Settings.": "API 密钥无效。请在设置中检查。", "The API key has no access to this model.": "这个 API 密钥无法使用该模型。",
   "There is no credit left on the API account. Top up in the Anthropic Console.": "API 账户余额不足。请在 Anthropic Console 充值。",
-  "Could not reach Claude. Check your connection.": "无法连接 Claude。请检查网络。", "Claude could not accept the request. Try again.": "Claude 无法接受这个请求。请再试一次。",
+  "Could not reach Claude. Check your connection.": "无法连接 Claude。请检查网络。", "Claude could not accept the request.": "Claude 无法接受这个请求。",
   "Too many requests to Claude right now. Wait a moment and try again.": "现在对 Claude 的请求太多。请稍等再试。",
   "The image could not be used. Try another image (JPG or PNG).": "这张图片无法使用。请换一张（JPG 或 PNG）。", "Images cannot be sent to Claude here.": "这里无法把图片发给 Claude。",
   "Claude would not answer this. Rephrase it.": "Claude 不回答这个问题。请换个说法。", "The answer came back wrong. Tap again.": "返回的答案有误。请再点一次。",
