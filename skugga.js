@@ -1133,7 +1133,7 @@ async function rate(g) {
 }
 document.querySelectorAll("#rateRow button").forEach(b => b.onclick = () => rate(+b.dataset.g));
 // Shadow start: three tabs so it is always clear what you are shadowing.
-//   Today = today's session (FSRS-due sentences, your words, your latest topic, new ones at your level)
+//   Review = today's session (FSRS-due sentences, your words, your latest topic, new ones at your level)
 //   Mine  = your own lists: hard last time, your texts (own, generated, scene dialogues), your phrases, topics, words
 //   Explore = anything: write or generate a text (Azure voice), or search and pick among the native recordings
 let SHTAB = "today"; try { SHTAB = localStorage.getItem("shadow-tab") || "today"; } catch { }
