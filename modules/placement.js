@@ -558,7 +558,7 @@ Write a short, warm and concrete comment (3–4 sentences) in ${lang}: what the 
   function rangeFor(L) { return [Math.max(1, L - 1), L >= 5 ? 7 : Math.max(2, L + 1)]; }
   async function applyPack(learn, known) {
     const added = await ctx.addWords(learn.map(w => ({ hanzi: w, extra: { source: "placement" } })));
-    const knownN = known.length ? await ctx.addWords(known.map(w => ({ hanzi: w, extra: { source: "placement (known)" } })), knownCard) : 0;
+    const knownN = known.length ? await ctx.addWords(known.map(w => ({ hanzi: w, extra: { source: "placement (known)", known: Date.now() } })), knownCard) : 0;
     try { localStorage.setItem("ls-len", S.result.level <= 3 ? "mid" : "long"); } catch { }
     const SK = ctx.SK && ctx.SK();
     if (SK && SK.rebuildDayPass) { try { await SK.rebuildDayPass(); } catch (e) { console.warn("day pass", e); } }
