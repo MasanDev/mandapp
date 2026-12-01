@@ -1146,31 +1146,57 @@ function renderStart() {
   if (SHTAB === "free") { if (window.Mandapp && Mandapp.shadowTexts) Mandapp.shadowTexts.render(); renderFree(); }
 }
 document.querySelectorAll("#shTabs .chip").forEach(b => b.onclick = () => { SHTAB = b.dataset.t; try { localStorage.setItem("shadow-tab", SHTAB); } catch { } renderStart(); });
-function startList(ids, title) {
+function startList(ids, title, first) {
   ids = ids.filter(id => ITEMS.some(i => i.id === id)); if (!ids.length) return;
   Object.assign(PASS, { on: true, kind: "list", ids: ids.slice(), done: [], title, requeued: {} });
-  location.hash = "ova"; selectItem(ids[0]).then(renderDots); prefetch(ids.slice(1).map(id => ITEMS.find(i => i.id === id)).filter(Boolean));
+  location.hash = "ova"; selectItem(first && ids.includes(first) ? first : ids[0]).then(renderDots); prefetch(ids.slice(1).map(id => ITEMS.find(i => i.id === id)).filter(Boolean));
 }
 function freeItem(it) { if (!it) return; PASS.on = false; location.hash = "ova"; selectItem(it.id).then(renderDots); }
 function listRow(icon, name, sub, n, go, extra) {
   return h("div", { class: "hrow2" }, h("button", { type: "button", class: "hrowbtn", style: "display:flex;align-items:center;gap:8px", onclick: go }, h("span", { class: "zh", style: "color:var(--accent);font-family:var(--han)", "data-noi18n": "" }, icon), h("span", { style: "min-width:0;overflow:hidden;text-overflow:ellipsis" }, h("b", null, name), sub ? h("small", null, " · " + sub) : null), h("span", { class: "cnt", style: "margin-left:auto" }, String(n))), extra || null);
 }
+// Saved: one list of everything you have saved (phrases from scenes and the word bank, your own and generated texts,
+// sentences you rated Hard). Filter with the chips or the search box and tap any line to shadow it; ▶ plays the list in order.
+let SAVED_F = "all", SAVED_Q = "";
+function savedGroups() {
+  const byAdded = a => a.sort((x, y) => (y.added || 0) - (x.added || 0));
+  const hardIds = new Set(Object.entries(SRS).filter(([, c]) => c.g === 1).map(x => x[0]));
+  const g = [
+    { k: "all", label: T("All"), items: [] },
+    { k: "phrases", label: T("My phrases"), items: byAdded(ITEMS.filter(i => i.source === "mandapp" || i.source === "manuell")) },
+    { k: "hard", label: T("Hard last time"), items: ITEMS.filter(i => hardIds.has(i.id)) }
+  ];
+  for (const t of textSets(20)) g.push({ k: "set:" + t.set, label: t.title, set: t.set, items: t.items.slice().sort((a, b) => a.added - b.added) });
+  const seen = new Set(); for (const x of g.slice(1)) for (const it of x.items) if (!seen.has(it.id)) { seen.add(it.id); g[0].items.push(it); }
+  return g.filter(x => x.k === "all" || x.items.length);
+}
 function renderMine() {
   const box = $("#homeLists"); if (!box) return; box.replaceChildren();
   if (!SK_READY) { box.append(h("div", { class: "note" }, "Loading sentences…")); return; }
-  const rows = [];
-  const hard = Object.entries(SRS).filter(([id, c]) => c.g === 1 && ITEMS.some(i => i.id === id)).sort((a, b) => a[1].due - b[1].due).map(x => x[0]);
-  if (hard.length) rows.push(listRow("难", T("Hard last time"), T("you rated them Hard"), hard.length, () => startList(hard, T("Hard last time"))));
-  const phrases = ITEMS.filter(i => i.source === "mandapp" || i.source === "manuell").sort((a, b) => b.added - a.added).map(i => i.id);
-  if (phrases.length) rows.push(listRow("我", T("My phrases"), T("scenes, word bank and your own"), phrases.length, () => startList(phrases, T("My phrases"))));
-  if (rows.length) box.append(h("div", { class: "card stack", style: "gap:4px" }, rows));
-  const sets = textSets(12);
-  if (sets.length) box.append(h("div", { class: "card stack", style: "gap:4px" }, h("span", { class: "lbl" }, "Your texts"),
-    sets.map(g => listRow("文", g.title, T(g.source === "gen" ? "generated" : "own"), g.items.length, () => startSet(g.set),
-      h("button", { class: "ib", type: "button", "aria-label": T("Delete {t}", { t: g.title }), onclick: async ev => { const b = ev.currentTarget; if (!b.dataset.arm) { b.dataset.arm = 1; b.textContent = "?"; return; } await deleteSet(g.set); renderMine(); } }, "✕")))));
+  const groups = savedGroups(); let cur = groups.find(x => x.k === SAVED_F) || groups[0]; SAVED_F = cur.k; const title = cur.k === "all" ? T("Saved") : cur.label;
+  if (!groups[0].items.length) {
+    box.append(h("div", { class: "card note" }, "Nothing saved yet. Phrases from scenes and the word bank, texts you write or generate under Explore, and sentences you rate Hard show up here."));
+  } else {
+    const chips = h("div", { class: "row savedchips" }, groups.map(x => h("button", { type: "button", class: "chip" + (x.k === SAVED_F ? " on" : ""), "aria-pressed": x.k === SAVED_F ? "true" : "false", onclick: () => { SAVED_F = x.k; renderMine(); } }, h("span", { "data-noi18n": x.set ? "" : null }, x.label), " ", h("small", null, String(x.items.length)))));
+    const q = h("input", { type: "search", value: SAVED_Q, placeholder: T("Search your saved phrases"), "aria-label": T("Search your saved phrases"), style: "flex:1;min-width:0" });
+    const list = h("div", { class: "card savedlist" });
+    const draw = () => {
+      const v = SAVED_Q.trim().toLowerCase();
+      const items = cur.items.filter(i => !v || i.zh.includes(v) || (i.sv || "").toLowerCase().includes(v) || (i.pinyin || "").toLowerCase().includes(v));
+      list.replaceChildren();
+      if (!items.length) { list.append(h("div", { class: "note" }, T("No saved phrases match"))); return; }
+      items.slice(0, 200).forEach((it, k) => list.append(h("button", { type: "button", class: "srow", onclick: () => startList(items.map(x => x.id), title, it.id) },
+        h("span", { class: "zh", lang: "zh-CN" }, it.zh), h("small", null, (it.sv || "") + (SRS[it.id] && SRS[it.id].g === 1 ? " · " + T("Hard") : "")))));
+      play.disabled = !items.length; play.onclick = () => startList(items.map(x => x.id), title);
+    };
+    q.oninput = () => { SAVED_Q = q.value; draw(); };
+    const play = h("button", { class: "btn primary", type: "button" }, T("▶ Shadow all"));
+    const del = cur.set ? h("button", { class: "btn", type: "button", onclick: async ev => { const b = ev.currentTarget; if (!b.dataset.arm) { b.dataset.arm = 1; b.textContent = T("Delete this text?"); return; } await deleteSet(cur.set); SAVED_F = "all"; renderMine(); } }, T("Delete")) : null;
+    box.append(chips, h("div", { class: "row" }, q, play, del), list);
+    draw();
+  }
   renderTopicLists(box);
   box.append(h("a", { class: "btn block", href: "#bibliotek", style: "text-decoration:none;text-align:center" }, T("Library: all phrases, import, Tatoeba")));
-  if (!box.querySelector(".hrowbtn, .hrow")) box.prepend(h("div", { class: "note" }, "Your own lists show up here: sentences you rated Hard, texts you wrote or generated, phrases from scenes and the word bank."));
 }
 function renderFree() {
   const box = $("#freeSearch"); if (!box) return;

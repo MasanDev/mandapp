@@ -266,3 +266,5 @@ I18N.add("zh", {
   "Any text, read by the Azure voice": "任何文本，由 Azure 语音朗读", "Speed {r}×, tap to change": "速度 {r}×，点一下更改",
   "Hear sentences at your level, read later. Hard ones can go to Shadow.": "听适合你水平的句子，之后再看文字。难的可以拿去跟读。", "Your recordings and ear training results": "你的录音和听力训练结果", "‹ Listen": "‹ 听力"
 });
+I18N.add("zh", { "Search your saved phrases": "搜索收藏的句子", "No saved phrases match": "没有匹配的收藏句子", "▶ Shadow all": "▶ 全部跟读", "Delete this text?": "删除这篇文本？",
+  "Nothing saved yet. Phrases from scenes and the word bank, texts you write or generate under Explore, and sentences you rate Hard show up here.": "还没有收藏。场景和词库里的句子、你在“自选”里写的或生成的文本、以及评为“难”的句子都会显示在这里。" });
