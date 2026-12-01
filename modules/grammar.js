@@ -129,7 +129,7 @@
 Pattern: ${p.name} — ${p.f} (${p.en}). Usually taught around HSK ${p.hsk}.
 - expl: 2–4 short sentences in ${ctx.explainIn()}: what it does and when people use it. Plain words, little grammar jargon.
 - form: the structure as a short formula (you may refine "${p.f}").
-- pitfalls: 1–2 mistakes learners (especially speakers of English and Swedish) often make with it: each one short sentence in ${ctx.explainIn()} with a wrong → right example.
+- pitfalls: 1–2 mistakes learners (especially ${Mandapp.l1 ? Mandapp.l1.speakers() : "speakers of English"}) often make with it: each one short sentence in ${ctx.explainIn()} with a wrong → right example.
 - examples: 4 natural sentences that people really say, 6–18 characters, in different situations. ${lvl()}
 Answer only with JSON: {"expl":"...","form":"...","pitfalls":["..."],"examples":[{"zh":"...","pinyin":"${PY}","en":"English"}]}`, { modelTier: "default" });
     if (!j || !j.expl) throw { code: "invalid_json" };

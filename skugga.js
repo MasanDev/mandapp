@@ -517,6 +517,7 @@ function drawMimic(live) {
   g.font = "11px " + css("--mono"); g.fillStyle = css("--muted");
   if (!P && CUR && CUR.audio) g.fillText(T("reading native…"), 16, H - 12);
   MIMIC = live ? null : { slots, nb, tb, n, W, H, top, L, P, take, xN, inv };
+  if (!live && typeof TRACE !== "undefined" && TRACE && TRACE.pts.length) drawTrace();
   drawPlayhead();
 }
 /* ---------- playhead: a vertical line that moves over the curve in step with the audio ---------- */
@@ -699,6 +700,30 @@ $("#playNative").onclick = () => { audioEl.pause(); meEl.pause(); playNativeP();
 $("#playMe").onclick = () => { audioEl.pause(); playMe(); };
 $("#playBoth").onclick = () => { audioEl.pause(); meEl.pause(); playNativeP(); playMe(); };
 $("#playSeq").onclick = async () => { audioEl.pause(); meEl.pause(); await playNativeP(); await new Promise(r => setTimeout(r, 250)); playMe(); };
+// Trace (pitch gestures): draw the melody with a finger on the curve while the model plays. Drawing the pitch with the hand
+// while listening helped beginners perceive and produce tones (Baills et al. 2019). Only the model's melody, no verdicts.
+var TRACE = { on: false, pts: [], drawing: false };
+function drawTrace() {
+  const c = $("#live"); if (!c || TRACE.pts.length < 2) return; const g = c.getContext("2d"); const r = c.getBoundingClientRect();
+  g.save(); g.strokeStyle = css("--warn") || "#d97706"; g.lineWidth = 3; g.lineCap = "round"; g.lineJoin = "round"; g.setLineDash([6, 5]); g.beginPath();
+  TRACE.pts.forEach(([x, y], i) => i ? g.lineTo(x * r.width, y * r.height) : g.moveTo(x * r.width, y * r.height)); g.stroke(); g.restore();
+}
+(function () {
+  const seg = $("#cvOverlay") && $("#cvOverlay").parentElement; const c = $("#live"); if (!seg || !c) return;
+  const b = h("button", { type: "button", class: "chip", id: "cvTrace", "aria-pressed": "false", title: T("Draw the melody with your finger while the model plays") }, "✍ " + T("Trace"));
+  seg.after(b);
+  const note = $("#sylNote");
+  b.onclick = () => {
+    TRACE.on = !TRACE.on; TRACE.pts = []; b.classList.toggle("on", TRACE.on); b.setAttribute("aria-pressed", String(TRACE.on)); c.style.touchAction = TRACE.on ? "none" : ""; c.style.cursor = TRACE.on ? "crosshair" : "";
+    if (TRACE.on && CURVE_VIEW === "overlay") setCurveView("shape"); else drawMimic();
+    if (note) { note.hidden = !TRACE.on; if (TRACE.on) note.textContent = T("Trace: press on the curve and the model plays. Follow its melody with your finger, high for high, low for low. Do it a few times, then say it yourself while moving your hand."); }
+  };
+  const pos = e => { const r = c.getBoundingClientRect(); return [Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), Math.max(0, Math.min(1, (e.clientY - r.top) / r.height))]; };
+  c.addEventListener("pointerdown", e => { if (!TRACE.on) return; e.preventDefault(); try { c.setPointerCapture(e.pointerId); } catch { } TRACE.pts = [pos(e)]; TRACE.drawing = true; drawMimic(); audioEl.pause(); meEl.pause(); playNativeP(); phLoop(); });
+  c.addEventListener("pointermove", e => { if (!TRACE.on || !TRACE.drawing) return; TRACE.pts.push(pos(e)); drawTrace(); });
+  const end = () => { if (!TRACE.drawing) return; TRACE.drawing = false; try { Mandapp.activity.record("trace"); } catch { } };
+  c.addEventListener("pointerup", end); c.addEventListener("pointercancel", end);
+})();
 $("#cvShape").onclick = () => setCurveView("shape"); $("#cvCurve").onclick = () => setCurveView("curve"); $("#cvOverlay").onclick = () => setCurveView("overlay"); setCurveView(CURVE_VIEW);
 $("#sylMode").onchange = e => setSyl(e.target.checked);
 if (SYL.on) setSyl(true);
@@ -799,7 +824,11 @@ function nextListen() {
     area.append(check);
     setTimeout(() => playWord(zh), 200);
   } else {
-    const [cat, opts] = PAIRS[Math.floor(Math.random() * PAIRS.length)];
+    // first language: 60 % of the items come from the contrasts that are hardest for its speakers
+    const foc = window.Mandapp && Mandapp.l1 ? Mandapp.l1.focus() : []; const fp = PAIRS.filter(([c]) => foc.some(f => c.startsWith(f)));
+    const src = fp.length && Math.random() < 0.6 ? fp : PAIRS;
+    const [cat, opts] = src[Math.floor(Math.random() * src.length)];
+    if (fp.length) $("#hNote").textContent = T("Native recordings from audio-cmn (CC BY-SA).") + " " + T("More practice on contrasts that are hard for {l} speakers: {c}.", { l: T(Mandapp.l1.name()), c: foc.join(", ") });
     const target = opts[Math.floor(Math.random() * opts.length)];
     area.append(h("div", { class: "note" }, T("Contrast:") + " " + T(cat)), h("button", { class: "btn primary block", onclick: () => playSyl(target[1], target[0]) }, "▶ Listen"));
     const grid = h("div", { class: "pairs" }); let done = false;

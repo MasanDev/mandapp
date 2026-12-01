@@ -21,10 +21,10 @@
     const H = ctx.hsk(); for (const k in H) if (H[k] <= band - 2) set.add(k);
     return set;
   }
-  function of(zh) {
+  function of(zh, extra) {
     const res = { pct: 1, total: 0, known: 0, unknown: [], ready: typeof DICT !== "undefined" && DICT.ready };
     if (!ctx || !zh) return res;
-    const K = knownSet(); const unk = new Map();
+    const K = knownSet(); for (const w of extra || []) K.add(w); const unk = new Map();
     for (const p of ctx.segment(String(zh))) {
       if (!p.w || !HAN.test(p.t)) continue;
       res.total++;
@@ -34,8 +34,8 @@
     res.pct = res.total ? res.known / res.total : 1; res.unknown = [...unk.keys()];
     return res;
   }
-  function block(zh, target) {
-    const h = ctx.h; const c = of(zh); const aim = target || 0.98;
+  function block(zh, target, extra) {
+    const h = ctx.h; const c = of(zh, extra); const aim = target || 0.98;
     const pct = Math.round(c.pct * 100);
     const cls = c.pct >= aim ? "ok" : c.pct >= aim - 0.05 ? "warn" : "bad";
     const box = h("div", { class: "ctx stack covbox", style: "gap:6px" });

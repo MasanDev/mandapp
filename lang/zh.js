@@ -289,3 +289,7 @@ I18N.add("zh", {
   "Text: step by step": "文字：逐步", "Text: hidden": "文字：隐藏", "Text: characters": "文字：汉字", "Text: characters + meaning": "文字：汉字 + 意思", "Text: everything": "文字：全部",
   "{m}, tap to change": "{m}，点一下切换", "Text hidden: listen and shadow first. Tap to peek.": "文字已隐藏：先听、先跟读。点一下可以查看。"
 });
+I18N.add("zh", {
+  "Trace": "描画", "Draw the melody with your finger while the model plays": "示范播放时用手指画出旋律",
+  "Trace: press on the curve and the model plays. Follow its melody with your finger, high for high, low for low. Do it a few times, then say it yourself while moving your hand.": "描画：按住曲线，示范就会播放。用手指跟着它的旋律画，高就往上，低就往下。画几遍，然后边动手边自己说。"
+});
