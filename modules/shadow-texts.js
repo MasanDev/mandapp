@@ -1,17 +1,17 @@
-/* Shadow source: what the learner shadows, chosen at the top of the Shadow start screen (#skugga).
-   - Native recordings: today's session and free practice with real recordings (as before).
+/* Shadow › Free: shadow any text (the Free tab on the Shadow start screen, #skugga). Native recordings are searched just
+   below this card (skugga.js renderFree); today's session and your own lists are the Today and Mine tabs.
    - Your own text: paste or write Chinese; it is split into sentences and read by an Azure voice (Settings → voice for texts).
    - Generate a text: Claude writes a short coherent text at the learner's level (Mandapp.difficulty, area "shadow": Easy = a bit
      below, Medium = at the level or slightly above, Hard = above), from words they know and are learning; each line can be
      regenerated (↻). Also read by Azure.
-   Own and generated texts are saved in the shadow library (SK.shadowTexts) and listed under "Your texts". The choice is kept
+   Own and generated texts are saved in the shadow library (SK.shadowTexts) and listed under Mine › "Your texts". The choice is kept
    in localStorage "mandapp-shadow-src"; the generated draft in "mandapp-shadow-gen-v1". */
 (function () {
   "use strict";
   const t = (s, v) => window.t(s, v);
   const SRC = "mandapp-shadow-src", GEN = "mandapp-shadow-gen-v1";
   const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { } return null; };
-  const src = () => { const v = ls(SRC); return v === "own" || v === "gen" ? v : "native"; };
+  const src = () => ls(SRC) === "gen" ? "gen" : "own";
   const draft = () => { try { const d = JSON.parse(ls(GEN) || "null"); return d && Array.isArray(d.lines) ? d : null; } catch { return null; } };
   const saveDraft = d => ls(GEN, d ? JSON.stringify(d) : null);
   const han = s => [...String(s)].filter(c => /[㐀-鿿]/.test(c)).length;
@@ -74,10 +74,9 @@ Answer only with JSON: {"lines":[{"pinyin":"...","sv":"..."}]} in the same order
     const host = document.getElementById("srcCard"); if (!host || !ctx) return;
     const h = ctx.h; const s = src(); const sec = document.getElementById("v-skugga"); if (sec) sec.dataset.src = s;
     const setSrc = v => { ls(SRC, v); render(); };
-    const seg = h("div", { class: "segctl srcseg", role: "group", "aria-label": t("What do you want to shadow?") },
-      [["native", "Native recordings"], ["own", "Your own text"], ["gen", "Generate a text"]].map(([k, l]) => h("button", { type: "button", class: "chip" + (s === k ? " on" : ""), "aria-pressed": s === k ? "true" : "false", onclick: () => setSrc(k) }, t(l))));
+    const seg = h("div", { class: "segctl two srcseg", role: "group", "aria-label": t("What do you want to shadow?") },
+      [["own", "Your own text"], ["gen", "Generate a text"]].map(([k, l]) => h("button", { type: "button", class: "chip" + (s === k ? " on" : ""), "aria-pressed": s === k ? "true" : "false", onclick: () => setSrc(k) }, t(l))));
     const body = h("div", { class: "stack", style: "gap:8px" });
-    if (s === "native") body.append(h("div", { class: "note" }, "Real recordings by native speakers. Today's session below is built from them."));
     if (s === "own") {
       const ta = h("textarea", { rows: 5, placeholder: t("Paste or write Chinese, e.g. a paragraph from an article, a song or a message"), "data-noi18n": "" }); ta.value = ownText; ta.oninput = () => { ownText = ta.value; };
       const title = h("input", { type: "text", placeholder: t("Name (optional)") });
@@ -116,13 +115,7 @@ Answer only with JSON: {"lines":[{"pinyin":"...","sv":"..."}]} in the same order
           voiceNote(h));
       }
     }
-    // your latest texts
-    const sets = ctx.SK() && ctx.SK().textSets ? ctx.SK().textSets(6) : [];
-    const recent = s !== "native" && sets.length ? h("div", { class: "stack", style: "gap:4px;margin-top:6px" }, h("div", { class: "lbl" }, "Your texts"),
-      sets.map(g => h("div", { class: "hrow2" },
-        h("button", { type: "button", class: "hrowbtn", onclick: () => ctx.SK().startSet(g.set) }, h("span", { class: "zh", "data-noi18n": "" }, g.title), h("small", null, " · " + t(g.source === "gen" ? "generated" : "own") + " · " + t("{n} sentences", { n: g.items.length }))),
-        h("button", { class: "ib", type: "button", "aria-label": t("Delete {t}", { t: g.title }), onclick: async ev => { const b = ev.currentTarget; if (!b.dataset.arm) { b.dataset.arm = 1; b.textContent = "?"; return; } await ctx.SK().deleteSet(g.set); render(); } }, "✕")))) : null;
-    host.replaceChildren(h("div", { class: "card stack srccard" }, h("span", { class: "lbl" }, "What do you want to shadow?"), seg, body, recent));
+    host.replaceChildren(h("div", { class: "card stack srccard" }, h("span", { class: "lbl" }, "Any text, read by the Azure voice"), seg, body));
   }
 
   Mandapp.shadowTexts = { render, split };
