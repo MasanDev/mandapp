@@ -174,6 +174,7 @@ function renderItem() {
   const syls = itemSyls(CUR); const sd = MA.sandhi(syls, CUR.zh);
   $("#oZh").textContent = CUR.zh; $("#oPy").replaceChildren(pyNode(syls, sd.tones)); $("#oSv").textContent = CUR.sv || ""; $("#oVoice").textContent = isTts(CUR) ? (CUR.audio && CUR.ttsVoice && window.Mandapp && Mandapp.voice ? T("Azure voice: {v}", { v: Mandapp.voice.name(CUR.ttsVoice) }) : T("Device voice")) : vLabel(CUR.voice);
   const natLbl = $("#playNative").lastChild; if (natLbl && natLbl.nodeType === 3) natLbl.textContent = isTts(CUR) ? T("Voice") : T("Native");
+  $("#playSeq").textContent = isTts(CUR) ? T("Voice → me") : T("Native → me");
   // breakdown
   const tb = h("table", null, h("thead", null, h("tr", null, h("th", null, "Syllable"), h("th", null, "Initial"), h("th", null, "Final"), h("th", null, "Tone"))));
   const body = h("tbody"); const chars = [...CUR.zh].filter(c => /[㐀-鿿]/.test(c));
@@ -211,8 +212,9 @@ function renderItem() {
   }
   mr.append(h("button", { class: "btn", onclick: () => recordModel() }, "● Record native"));
   const devOnly = !CUR.audio && isTts(CUR);
-  $("#recBtn").disabled = !CUR.audio && !CONT.on && !devOnly; $("#playNative").disabled = !CUR.audio && !devOnly; $("#contBtn").disabled = !CUR.audio; $("#modeLoop").disabled = !CUR.audio;
-  $("#recNote").textContent = T(CUR.audio || devOnly ? "Listen, press the red button and imitate. Press again when you are done." : "This phrase has no native audio. Add it under More settings.");
+  $("#recBtn").disabled = false; $("#playNative").disabled = !CUR.audio && !devOnly; $("#contBtn").disabled = !CUR.audio && !devOnly;
+  if (!CONT.on && !REC.on) setMain("idle");
+  $("#recNote").textContent = T(CUR.audio || devOnly ? "Tap once: the voice plays, then a beep. Speak, and it stops by itself when you go quiet." : "This phrase has no voice yet. Tap to record yourself, tap again to stop. Add a voice under ⋯.");
   renderHistory(); renderRelated();
 }
 function playModel() {
@@ -259,7 +261,7 @@ async function startRec(target) {
     if (performance.now() - REC.t0 > 30000) stopRec();
   };
   loop();
-  const btn = $("#recBtn"); btn.classList.add("live"); btn.setAttribute("aria-label", T("Stop recording"));
+  setMain("rec");
   $("#recNote").textContent = T(target === "model" ? "Recording native… let a Chinese speaker say the phrase clearly." : "Recording… say the phrase.");
   if (target === "user" && $("#withModel").checked && CUR.audio) playModel();
 }
@@ -268,9 +270,31 @@ function stopRec() {
   try { REC.mr.stop(); } catch { }
   setTimeout(() => beep("stop"), 60);
   REC.stream.getTracks().forEach(t => t.stop()); try { REC.ac.close(); } catch { }
-  const btn = $("#recBtn"); btn.classList.remove("live"); btn.setAttribute("aria-label", T("Record"));
+  setMain("idle");
 }
-$("#recBtn").onclick = () => { if (CONT.on) { contStop(); return; } if (!CUR) return; audioEl.pause(); meEl.pause(); REC.on ? stopRec() : startRec("user"); };
+// The one big button: one tap runs a whole try (voice → beep → you speak → it stops when you go quiet → voice and you are
+// played back). With Hands-free on the loop repeats until you tap again. A sentence without any voice is recorded by hand.
+$("#recBtn").onclick = () => {
+  if (CONT.on) { if (CONT.state === "speech") { CONT.once = true; contFinish(); return; } contStop(T("Stopped. Tap to try again.")); return; }
+  if (REC.on) { stopRec(); return; }
+  if (!CUR) return; audioEl.pause(); meEl.pause();
+  if (!CUR.audio && !isTts(CUR)) { startRec("user"); return; }
+  beep("init"); contStart(!HANDS);
+};
+const MAIN_LBL = { idle: "Listen, then speak", listen: "Listening… tap to stop", wait: "Speak now… tap to stop", rec: "Recording… tap to stop", play: "Playing back… tap to stop" };
+function setMain(st) { const b = $("#recBtn"); if (!b) return; b.dataset.s = st; b.classList.toggle("live", st === "rec"); b.setAttribute("aria-label", T(MAIN_LBL[st] || MAIN_LBL.idle)); }
+let HANDS = false; try { HANDS = localStorage.getItem("shadow-hands") === "1"; } catch { }
+function setHands(on) { HANDS = !!on; try { localStorage.setItem("shadow-hands", HANDS ? "1" : "0"); } catch { } const b = $("#handsBtn"); b.classList.toggle("on", HANDS); b.setAttribute("aria-pressed", HANDS ? "true" : "false"); if (CONT.on) CONT.once = !HANDS; }
+$("#handsBtn").onclick = () => setHands(!HANDS); { const b = $("#handsBtn"); b.classList.toggle("on", HANDS); b.setAttribute("aria-pressed", HANDS ? "true" : "false"); }
+// the loop's settings are kept between visits
+try { const pre = localStorage.getItem("shadow-pre"), aft = localStorage.getItem("shadow-after"); if (pre != null) $("#contNative").checked = pre === "1"; if (aft) $("#contPlay").value = aft; } catch { }
+$("#contNative").onchange = e => { try { localStorage.setItem("shadow-pre", e.target.checked ? "1" : "0"); } catch { } };
+$("#contPlay").onchange = e => { try { localStorage.setItem("shadow-after", e.target.value); } catch { } };
+// ⋯ More: everything that is not needed for a quick try
+function openMore() { $("#moreSheet").hidden = false; $("#moreBack").hidden = false; }
+function closeMore() { $("#moreSheet").hidden = true; $("#moreBack").hidden = true; }
+$("#moreBtn").onclick = openMore; $("#moreClose").onclick = closeMore; $("#moreBack").onclick = closeMore;
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#moreSheet").hidden) closeMore(); });
 function recordModel() { if (REC.on) return; if (!CUR) return; startRec("model"); }
 async function onRecStop() {
   const blob = new Blob(REC.chunks, { type: (REC.mr && REC.mr.mimeType) || "audio/webm" });
@@ -315,37 +339,37 @@ function wavBlob(f32, sr) {
 
 /* ---------- continuous mode ---------- */
 const CONT = { gen: 0, on: false, stream: null, ac: null, proc: null, state: "off", pre: [], cur: [], floor: -60, loud: 0, quiet: 0, live: [], sr: 48000 };
-function contStatus(t) { const e = $("#contNote"); e.textContent = t; e.hidden = !CONT.on; }
-function setModeUi() { $("#modeMan").classList.toggle("on", !CONT.on); $("#modeLoop").classList.toggle("on", CONT.on); $("#recBtn").classList.toggle("live", CONT.on || REC.on); }
-async function contStart() {
+function contStatus(t) { const e = $("#contNote"); e.textContent = t || ""; }
+function setModeUi() { if (!CONT.on && !REC.on) setMain("idle"); }
+async function contStart(once) {
   if (REC.on) stopRec();
   try { CONT.stream = await getStream(); } catch { contStatus(T("Could not access the microphone.")); return; }
   const AC = window.AudioContext || window.webkitAudioContext; CONT.ac = new AC(); CONT.sr = CONT.ac.sampleRate;
   const src = CONT.ac.createMediaStreamSource(CONT.stream);
   CONT.proc = CONT.ac.createScriptProcessor(2048, 1, 1); const mute = CONT.ac.createGain(); mute.gain.value = 0;
   src.connect(CONT.proc); CONT.proc.connect(mute); mute.connect(CONT.ac.destination);
-  CONT.on = true; CONT.pre = []; CONT.cur = []; CONT.floor = -55; CONT.state = "idle";
+  CONT.on = true; CONT.once = !!once; CONT.pre = []; CONT.cur = []; CONT.floor = -55; CONT.state = "busy";
   CONT.gen++;
   CONT.proc.onaudioprocess = e => contFrame(e.inputBuffer.getChannelData(0));
-  $("#recBtn").disabled = false; $("#recBtn").setAttribute("aria-label", T("Stop the loop")); setModeUi();
+  $("#recBtn").disabled = false;
   contCycle();
 }
-function contStop() {
+function contStop(msg) {
   CONT.gen++; CONT.on = false; CONT.state = "off";
-  audioEl.pause(); meEl.pause(); $("#recBtn").setAttribute("aria-label", T("Record"));
+  audioEl.pause(); meEl.pause();
   try { CONT.proc.disconnect(); } catch { } try { CONT.stream.getTracks().forEach(t => t.stop()); } catch { } try { CONT.ac.close(); } catch { }
-  $("#recBtn").disabled = !(CUR && CUR.audio); setModeUi(); contStatus("");
+  setMain("idle"); contStatus(msg || "");
 }
 async function contCycle() {
   if (!CONT.on) return;
   const g = CONT.gen, live = () => CONT.on && CONT.gen === g;
   CONT.state = "busy";
-  if ($("#contNative").checked) { contStatus(T("Listen to native…")); await playNativeP(); await new Promise(r => setTimeout(r, 150)); }
+  if ($("#contNative").checked) { setMain("listen"); contStatus(T("Listen…")); await playNativeP(); await new Promise(r => setTimeout(r, 150)); }
   if (!live()) return;
   await beep("ready");
   if (!live()) return;
-  CONT.pre = []; CONT.cur = []; CONT.loud = 0; CONT.quiet = 0; CONT.live = []; CONT.state = "idle";
-  contStatus(T("Ready. Speak when you like."));
+  CONT.pre = []; CONT.cur = []; CONT.loud = 0; CONT.quiet = 0; CONT.live = []; CONT.state = "idle"; CONT.idleT0 = performance.now();
+  setMain("wait"); contStatus(T("Speak now"));
 }
 function contFrame(d) {
   if (!CONT.on) return;
@@ -353,9 +377,10 @@ function contFrame(d) {
   const db = 10 * Math.log10(s / buf.length + 1e-12);
   if (CONT.state === "busy") return;
   if (CONT.state === "idle") {
+    if (performance.now() - CONT.idleT0 > (CONT.once ? 8000 : 20000)) { contStop(T("Heard nothing. Tap to try again.")); return; }
     CONT.floor = Math.min(-25, CONT.floor * 0.97 + Math.min(db, CONT.floor + 3) * 0.03);
     CONT.pre.push(buf); if (CONT.pre.length > 8) CONT.pre.shift();
-    if (db > CONT.floor + 14) { if (++CONT.loud >= 2) { CONT.state = "speech"; CONT.cur = CONT.pre.slice(); CONT.quiet = 0; CONT.t0 = performance.now(); contStatus(T("Recording…")); } } else CONT.loud = 0;
+    if (db > CONT.floor + 14) { if (++CONT.loud >= 2) { CONT.state = "speech"; CONT.cur = CONT.pre.slice(); CONT.quiet = 0; CONT.t0 = performance.now(); setMain("rec"); contStatus(T("Recording… it stops when you go quiet")); } } else CONT.loud = 0;
   } else if (CONT.state === "speech") {
     CONT.cur.push(buf);
     const [f0, ap] = db > CONT.floor + 8 ? MA.yin(buf, 0, buf.length, CONT.sr, 70, 500) : [0, 1];
@@ -369,7 +394,8 @@ function contFrame(d) {
 }
 async function contFinish() {
   const g = CONT.gen, live = () => CONT.on && CONT.gen === g;
-  CONT.state = "busy"; await beep("stop");
+  if (CONT.state !== "speech") return;
+  CONT.state = "busy"; setMain("play"); await beep("stop");
   const len = CONT.cur.reduce((a, b) => a + b.length, 0); const all = new Float32Array(len); let o = 0; for (const b of CONT.cur) { all.set(b, o); o += b.length; }
   CONT.cur = [];
   try {
@@ -379,17 +405,17 @@ async function contFinish() {
     if (!live()) return;
     if (!take) { contStatus(T("Heard too little. Try again.")); }
     else {
-      $("#recNote").textContent = T("Take {n} (continuous).", { n: take.n });
-      const m = $("#contPlay").value;
+      $("#recNote").textContent = "";
+      const m = $("#contPlay").value; contStatus(m === "none" ? "" : T("Compare…"));
       if (m === "me") await playMe(); else if (m === "both") await Promise.all([playNativeP(), playMe()]); else if (m === "seq") { await playNativeP(); await new Promise(r => setTimeout(r, 250)); await playMe(); }
       await new Promise(r => setTimeout(r, 300));
     }
   } catch (e) { console.error(e); if (live()) contStatus(T("Error: {e}", { e: e.message || e })); }
-  if (live()) contCycle();
+  if (!live()) return;
+  if (CONT.once) { const n = TAKES.length ? TAKES[TAKES.length - 1].n : 0; contStop(n ? T("Take {n}. Tap for another try, or rate it below.", { n }) : T("Heard too little. Tap to try again.")); }
+  else contCycle();
 }
-$("#contBtn").onclick = () => { audioEl.pause(); meEl.pause(); beep("init"); CONT.on ? contStop() : contStart(); };
-$("#modeLoop").onclick = () => { if (CONT.on) contStop(); else if (CUR && CUR.audio) $("#contBtn").click(); };
-$("#modeMan").onclick = () => { if (CONT.on) contStop(); };
+$("#contBtn").onclick = () => { audioEl.pause(); meEl.pause(); beep("init"); CONT.on ? contStop() : contStart(false); };
 
 /* ---------- imitation mode: curves and playback ---------- */
 const TAKES = []; let TAKE_SEL = -1; let NATIVE = null;
@@ -689,7 +715,7 @@ function drawLive() {
 async function renderHistory() {
   if (!CUR) return;
   const a = (await DB.byItem(CUR.id)).sort((x, y) => y.t - x.t);
-  let box = $("#hist"); if (!box) { box = h("div", { id: "hist", class: "stack" }); $("#v-ova").append(box); }
+  let box = $("#hist"); if (!box) { box = h("div", { id: "hist", class: "stack" }); $("#moreSheet").append(box); }
   box.replaceChildren();
   if (!a.length) return;
   box.append(h("h2", null, T("Earlier takes ({n})", { n: a.length })));
@@ -1005,8 +1031,8 @@ function showSentHits(q) {
 }
 $("#sentQ").addEventListener("input", () => { clearTimeout(window._sq); window._sq = setTimeout(() => showSentHits($("#sentQ").value.trim()), 250); });
 $("#voiceBtn").onclick = openVoiceSheet;
-function setSpeed(r) { if (!["1", "0.75", "0.5"].includes(String(r))) r = "1"; $("#speed").value = String(r); audioEl.playbackRate = +r; try { localStorage.setItem("studio-speed", r); } catch { } document.querySelectorAll("#speedChips .chip").forEach(b => b.classList.toggle("on", b.dataset.r === String(r))); }
-document.querySelectorAll("#speedChips .chip").forEach(b => b.onclick = () => setSpeed(b.dataset.r));
+function setSpeed(r) { if (!["1", "0.75", "0.5"].includes(String(r))) r = "1"; $("#speed").value = String(r); audioEl.playbackRate = +r; try { localStorage.setItem("studio-speed", r); } catch { } const sc = $("#speedChip"); if (sc) { sc.textContent = r + "×"; sc.classList.toggle("on", r !== "1"); sc.setAttribute("aria-label", T("Speed {r}×, tap to change", { r })); } }
+$("#speedChip").onclick = () => { const order = ["1", "0.75", "0.5"]; setSpeed(order[(order.indexOf($("#speed").value) + 1) % 3]); };
 { let r = "1"; try { r = localStorage.getItem("studio-speed") || "1"; } catch { } setSpeed(r); };
 $("#randSent").onclick = () => { const S = practiceItems().filter(isSentence); if (S.length) selectItem(S[Math.floor(Math.random() * S.length)].id); };
 async function renderRelated() {
@@ -1070,7 +1096,7 @@ async function startTopic(words, title) {
 }
 function renderDots() {
   const box = $("#passDots"); if (!box) return; box.replaceChildren();
-  if (!PASS.on) { box.append(h("span", { class: "note" }, "Free practice")); return; }
+  if (!PASS.on) { box.append(h("span", { class: "note" }, T("Free"))); return; }
   const n = PASS.ids.length;
   if (n > 24) { box.append(h("span", { class: "note" }, PASS.title + " · " + T("{a} of {b}", { a: PASS.done.length, b: n }))); return; }
   PASS.ids.forEach(id => box.append(h("i", { class: PASS.done.includes(id) ? "d" : CUR && CUR.id === id ? "n" : "" })));
@@ -1096,8 +1122,57 @@ async function rate(g) {
   $("#nextItem").click();
 }
 document.querySelectorAll("#rateRow button").forEach(b => b.onclick = () => rate(+b.dataset.g));
+// Shadow start: three tabs so it is always clear what you are shadowing.
+//   Today = today's session (FSRS-due sentences, your words, your latest topic, new ones at your level)
+//   Mine  = your own lists: hard last time, your texts (own, generated, scene dialogues), your phrases, topics, words
+//   Free  = anything: write or generate a text (Azure voice), or search and pick among the native recordings
+let SHTAB = "today"; try { SHTAB = localStorage.getItem("shadow-tab") || "today"; } catch { }
+function renderStart() {
+  if (!["today", "mine", "free"].includes(SHTAB)) SHTAB = "today";
+  document.querySelectorAll("#shTabs .chip").forEach(b => { const on = b.dataset.t === SHTAB; b.classList.toggle("on", on); b.setAttribute("aria-selected", on ? "true" : "false"); });
+  $("#shToday").hidden = SHTAB !== "today"; $("#shMine").hidden = SHTAB !== "mine"; $("#shFree").hidden = SHTAB !== "free";
+  if (SHTAB === "today") renderHome();
+  if (SHTAB === "mine") renderMine();
+  if (SHTAB === "free") { if (window.Mandapp && Mandapp.shadowTexts) Mandapp.shadowTexts.render(); renderFree(); }
+}
+document.querySelectorAll("#shTabs .chip").forEach(b => b.onclick = () => { SHTAB = b.dataset.t; try { localStorage.setItem("shadow-tab", SHTAB); } catch { } renderStart(); });
+function startList(ids, title) {
+  ids = ids.filter(id => ITEMS.some(i => i.id === id)); if (!ids.length) return;
+  Object.assign(PASS, { on: true, kind: "list", ids: ids.slice(), done: [], title, requeued: {} });
+  location.hash = "ova"; selectItem(ids[0]).then(renderDots); prefetch(ids.slice(1).map(id => ITEMS.find(i => i.id === id)).filter(Boolean));
+}
+function freeItem(it) { if (!it) return; PASS.on = false; location.hash = "ova"; selectItem(it.id).then(renderDots); }
+function listRow(icon, name, sub, n, go, extra) {
+  return h("div", { class: "hrow2" }, h("button", { type: "button", class: "hrowbtn", style: "display:flex;align-items:center;gap:8px", onclick: go }, h("span", { class: "zh", style: "color:var(--accent);font-family:var(--han)", "data-noi18n": "" }, icon), h("span", { style: "min-width:0;overflow:hidden;text-overflow:ellipsis" }, h("b", null, name), sub ? h("small", null, " · " + sub) : null), h("span", { class: "cnt", style: "margin-left:auto" }, String(n))), extra || null);
+}
+function renderMine() {
+  const box = $("#homeLists"); if (!box) return; box.replaceChildren();
+  if (!SK_READY) { box.append(h("div", { class: "note" }, "Loading sentences…")); return; }
+  const rows = [];
+  const hard = Object.entries(SRS).filter(([id, c]) => c.g === 1 && ITEMS.some(i => i.id === id)).sort((a, b) => a[1].due - b[1].due).map(x => x[0]);
+  if (hard.length) rows.push(listRow("难", T("Hard last time"), T("you rated them Hard"), hard.length, () => startList(hard, T("Hard last time"))));
+  const phrases = ITEMS.filter(i => i.source === "mandapp" || i.source === "manuell").sort((a, b) => b.added - a.added).map(i => i.id);
+  if (phrases.length) rows.push(listRow("我", T("My phrases"), T("scenes, word bank and your own"), phrases.length, () => startList(phrases, T("My phrases"))));
+  if (rows.length) box.append(h("div", { class: "card stack", style: "gap:4px" }, rows));
+  const sets = textSets(12);
+  if (sets.length) box.append(h("div", { class: "card stack", style: "gap:4px" }, h("span", { class: "lbl" }, "Your texts"),
+    sets.map(g => listRow("文", g.title, T(g.source === "gen" ? "generated" : "own"), g.items.length, () => startSet(g.set),
+      h("button", { class: "ib", type: "button", "aria-label": T("Delete {t}", { t: g.title }), onclick: async ev => { const b = ev.currentTarget; if (!b.dataset.arm) { b.dataset.arm = 1; b.textContent = "?"; return; } await deleteSet(g.set); renderMine(); } }, "✕")))));
+  renderTopicLists(box);
+  box.append(h("a", { class: "btn block", href: "#bibliotek", style: "text-decoration:none;text-align:center" }, T("Library: all phrases, import, Tatoeba")));
+  if (!box.querySelector(".hrowbtn, .hrow")) box.prepend(h("div", { class: "note" }, "Your own lists show up here: sentences you rated Hard, texts you wrote or generated, phrases from scenes and the word bank."));
+}
+function renderFree() {
+  const box = $("#freeSearch"); if (!box) return;
+  const q = h("input", { type: "search", placeholder: T("Search the native recordings, e.g. 银行"), "aria-label": T("Search the native recordings"), style: "flex:1;min-width:0" });
+  const hits = h("div", { class: "stack", style: "gap:4px" });
+  const run = () => { const v = q.value.trim(); hits.replaceChildren(); if (!v) return; const r = nativeItems().filter(i => i.zh.includes(v) && isSentence(i)).slice(0, 20); if (!r.length) { hits.append(h("div", { class: "note" }, T("No native sentences contain this yet"))); return; } r.forEach(it => hits.append(h("button", { type: "button", class: "hrowbtn", style: "text-align:left", onclick: () => freeItem(it) }, h("span", { class: "zh" }, it.zh), it.sv ? h("small", null, " · " + it.sv) : null))); };
+  q.oninput = () => { clearTimeout(q._t); q._t = setTimeout(run, 200); };
+  const rnd = h("button", { class: "btn", type: "button", onclick: () => { const P = sentencePool(); freeItem(P[Math.floor(Math.random() * P.length)]); } }, "Random native");
+  box.replaceChildren(h("span", { class: "lbl" }, T("Native recordings ({n})", { n: sentencePool().length })), h("div", { class: "row" }, q, rnd), hits);
+}
 async function renderHome() {
-  const card = $("#passCard"), lists = $("#homeLists"); if (!card) return;
+  const card = $("#passCard"); if (!card) return;
   if (!SK_READY || !ITEMS.length) { card.replaceChildren(h("div", { class: "pass" }, h("span", { class: "lbl" }, "Today's session"), h("h3", null, "Loading sentences…"))); return; }
   const P = await getDayPass(); const n = P.ids.length, d = P.done.filter(id => P.ids.includes(id)).length; const m = P.meta || {};
   const sizeSel = h("select", { "aria-label": T("Number of sentences in the session"), onchange: async e => { try { localStorage.setItem("pass-size", e.target.value); } catch { } await getDayPass(true); renderHome(); } }, [8, 12, 20].map(v => h("option", { value: v }, T.n("{n} sentence", "{n} sentences", v))));
@@ -1110,7 +1185,8 @@ async function renderHome() {
     h("div", { class: "pbar" }, h("i", { style: "width:" + (n ? Math.round(d / n * 100) : 0) + "%" })),
     h("button", { class: "go", type: "button", onclick: () => startDayPass(d >= n) }, goTxt),
     h("div", { class: "alt" }, h("button", { class: "vpill", type: "button", onclick: openVoiceSheet, style: "background:transparent;color:inherit;border-color:rgba(255,255,255,.4)" }, h("span", { class: "dot" }), h("span", { class: "voiceLbl" }, voiceLabel()), " ▾"), sizeSel)));
-  lists.replaceChildren();
+}
+function renderTopicLists(lists) {
   let hist = []; try { hist = (STATE.profile.todayHistory || []).slice(0, 3); } catch { }
   const topics = hist.map(x => [x, (x.words || []).reduce((a, w) => a + countWith(w), 0)]).filter(x => x[1] > 0);
   if (topics.length) lists.append(h("div", { class: "hlist" }, h("span", { class: "lbl" }, "From your topics"),
@@ -1119,7 +1195,7 @@ async function renderHome() {
   if (lw.length) lists.append(h("div", { class: "hlist" }, h("span", { class: "lbl" }, "Words you are learning"),
     lw.map(([w, c]) => { const e = typeof bestEntry === "function" ? bestEntry(w) : null; return h("a", { class: "hrow", href: "#ova?q=" + encodeURIComponent(w) }, h("span", null, h("span", { class: "zh" }, w), " ", h("small", null, e ? pinyinText(e.p) : "")), h("span", { class: "cnt" }, T.n("{n} sentence", "{n} sentences", c))); })));
 }
-window.SK_onVoice = () => { if (curView() === "skugga") renderHome(); };
+window.SK_onVoice = () => { if (curView() === "skugga") renderStart(); };
 function topicCount(words) { const ws = (words || []).filter(Boolean); return sentencePool().filter(i => ws.some(w => i.zh.includes(w) && i.zh !== w)).length; }
 async function syncPron() {
   const S = await computeStats(); if (!S.atts.length) return;
@@ -1396,12 +1472,12 @@ async function lsShow() {
 /* ---------- routing (driven by the main app) ---------- */
 function show(v, qs) {
   const q = qs ? new URLSearchParams(qs).get("q") : null; if (q && v === "ova") setTimeout(() => deepLink(q), 0);
-  if (v === "ova" && qs && new URLSearchParams(qs).get("fri")) { PASS.on = false; renderDots(); history.replaceState(null, "", "#ova"); $("#pickBox").open = true; }
+  if (v === "ova" && qs && new URLSearchParams(qs).get("fri")) { PASS.on = false; renderDots(); history.replaceState(null, "", "#ova"); openMore(); $("#pickBox").open = true; }
   if (v === "bibliotek") { renderLib(); if (!$("#tqList").childNodes.length) tqSearch(); }
   if (v === "tonpar") { renderTonpar(); const q = new URLSearchParams(location.hash.split("?")[1] || "").get("q"); if (/^[1-4][1-5]$/.test(q || "")) { tpSel = q; showPair(q).then(() => { const a = $("#tpArea"); if (a) a.scrollIntoView({ block: "start" }); }); } } if (v === "lyssna") lsShow(); else lsEl.pause(); if (v === "stat") renderStats(); if (v === "hor") nextListen();
-  if (v === "skugga") { renderHome(); if (window.Mandapp && Mandapp.shadowTexts) Mandapp.shadowTexts.render(); }
+  if (v === "skugga") renderStart();
   if (v === "ova") { renderDots(); requestAnimationFrame(() => drawMimic()); }
-  if (v !== "ova") stopPlayer();
+  if (v !== "ova") { stopPlayer(); closeMore(); }
 }
 // Stop all audio in the player: recording, loop mode and the A–B loop. Runs when you leave Practice or the app goes to the background.
 function stopPlayer() {
@@ -1414,7 +1490,7 @@ window.addEventListener("pagehide", stopPlayer);
 async function deepLink(q) {
   await READY; $("#sentQ").value = q;
   const w = ITEMS.find(i => i.zh === q && (i.audio || i.audioPath)); if (w && (!CUR || CUR.id !== w.id)) await selectItem(w.id);
-  PASS.on = false; renderDots(); $("#pickBox").open = true;
+  PASS.on = false; renderDots(); openMore(); $("#pickBox").open = true;
   showSentHits(q); history.replaceState(null, "", "#ova");
 }
 
@@ -1424,11 +1500,11 @@ let READY_RES; const READY = new Promise(r => READY_RES = r);
   let last = null; try { last = localStorage.getItem("studio-cur"); } catch { }
   const lastIt = last && ITEMS.find(i => i.id === last && (i.audio || i.audioPath));
   await selectItem(lastIt ? lastIt.id : (practiceItems()[0] || ITEMS[0] || {}).id);
-  seedSentences().then(n => { READY_RES(); if (curView() === "skugga") renderHome(); if (n) { toast(T("{n} sentences with native audio added", { n })); if (!CUR || !(CUR.audio || CUR.audioPath)) { const P = practiceItems(); if (P[0]) selectItem(P[0].id); } else renderItemSel(); } fillNative(); });
+  seedSentences().then(n => { READY_RES(); if (curView() === "skugga") renderStart(); if (n) { toast(T("{n} sentences with native audio added", { n })); if (!CUR || !(CUR.audio || CUR.audioPath)) { const P = practiceItems(); if (P[0]) selectItem(P[0].id); } else renderItemSel(); } fillNative(); });
   try { const t = localStorage.getItem("mandapp-to-studio"); if (t) { localStorage.removeItem("mandapp-to-studio"); importText(t); } } catch { }
   SRS = (await DB.get("kv", "srs")) || {};
   if (!window.isSecureContext) $("#recNote").textContent = T("The microphone requires https.");
-  renderVoiceSel(); SK_READY = true; if (curView() === "skugga") renderHome(); if (curView() === "ova") renderDots();
+  renderVoiceSel(); SK_READY = true; if (curView() === "skugga") renderStart(); if (curView() === "ova") renderDots();
 })();
 
 })();

@@ -243,3 +243,20 @@ I18N.add("zh", {
   "说 Shadow the dialogue": "说 跟读对话", "说 Shadow the phrases": "说 跟读句子", "说 Shadow the text": "说 跟读短文",
   "▶ reads aloud with Azure voices.": "▶ 用 Azure 声音朗读。", "▶ reads aloud with the device voice (add an Azure key in Settings for natural voices).": "▶ 用设备的语音朗读（在设置里加 Azure 密钥可以用更自然的声音）。"
 });
+// Shadow: Today / Mine / Free, the one-tap player and the Listen tab
+I18N.add("zh", {
+  "Today": "今天", "Mine": "我的", "Free": "自由", "Listen": "听力", "What to shadow": "跟读什么", "Hands-free": "免手动", "Repeat the loop by itself until you tap the button": "自动重复，直到你再点一下按钮",
+  "More": "更多", "Done": "完成", "The loop": "练习流程", "Play the voice before I speak": "我说之前先播放声音", "After I speak, play": "我说完后播放", "voice → me": "声音 → 我", "me": "我", "both at once": "同时播放", "nothing": "不播放",
+  "Hear the voice while I record (headphones)": "录音时听声音（戴耳机）", "▶ Both at once": "▶ 同时播放", "Curve": "曲线", "Exact syllables (116 MB model, downloaded once)": "精确音节（116 MB 模型，只下载一次）", "The voice for this sentence": "这句话的声音",
+  "Voice → me": "声音 → 我", "Native → me": "母语者 → 我", "▶ Me": "▶ 我", "Listen…": "听……", "Speak now": "现在说", "Recording… it stops when you go quiet": "录音中……你停下来就会结束", "Compare…": "对比……",
+  "Take {n}. Tap for another try, or rate it below.": "第 {n} 次。再点一下重新试，或在下面评分。", "Heard too little. Tap to try again.": "听到的声音太少。点一下再试。", "Heard nothing. Tap to try again.": "没听到声音。点一下再试。", "Stopped. Tap to try again.": "已停止。点一下再试。",
+  "Listen, then speak": "先听，再说", "Listening… tap to stop": "正在听……点一下停止", "Speak now… tap to stop": "现在说……点一下停止", "Recording… tap to stop": "录音中……点一下停止", "Playing back… tap to stop": "正在播放……点一下停止",
+  "Tap once: the voice plays, then a beep. Speak, and it stops by itself when you go quiet.": "点一下：先播放声音，然后响一声。开口说，你停下来录音就自动结束。",
+  "This phrase has no voice yet. Tap to record yourself, tap again to stop. Add a voice under ⋯.": "这句话还没有声音。点一下录自己的声音，再点一下停止。可以在 ⋯ 里添加声音。",
+  "Tap once in the player: the voice plays, a beep, you speak, and it stops when you go quiet. Then you hear the voice and yourself.": "在播放器里点一下：先播放声音，响一声后你说，你停下来就结束。然后会播放原声和你的录音。",
+  "Hard last time": "上次觉得难的", "you rated them Hard": "你评为“难”的", "My phrases": "我的句子", "scenes, word bank and your own": "场景、词库和你自己的", "Your texts": "你的文本", "Library: all phrases, import, Tatoeba": "素材库：所有句子、导入、Tatoeba",
+  "Your own lists show up here: sentences you rated Hard, texts you wrote or generated, phrases from scenes and the word bank.": "你自己的列表会显示在这里：评为“难”的句子、你写的或生成的文本、场景和词库里的句子。",
+  "Search the native recordings, e.g. 银行": "搜索母语者录音，例如 银行", "Search the native recordings": "搜索母语者录音", "No native sentences contain this yet": "还没有包含这个词的母语者句子", "Random native": "随机母语者句子", "Native recordings ({n})": "母语者录音（{n}）",
+  "Any text, read by the Azure voice": "任何文本，由 Azure 语音朗读", "Speed {r}×, tap to change": "速度 {r}×，点一下更改",
+  "Hear sentences at your level, read later. Hard ones can go to Shadow.": "听适合你水平的句子，之后再看文字。难的可以拿去跟读。", "Your recordings and ear training results": "你的录音和听力训练结果", "‹ Listen": "‹ 听力"
+});
