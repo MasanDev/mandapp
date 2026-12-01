@@ -215,6 +215,7 @@ function renderItem() {
   $("#recBtn").disabled = false; $("#playNative").disabled = !CUR.audio && !devOnly; $("#contBtn").disabled = !CUR.audio && !devOnly;
   if (!CONT.on && !REC.on) setMain("idle");
   $("#recNote").textContent = T(CUR.audio || devOnly ? "Tap once: the voice plays, then a beep. Speak, and it stops by itself when you go quiet." : "This phrase has no voice yet. Tap to record yourself, tap again to stop. Add a voice under ⋯.");
+  TXT_PEEK = false; applyText();
   renderHistory(); renderRelated();
 }
 function playModel() {
@@ -324,7 +325,7 @@ async function addTake(blob, x) {
   if (!pt) return null;
   const take = { blob, x, pt, url: URL.createObjectURL(blob), t: Date.now(), n: (TAKES.length ? TAKES[TAKES.length - 1].n : 0) + 1 };
   TAKES.push(take); if (TAKES.length > 6) { const old = TAKES.shift(); URL.revokeObjectURL(old.url); }
-  TAKE_SEL = TAKES.length - 1; $("#result").replaceChildren(); renderTakes(); drawMimic();
+  TAKE_SEL = TAKES.length - 1; $("#result").replaceChildren(); renderTakes(); drawMimic(); applyText();
   if (SYL.on) runSeg(take.pt, x);
   const att = { id: uid(), itemId: CUR.id, zh: CUR.zh, t: take.t, audio: blob };
   take.attId = att.id; DB.put("attempts", att).then(() => { pruneAttempts(CUR.id); renderHistory(); });
@@ -976,6 +977,112 @@ async function pairQuiz(keys, only) {
 }
 $("#tpMix").onclick = async () => { const tp = await tonparData(); pairQuiz(Object.keys(tp)); };
 
+/* ---------- Many voices: tone pairs inside native sentences ----------
+   High-variability training: two-syllable words heard inside real sentences from hundreds of speakers (ST-CMDS, AISHELL-3,
+   Tatoeba). The word is blanked in the text, you choose the tones you hear (after sandhi). A word is only used when the
+   corpus pinyin agrees with CC-CEDICT, so machine-made pinyin errors are left out. Each heard pair has a box 0–4:
+   a miss puts it in box 0, a hit moves it up, and low boxes are picked more often (weak pairs come back sooner). */
+let TV_POOL = null;
+const TV_W = [8, 4, 2, 1, 0.5];
+async function tvStats() { return (await DB.get("kv", "tvoice")) || { pairs: {}, conf: {} }; }
+async function tvPool() {
+  if (TV_POOL) return TV_POOL;
+  await READY; if (typeof loadDict === "function" && !(typeof DICT !== "undefined" && DICT.ready)) { try { await loadDict(); } catch { } }
+  const out = []; const ok = typeof segment === "function" && typeof lookup === "function";
+  if (!ok) return (TV_POOL = out);
+  for (const it of ITEMS) {
+    if (!isNative(it) || !it.pinyin || !isSentence(it)) continue;
+    const chars = [...it.zh].filter(c => /[\u3400-\u9fff]/.test(c)); const sy = MA.parsePinyin(it.pinyin);
+    if (sy.length !== chars.length) continue;
+    const spoken = MA.sandhi(sy, it.zh).tones; let k = 0;
+    for (const p of segment(it.zh)) {
+      const n = [...p.t].filter(c => /[\u3400-\u9fff]/.test(c)).length;
+      if (p.w && n === 2 && !/[一不]/.test(p.t) && [1, 2, 3, 4].includes(spoken[k])) {
+        const a = sy[k], b = sy[k + 1];
+        const fits = lookup(p.t).some(e => { const r = MA.parsePinyin(e.p); return r.length === 2 && r[0].syl === a.syl && r[1].syl === b.syl && ((r[0].tone === a.tone && r[1].tone === b.tone) || (r[0].tone === 3 && r[1].tone === 3 && a.tone === 2 && b.tone === 3)); });
+        if (fits) out.push({ id: it.id, pos: k, word: p.t, key: "" + spoken[k] + spoken[k + 1], written: "" + a.tone + b.tone, who: it.speaker || it.credit || "?" });
+      }
+      k += n;
+    }
+  }
+  return (TV_POOL = out);
+}
+function tvPick(pool, st, n) {
+  const byKey = {}; for (const c of pool) (byKey[c.key] = byKey[c.key] || []).push(c);
+  const keys = Object.keys(byKey); const used = new Set(); const who = new Set(); const round = [];
+  const w = k => { const b = st.pairs[k] ? st.pairs[k].box : 1; return TV_W[Math.max(0, Math.min(4, b))] * (/2/.test(k) && /3/.test(k) || k === "33" ? 1.5 : 1); };
+  for (let tries = 0; round.length < n && tries < n * 30; tries++) {
+    let r = Math.random() * keys.reduce((a, k) => a + w(k), 0), key = keys[0];
+    for (const k of keys) { r -= w(k); if (r <= 0) { key = k; break; } }
+    const list = byKey[key].filter(c => !used.has(c.id + ":" + c.pos)); if (!list.length) continue;
+    const fresh = list.filter(c => !who.has(c.who)); const c = (fresh.length ? fresh : list)[Math.floor(Math.random() * (fresh.length ? fresh : list).length)];
+    used.add(c.id + ":" + c.pos); who.add(c.who); round.push(c);
+  }
+  return round;
+}
+const tvAudio = new Audio(); let tvUrl = null;
+async function tvPlay(it) {
+  if (!it.audio) await ensureAudio(it); if (!it.audio) { await speak(it.zh); return; }
+  if (tvUrl) URL.revokeObjectURL(tvUrl); tvUrl = URL.createObjectURL(it.audio); tvAudio.src = tvUrl;
+  return new Promise(res => { tvAudio.onended = res; tvAudio.onerror = res; tvAudio.play().catch(res); });
+}
+async function voicesQuiz(only) {
+  const area = $("#tpArea"); area.replaceChildren(h("div", { class: "note" }, T("Finding sentences with many voices…")));
+  const pool = await tvPool(); const st = await tvStats();
+  if (pool.length < 10) { area.replaceChildren(h("div", { class: "banner" }, T("Not enough native sentences are loaded yet. Open Shadow once, then try again."))); return; }
+  const round = only || tvPick(pool, st, ROUND);
+  const voices = new Set(pool.map(c => c.who)).size;
+  let i = 0, right = 0; const missed = [];
+  const summary = () => {
+    area.replaceChildren();
+    area.append(h("div", { class: "card stack" }, h("b", null, only ? T("Missed words") : T("Many voices")),
+      h("div", { style: "font-size:1.6rem;font-weight:700" }, T("{a} of {b} correct", { a: right, b: i })),
+      missed.length ? h("div", { class: "lbl" }, "Missed") : h("div", { class: "ok" }, i ? T("All correct!") : ""),
+      ...missed.map(c => { const it = ITEMS.find(x => x.id === c.id); return h("div", { class: "item" }, h("div", { style: "min-width:0;flex:1" }, h("span", { class: "zh" }, c.word), " ", pairIcon(c.key), h("div", { class: "note", lang: "zh-CN" }, it ? it.zh : "")), it ? h("button", { class: "chip", "aria-label": "Listen", onclick: () => tvPlay(it) }, "▶") : null); }),
+      h("div", { class: "row", style: "flex-wrap:wrap" },
+        missed.length ? h("button", { class: "btn primary", onclick: () => voicesQuiz(missed.slice()) }, "Practise the missed words") : null,
+        h("button", { class: missed.length ? "btn" : "btn primary", onclick: () => voicesQuiz() }, "New round"),
+        h("button", { class: "btn", onclick: () => { area.replaceChildren(); renderTonpar(); } }, "Back to tone pairs"))));
+    area.scrollIntoView({ block: "start" });
+  };
+  const next = () => {
+    if (i >= round.length) return summary();
+    const c = round[i]; const it = ITEMS.find(x => x.id === c.id); if (!it) { i++; return next(); }
+    area.replaceChildren(); const pick = [0, 0];
+    area.append(h("div", { class: "row", style: "justify-content:space-between" }, h("b", null, T("Many voices")), h("span", { class: "note mono" }, T("Word {a} of {b}", { a: i + 1, b: round.length }) + (i ? " · " + T("{a} correct", { a: right }) : ""))));
+    area.append(h("div", { class: "bar" }, h("i", { style: "width:" + Math.round(i / round.length * 100) + "%" })));
+    if (!i) area.append(h("div", { class: "note" }, T("A real sentence from one of {n} native speakers. The word with the gap has two syllables: choose the tones you hear, as they are said in the sentence.", { n: voices })));
+    let k = 0; const line = h("div", { class: "lszh", lang: "zh-CN", style: "text-align:center" });
+    for (const ch of it.zh) { if (/[\u3400-\u9fff]/.test(ch)) { line.append(k === c.pos || k === c.pos + 1 ? h("span", { class: "gapc" }, "＿") : ch); k++; } else line.append(ch); }
+    area.append(line, h("button", { class: "btn primary block", onclick: () => tvPlay(it) }, "▶ Listen again"));
+    const rows = [0, 1].map(j => { const r = h("div", { class: "toneopts" }); [1, 2, 3, 4, 5].forEach(t => { if (j === 0 && t === 5) { r.append(h("span")); return; } r.append(h("button", { "aria-label": T("Tone {n}", { n: t === 5 ? 0 : t }), onclick: ev => { pick[j] = t; [...r.children].forEach(b => b.classList && b.classList.toggle("sel", b === ev.currentTarget)); } }, toneFace(t))); }); return r; });
+    area.append(h("label", { class: "lbl" }, "First syllable"), rows[0], h("label", { class: "lbl" }, "Second syllable"), rows[1]);
+    const chk = h("button", { class: "btn block" }, "Check");
+    chk.onclick = async () => {
+      if (!pick[0] || !pick[1]) { toast(T("Choose both tones")); return; }
+      Mandapp.activity.record("tonepairs");
+      const ans = [+c.key[0], +c.key[1]]; const ok = pick[0] === ans[0] && pick[1] === ans[1]; i++; if (ok) right++; else missed.push(c);
+      rows.forEach((r, j) => [...r.children].forEach((b, idx) => { if (!b.classList) return; const t = idx + 1; b.classList.remove("sel"); if (t === ans[j]) b.classList.add("right"); else if (t === pick[j]) b.classList.add("wrong"); }));
+      const S = await tvStats(); const o = S.pairs[c.key] = S.pairs[c.key] || { n: 0, ok: 0, box: 1 }; o.n++; o.t = Date.now();
+      if (ok) { o.ok++; o.box = Math.min(4, o.box + 1); } else { o.box = 0; const cf = pairLabel(c.key) + "→" + pick[0] + "+" + (pick[1] === 5 ? 0 : pick[1]); S.conf[cf] = (S.conf[cf] || 0) + 1; }
+      await DB.put("kv", S, "tvoice");
+      const sy = MA.parsePinyin(it.pinyin); const sp = MA.sandhi(sy, it.zh).tones;
+      line.replaceChildren(it.zh);
+      area.append(h("div", { class: "card stack", style: "gap:4px" }, h("div", { class: ok ? "ok" : "bad" }, ok ? T("Correct!") : T("It was {w}.", { w: pairLabel(c.key) }), " ", pairIcon(c.key)),
+        h("div", null, h("span", { class: "zh", style: "font-size:1.4rem" }, c.word), " ", pyNode(sy.slice(c.pos, c.pos + 2), sp.slice(c.pos, c.pos + 2))),
+        c.written !== c.key ? h("div", { class: "note" }, T("Written {a}, said {b} (tone sandhi).", { a: pairLabel(c.written), b: pairLabel(c.key) })) : null,
+        h("div", { class: "note mono" }, pyNode(sy, sp)), it.sv ? h("div", { class: "note" }, it.sv) : null,
+        h("div", { class: "note" }, it.voice ? vLabel(it.voice) : it.credit || "")));
+      const last = i >= round.length;
+      chk.replaceWith(h("div", { class: "row" }, h("button", { class: "btn primary", onclick: next }, last ? "See result" : "Next"), last ? null : h("button", { class: "btn", onclick: summary }, "Finish")));
+    };
+    area.append(chk);
+    setTimeout(() => tvPlay(it), 150);
+  };
+  next();
+}
+$("#tpVoices").onclick = () => voicesQuiz();
+
 /* ---------- Tatoeba ---------- */
 let TQ = null;
 async function tatoebaPack() { if (TQ) return TQ; try { const r = await fetch("audio/tatoeba.json"); TQ = r.ok ? await r.json() : []; } catch { TQ = []; } return TQ; }
@@ -1033,6 +1140,27 @@ $("#sentQ").addEventListener("input", () => { clearTimeout(window._sq); window._
 $("#voiceBtn").onclick = openVoiceSheet;
 function setSpeed(r) { if (!["1", "0.75", "0.5"].includes(String(r))) r = "1"; $("#speed").value = String(r); audioEl.playbackRate = +r; try { localStorage.setItem("studio-speed", r); } catch { } const sc = $("#speedChip"); if (sc) { sc.textContent = r + "×"; sc.classList.toggle("on", r !== "1"); sc.setAttribute("aria-label", T("Speed {r}×, tap to change", { r })); } }
 $("#speedChip").onclick = () => { const order = ["1", "0.75", "0.5"]; setSpeed(order[(order.indexOf($("#speed").value) + 1) % 3]); };
+/* ---------- how much text the player shows (staged shadowing) ----------
+   steps: hidden until your first take, then characters + meaning, pinyin after the second take. Tap the sentence to peek.
+   Default: pinyin off from HSK 3 (characters + meaning), everything below. */
+const TXT_MODES = [["steps", "Text: step by step"], ["hide", "Text: hidden"], ["zh", "Text: characters"], ["zhsv", "Text: characters + meaning"], ["all", "Text: everything"]];
+let TXT = null, TXT_PEEK = false;
+function txtMode() {
+  if (TXT) return TXT;
+  try { const v = localStorage.getItem("shadow-text"); if (TXT_MODES.some(m => m[0] === v)) return (TXT = v); } catch { }
+  let band = 4; try { band = window.Mandapp && Mandapp.level ? Mandapp.level.get().band : 4; } catch { }
+  return band >= 3 ? "zhsv" : "all";
+}
+function applyText() {
+  const card = document.querySelector("#v-ova .sentcard"); if (!card) return;
+  const m = txtMode(); const n = TAKES.length;
+  const eff = TXT_PEEK || !CUR ? "all" : m === "steps" ? (n === 0 ? "hide" : n === 1 ? "zhsv" : "all") : m;
+  card.dataset.txt = eff;
+  const c = $("#txtChip"); if (c) { const lbl = (TXT_MODES.find(x => x[0] === m) || TXT_MODES[4])[1]; c.textContent = T(lbl); c.classList.toggle("on", m !== "all"); c.setAttribute("aria-label", T("{m}, tap to change", { m: T(lbl) })); }
+}
+function setTxt(m) { TXT = m; TXT_PEEK = false; try { localStorage.setItem("shadow-text", m); } catch { } applyText(); }
+$("#txtChip").onclick = () => { const i = TXT_MODES.findIndex(x => x[0] === txtMode()); setTxt(TXT_MODES[(i + 1) % TXT_MODES.length][0]); };
+document.querySelector("#v-ova .sentcard").addEventListener("click", () => { if (!CUR) return; TXT_PEEK = !TXT_PEEK; applyText(); });
 { let r = "1"; try { r = localStorage.getItem("studio-speed") || "1"; } catch { } setSpeed(r); };
 $("#randSent").onclick = () => { const S = practiceItems().filter(isSentence); if (S.length) selectItem(S[Math.floor(Math.random() * S.length)].id); };
 async function renderRelated() {
@@ -1316,8 +1444,10 @@ $("#fromBank").onclick = () => exportToStudio();
 const lsEl = new Audio(); lsEl.preload = "auto"; let lsUrl = null;
 const LS_GRADES = [[1, "Nothing", "almost nothing"], [2, "Parts", "a few words"], [3, "Most", "the main point"], [4, "All", "every word"]];
 const LS_LEN = { mid: [8, 11, "8–11 characters"], long: [12, 99, "12+ characters"], mix: [8, 99, "Mixed"] };
-const LS = { srs: null, ids: [], i: 0, grades: {}, revealed: false, pick: 0, plays: 0, len: "long", speed: "1", started: false, src: "gen", busy: false };
-try { LS.len = localStorage.getItem("ls-len") || "long"; if (!LS_LEN[LS.len]) LS.len = "long"; LS.speed = localStorage.getItem("ls-speed") || "1"; LS.src = localStorage.getItem("ls-src") === "native" ? "native" : "gen"; } catch { }
+const LS = { srs: null, ids: [], i: 0, grades: {}, revealed: false, pick: 0, plays: 0, len: "long", speed: "1", started: false, src: "gen", busy: false, mode: "rate", dict: {} };
+try { LS.len = localStorage.getItem("ls-len") || "long"; if (!LS_LEN[LS.len]) LS.len = "long"; LS.speed = localStorage.getItem("ls-speed") || "1"; LS.src = localStorage.getItem("ls-src") === "native" ? "native" : "gen"; LS.mode = localStorage.getItem("ls-mode") === "dict" ? "dict" : "rate"; } catch { }
+// Dictation: the share of syllables right (characters or pinyin) suggests the grade; the learner can change it.
+const dictGrade = sc => sc >= 0.95 ? 4 : sc >= 0.7 ? 3 : sc >= 0.35 ? 2 : 1;
 const hasClaude = () => typeof apiKey === "function" && !!apiKey();
 const lsGen = () => LS.src === "gen" && hasClaude();
 const hanCount = s => [...s].filter(c => /[㐀-鿿]/.test(c)).length;
@@ -1404,6 +1534,11 @@ function lsIntro() {
     LS.src === "gen" && !hasClaude() ? h("div", { class: "banner" }, "Sentences for your level need an Anthropic API key (Settings, 我). Until then native recordings are used.") : null,
     gen && window.Mandapp && Mandapp.difficulty ? Mandapp.difficulty.picker("listen", () => lsIntro()) : null,
     gen ? h("div", { class: "note" }, V && V.on() ? T("Claude writes new sentences from words you know and are learning; Azure voices read them (several voices).") : T("Claude writes new sentences from words you know and are learning. Add an Azure key under 我 for natural voices; until then the device voice reads them.")) : null,
+    h("div", { class: "lbl" }, "How you answer"),
+    h("div", { class: "segctl two", role: "group", "aria-label": T("How you answer") },
+      h("button", { type: "button", class: "chip" + (LS.mode === "rate" ? " on" : ""), onclick: () => { LS.mode = "rate"; try { localStorage.setItem("ls-mode", "rate"); } catch { } lsIntro(); } }, "Rate how much I caught"),
+      h("button", { type: "button", class: "chip" + (LS.mode === "dict" ? " on" : ""), onclick: () => { LS.mode = "dict"; try { localStorage.setItem("ls-mode", "dict"); } catch { } lsIntro(); } }, "Type what I hear (dictation)")),
+    LS.mode === "dict" ? h("div", { class: "note" }, "Type the sentence in characters or in pinyin with tone numbers (ni3 hao3). The app compares it syllable by syllable and shows tone errors, same-sound characters and missed words.") : null,
     h("div", { class: "lbl" }, "Sentence length"),
     h("div", { class: "lslen", role: "group", "aria-label": "Sentence length" }, Object.entries(LS_LEN).map(([k, v]) => h("button", { type: "button", class: "chip" + (LS.len === k ? " on" : ""), onclick: () => { LS.len = k; try { localStorage.setItem("ls-len", k); } catch { } lsIntro(); } }, gen ? (k === "mid" ? T("8–12 characters") : k === "long" ? T("14–28 characters") : T(v[2])) : v[2]))),
     h("div", { class: "note" }, (gen ? "" : T("{n} sentences with native audio fit the length and voice filter", { n: lsPool().length }) + " · ") + (heard ? T("{n} heard so far", { n: heard }) : "") + (due ? " · " + T("{n} to review today", { n: due }) : "")),
@@ -1420,7 +1555,7 @@ async function lsStart() {
     LS.busy = false; if (curView() !== "lyssna") return;
   } else ids = await lsBuild();
   if (!ids.length) { toast(T("No sentences fit the voice filter and length")); return; }
-  Object.assign(LS, { ids, i: 0, grades: {}, started: true, trErr: null });
+  Object.assign(LS, { ids, i: 0, grades: {}, dict: {}, started: true, trErr: null });
   lsTranslate(ids); lsShowItem();
 }
 function lsShowItem() {
@@ -1432,11 +1567,40 @@ function lsShowItem() {
       h("button", { class: "lsplay", id: "lsPlayBtn", type: "button", "aria-label": "Play", onclick: lsPlay }, "▶"),
       h("div", { class: "note", id: "lsPlays" }, "The text is hidden. Listen as many times as you like."))),
     h("div", { class: "segctl", id: "lsSpeed", role: "group", "aria-label": "Speed" }, [["1", "1×"], ["0.75", "0.75×"], ["0.5", "0.5×"]].map(([r, t]) => h("button", { type: "button", class: "chip", "data-r": r, onclick: () => lsSetSpeed(r) }, t))),
-    h("div", { class: "lbl", id: "lsQ" }, "How much did you catch?"),
-    h("div", { class: "rate4", id: "lsRate", role: "group", "aria-label": "How much did you catch?" }, LS_GRADES.map(([g, t, s]) => h("button", { type: "button", class: "g" + g, "data-g": g, onclick: () => lsGrade(g) }, t, h("small", null, s)))),
+    LS.mode === "dict" ? lsDictBox(it) : null,
+    h("div", { class: "lbl", id: "lsQ", hidden: LS.mode === "dict" }, "How much did you catch?"),
+    h("div", { class: "rate4", id: "lsRate", role: "group", "aria-label": "How much did you catch?", hidden: LS.mode === "dict" }, LS_GRADES.map(([g, t, s]) => h("button", { type: "button", class: "g" + g, "data-g": g, onclick: () => lsGrade(g) }, t, h("small", null, s)))),
     h("div", { id: "lsReveal", class: "stack" }));
   lsSetSpeed(LS.speed);
   setTimeout(() => { if (curView() === "lyssna" && lsCur() === it && !LS.plays) lsPlay(); }, 250);
+}
+function lsDictBox(it) {
+  const ta = h("textarea", { id: "lsDictIn", rows: 2, lang: "zh-CN", autocomplete: "off", autocapitalize: "off", spellcheck: "false", placeholder: T("Type what you hear: characters or pinyin (wo3 xiang3…)"), style: "font-size:1.15rem" });
+  const go = () => {
+    const res = Answer.sentence({ zh: it.zh, pinyin: it.pinyin }, ta.value);
+    LS.dict[it.id] = { res, typed: ta.value };
+    try { Store.appendLog({ k: "dict", h: it.zh, sc: Math.round(res.score * 100), tone: res.tone, miss: res.miss, t: Date.now() }); } catch { }
+    box.hidden = true; $("#lsQ").hidden = false; $("#lsRate").hidden = false;
+    lsGrade(dictGrade(res.score));
+  };
+  ta.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); go(); } });
+  const box = h("div", { class: "stack", id: "lsDict" }, h("div", { class: "lbl" }, "Dictation"), ta,
+    h("div", { class: "row" }, h("button", { class: "btn primary", type: "button", style: "flex:1", onclick: go }, "Check"), h("button", { class: "btn", type: "button", onclick: () => { ta.value = ""; go(); } }, "I can't, show me")));
+  return box;
+}
+// The sentence coloured syllable by syllable after a dictation, and a one-line summary
+function lsDictResult(d) {
+  const r = d.res; const line = h("div", { class: "dictline", lang: "zh-CN" });
+  for (const c of r.cells) line.append(h("span", { class: "dc " + c.cls, title: c.py ? MA.marked(c.py.syl, c.py.tone) : "" }, h("b", null, c.c), h("small", { class: c.py ? "t" + c.py.tone : "" }, c.py ? MA.marked(c.py.syl, c.py.tone) : "")));
+  const parts = [T("{a} of {b} syllables right", { a: r.ok + r.sound, b: r.n })];
+  if (r.tone) parts.push(T.n("{n} tone error", "{n} tone errors", r.tone));
+  if (r.sound) parts.push(T.n("{n} same-sound character", "{n} same-sound characters", r.sound));
+  if (r.miss) parts.push(T.n("{n} missed", "{n} missed", r.miss));
+  if (r.extra) parts.push(T.n("{n} extra", "{n} extra", r.extra));
+  return h("div", { class: "card stack", style: "gap:6px" }, h("div", { class: "lbl" }, T("Your dictation: {p} %", { p: Math.round(r.score * 100) })), line,
+    h("div", { class: "note" }, parts.join(" · ") + (r.toneless ? " · " + T("no tones typed, so tones were not checked") : "")),
+    d.typed.trim() ? h("div", { class: "note", "data-noi18n": "" }, T("You typed:") + " " + d.typed.trim()) : null,
+    h("div", { class: "dictkey note" }, h("span", { class: "dc ok" }, T("right")), " ", h("span", { class: "dc tone" }, T("wrong tone")), " ", h("span", { class: "dc sound" }, T("same sound, other character")), " ", h("span", { class: "dc miss" }, T("missed"))));
 }
 function lsGrade(g) {
   LS.pick = g; document.querySelectorAll("#lsRate button").forEach(b => b.classList.toggle("sel", +b.dataset.g === g));
@@ -1468,6 +1632,7 @@ async function lsReveal() {
       h("button", { class: "chip", type: "button", id: "lsPlayBtn2", onclick: lsPlay }, "▶ Listen again"),
       h("button", { class: "chip", type: "button", onclick: () => lsToShadow([it.id], T("From Listen")) }, "说 Shadow it")),
     h("div", { class: "note" }, isTts(it) ? (it.audio && it.ttsVoice && window.Mandapp && Mandapp.voice ? T("Azure voice: {v}", { v: Mandapp.voice.name(it.ttsVoice) }) : T("Device voice")) : (it.voice ? vLabel(it.voice) : ""), it.credit && !it.voice && !isTts(it) ? it.credit : "")), gloss);
+  if (LS.dict[it.id]) { $("#lsQ").textContent = T("Suggested from your dictation. Change it if it feels wrong."); card.after(lsDictResult(LS.dict[it.id])); }
   $("#lsReveal").replaceChildren(h("button", { class: "btn primary block", type: "button", onclick: lsNext }, LS.i + 1 < LS.ids.length ? T("Next ›") : T("Done")));
 }
 async function lsNext() {
@@ -1493,6 +1658,7 @@ function lsSummary() {
   const hard = LS.ids.filter(id => LS.grades[id] && LS.grades[id] <= 2);
   area.append(h("div", { class: "done card" }, h("b", null, "The round is done"),
     h("div", { class: "tiles", style: "grid-template-columns:repeat(4,1fr)" }, LS_GRADES.map(([g, t]) => h("div", { class: "tile" }, h("b", null, cnt(g)), T(t)))),
+    (() => { const ds = Object.values(LS.dict).map(d => d.res); if (!ds.length) return null; const n = ds.reduce((a, r) => a + r.n, 0); const ok = ds.reduce((a, r) => a + r.ok + r.sound, 0); const tone = ds.reduce((a, r) => a + r.tone, 0); return h("div", { class: "note" }, T("Dictation: {a} of {b} syllables right ({p} %), {t} tone errors", { a: ok, b: n, p: n ? Math.round(ok / n * 100) : 0, t: tone })); })(),
     h("div", { class: "stack" },
       hard.length ? h("button", { class: "btn primary block", type: "button", onclick: () => lsToShadow(hard, T("Hard ones from Listen")) }, T("Shadow the {n} hard ones", { n: hard.length })) : null,
       h("button", { class: hard.length ? "btn block" : "btn primary block", type: "button", onclick: lsStart }, "New round"),

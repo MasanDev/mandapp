@@ -103,6 +103,10 @@ body.infoopen{overflow:hidden}
     pyin: "Mauch, M., & Dixon, S. (2014). pYIN: A fundamental frequency estimator using probabilistic threshold distributions. Proceedings of ICASSP 2014, 659–663.",
     chao: "Chao, Y. R. (1930). A system of tone-letters. Le Maître Phonétique, 45, 24–27.",
     mertens: "Mertens, P. (2004). The Prosogram: Semi-automatic transcription of prosody based on a tonal perception model. Proceedings of Speech Prosody 2004, 549–552.",
+    webb09: "Webb, S. (2009). The effects of receptive and productive learning of word pairs on vocabulary knowledge. RELC Journal, 40(3), 360–376.",
+    dong19: "Dong, H., Clayards, M., Brown, H., & Wonnacott, E. (2019). The effects of high versus low talker variability and individual aptitude on phonetic training of Mandarin lexical tones. PeerJ, 7, e7191.",
+    zou22: "Zou, T., Caspers, J., & Chen, Y. (2022). Perception and production of Mandarin tones by Dutch learners: Tone 2 and Tone 3 are the most persistent confusion. Frontiers in Psychology, 13, 891756.",
+    guan11: "Guan, C. Q., Liu, Y., Chan, D. H. L., Ye, F., & Perfetti, C. A. (2011). Writing strengthens orthography and alphabetic-coding strengthens phonology in learning to read Chinese. Journal of Educational Psychology, 103(3), 509–522.",
     lextale: "Lemhöfer, K., & Broersma, M. (2012). Introducing LexTALE: A quick and valid Lexical Test for Advanced Learners of English. Behavior Research Methods, 44(2), 325–343."
   };
 
@@ -110,14 +114,14 @@ body.infoopen{overflow:hidden}
     en: {
       title: "Shadowing",
       what: "You listen to a sentence spoken by a native speaker (or a natural Azure voice for your own and generated texts) and say it again at the same time or right after, copying the rhythm, tones and melody as closely as you can. Your recording is drawn as a pitch curve next to the model's, and you rate yourself.",
-      how: ["Listen once or twice without speaking. Look at the characters and pinyin if you need them.", "Speak along with the recording (true shadowing) or right after it (echo). Copy the whole melody, not single words.", "Record yourself and compare your pitch curve with the native one. Look for the tones that go the wrong way.", "Rate yourself honestly. Sentences you find hard come back sooner in the daily session.", "One tap on the big button runs a whole try: the voice, a beep, you speak, it stops when you go quiet, then you hear the voice and yourself. Hands-free repeats this until you tap again."],
+      how: ["Listen once or twice without speaking. Look at the characters and pinyin if you need them.", "Speak along with the recording (true shadowing) or right after it (echo). Copy the whole melody, not single words.", "Record yourself and compare your pitch curve with the native one. Look for the tones that go the wrong way.", "Rate yourself honestly. Sentences you find hard come back sooner in the daily session.", "One tap on the big button runs a whole try: the voice, a beep, you speak, it stops when you go quiet, then you hear the voice and yourself. Hands-free repeats this until you tap again.", "The Text chip sets how much text you see. “Step by step” hides it until your first try, then shows characters and meaning, and pinyin after the second try. From HSK 3 pinyin is off by default. Tap the sentence to peek."],
       why: "Shadowing makes you process speech at native speed, so recognising sounds becomes faster and more automatic, and it links what you hear to what you say. Seeing your pitch next to the model's makes tone errors visible that are hard to hear in your own voice.",
       more: ["Reading the pitch curve", "Pitch is measured with pYIN, gaps over voiceless sounds (sh, c, p) are filled in, and each voice is put on its own 1–5 scale (Chao's tone numbers: 5 = top of that voice's range, 1 = bottom), so a low male voice and your voice can be compared. “Shape” shows one simplified curve per syllable; “Curve” shows the whole curve, stretched syllable by syllable onto the native timing (faint parts are filled in); “Overlay” puts your curve on top of the native one on the native timeline, lined up sound by sound with DTW, and shades the gap between them so you see at once where you go higher, lower, earlier or later. Only the model voice and you are drawn: natural speech rarely matches textbook tone shapes, so the model to copy is the native curve. While audio plays, a vertical line moves over the curve in step with it (white for the model voice, blue for you), at any speed. Tick “Syllables” for exact syllable boundaries from a model in the browser; otherwise they are estimated."]
     },
     zh: {
       title: "跟读（影子跟读）",
       what: "听一句母语者的录音（自己的文本和生成的文本由 Azure 自然语音朗读），同时或紧接着把它说出来，尽量模仿节奏、声调和语调。你的录音会画成音高曲线，和原声的曲线放在一起，然后你给自己打分。",
-      how: ["先只听一两遍，不说话。需要的话看汉字和拼音。", "跟着录音一起说（影子跟读），或者在它后面马上说（回声跟读）。模仿整句的语调，而不是一个个字。", "录下自己，把你的音高曲线和母语者的比较，找出方向不对的声调。", "诚实地给自己打分。难的句子会更早回到每天的练习里。", "点一下大按钮就完成一次练习：先播放声音，响一声后你开口说，你停下来录音就自动结束，然后播放声音和你的录音。打开“免手动”会一直重复，直到你再点一下。"],
+      how: ["先只听一两遍，不说话。需要的话看汉字和拼音。", "跟着录音一起说（影子跟读），或者在它后面马上说（回声跟读）。模仿整句的语调，而不是一个个字。", "录下自己，把你的音高曲线和母语者的比较，找出方向不对的声调。", "诚实地给自己打分。难的句子会更早回到每天的练习里。", "点一下大按钮就完成一次练习：先播放声音，响一声后你开口说，你停下来录音就自动结束，然后播放声音和你的录音。打开“免手动”会一直重复，直到你再点一下。", "“文字”按钮决定显示多少文字。“逐步”在第一次跟读前隐藏文字，之后显示汉字和意思，第二次之后再显示拼音。HSK 3 以上默认不显示拼音。点一下句子可以临时查看。"],
       why: "跟读让你用母语者的语速处理语音，辨音会变得更快、更自动化，同时把听到的和说出的联系起来。把自己的音高和原声放在一起看，能看到自己耳朵很难听出的声调错误。",
       more: ["怎么看音高曲线", "音高用 pYIN 测量，清辅音（sh、c、p）处的空缺会被补上，每个声音按自己的音域换算成 1–5 度（赵元任的五度标记：5 = 该声音的最高处，1 = 最低处），所以低沉的男声和你的声音也能比较。“形状”为每个音节画一条简化曲线；“曲线”显示完整曲线，按音节对齐到母语者的节奏（浅色部分是补上的）；“叠加”把你的曲线叠在母语者的曲线上，按母语者的时间轴用 DTW 逐音对齐，并把两者之间的差距用阴影标出，一眼就能看出你哪里偏高、偏低、偏早或偏晚。图上只有原声和你：自然语流很少和教科书的声调形状一致，所以要模仿的是母语者的曲线。播放时有一条竖线随声音在曲线上移动（白色是原声，蓝色是你），任何速度都同步。勾选“音节”会用浏览器里的模型得到准确的音节边界，否则边界是估计的。"]
     },
@@ -127,6 +131,7 @@ body.infoopen{overflow:hidden}
       { en: "Training with a visual display of pitch improved learners' intonation, and the gains carried over to new sentences.", zh: "借助音高可视化的训练改善了学习者的语调，进步也迁移到了新的句子上。", cite: C.hardison },
       { en: "The pitch tracker behind the curve: YIN candidates weighted by a distribution of thresholds, then the smoothest path, which avoids octave jumps.", zh: "曲线背后的音高算法：按阈值分布给 YIN 候选打分，再选最平滑的路径，避免八度跳跃。", cite: C.pyin },
       { en: "The five-level tone numbers (55, 35, 214, 51) behind the 1–5 scale.", zh: "五度标记（55、35、214、51），即 1–5 度刻度的来源。", cite: C.chao },
+      { en: "Adult learners who learned characters with pinyin remembered the sound better, and those who wrote them by hand remembered the form better: always-visible pinyin helps sound, not the characters.", zh: "借助拼音学汉字的成人学习者更记得读音，手写的学习者更记得字形：一直显示拼音帮助的是读音，而不是汉字。", cite: C.guan11 },
       { en: "Simplifying pitch into one short line per syllable, as the Prosogram does, brings the curve closer to what listeners actually hear.", zh: "像 Prosogram 那样把音高简化为每个音节一条短线，更接近听者实际听到的。", cite: C.mertens }
     ]
   }, ["skugga", "ova"]);
@@ -135,13 +140,13 @@ body.infoopen{overflow:hidden}
     en: {
       title: "Listen first, read later",
       what: "You hear a sentence without seeing the text. You decide how much you understood, and only then see the characters, pinyin and translation. Sentences you missed come back on a spaced schedule, and the hard ones can be sent to shadowing.",
-      how: ["Listen as many times as you want. Try to catch words, then the meaning of the whole sentence.", "Before you reveal the text, guess what it said, even if only parts.", "Reveal and check: which words did you miss, and why? An unknown word, or a known word you did not recognise in speech?", "Rate honestly (Nothing / Parts / Most / All). Play it once more while reading, then once more without the text.", "Shadow the hard ones so the sounds stick."],
+      how: ["Listen as many times as you want. Try to catch words, then the meaning of the whole sentence.", "Before you reveal the text, guess what it said, even if only parts.", "Reveal and check: which words did you miss, and why? An unknown word, or a known word you did not recognise in speech?", "Rate honestly (Nothing / Parts / Most / All). Play it once more while reading, then once more without the text.", "Shadow the hard ones so the sounds stick.", "Or choose “Type what I hear (dictation)”: type the sentence in characters or pinyin with tone numbers. The app compares it syllable by syllable (right, wrong tone, same sound but another character, missed) and suggests the grade."],
       why: "When the text is always there, your eyes do the work and your ears never learn to cope alone. Listening first forces you to decode real speech; checking afterwards shows exactly where it broke down. Hearing it again while reading helps you split the sound stream into words, which is often the real problem for learners."
     },
     zh: {
       title: "先听后读",
       what: "先听一句话，看不到文字。你判断自己听懂了多少，然后才看到汉字、拼音和翻译。没听懂的句子会按间隔复习的时间表再出现，难的可以送去跟读。",
-      how: ["想听几遍就听几遍。先抓词，再抓整句的意思。", "看文字之前，先猜一猜说了什么，哪怕只是一部分。", "显示文字并核对：漏了哪些词？为什么？是生词，还是认识但在口语里没听出来？", "诚实地打分（没听懂 / 部分 / 大部分 / 全部）。边看边再听一遍，然后不看文字再听一遍。", "把难的句子拿去跟读，让这些音记得更牢。"],
+      how: ["想听几遍就听几遍。先抓词，再抓整句的意思。", "看文字之前，先猜一猜说了什么，哪怕只是一部分。", "显示文字并核对：漏了哪些词？为什么？是生词，还是认识但在口语里没听出来？", "诚实地打分（没听懂 / 部分 / 大部分 / 全部）。边看边再听一遍，然后不看文字再听一遍。", "把难的句子拿去跟读，让这些音记得更牢。", "也可以选“听写”：用汉字或带声调数字的拼音写下这句话。应用会逐个音节比较（正确、声调错、同音别字、漏掉），并建议打分。"],
       why: "如果文字一直都在，眼睛就替耳朵做了事，耳朵永远学不会独立应对。先听迫使你去解码真实的语音；之后核对能准确看到哪里卡住了。边读边再听能帮你把连续的语音切分成词，而这往往才是学习者真正的难点。"
     },
     refs: [
@@ -155,18 +160,20 @@ body.infoopen{overflow:hidden}
     en: {
       title: "Tone pairs",
       what: "Mandarin words are mostly two syllables, and a tone sounds different next to another tone than alone. Here are all 20 two-syllable tone combinations (1+1 to 4+neutral) with real recordings of common words. You can listen, shadow each pair, and take listening tests in rounds of 10.",
-      how: ["Pick a pair and listen to several words with the same pattern until you can hum the melody.", "Shadow the words and say the pattern on its own (da-da) to feel it.", "Take the mixed listening test. After a round, practise the pairs you missed.", "Come back for short rounds over several days rather than one long session."],
+      how: ["Pick a pair and listen to several words with the same pattern until you can hum the melody.", "Shadow the words and say the pattern on its own (da-da) to feel it.", "Take the mixed listening test. After a round, practise the pairs you missed.", "Come back for short rounds over several days rather than one long session.", "“Many voices” plays two-syllable words inside real sentences from hundreds of native speakers. The word is blanked in the text; choose the tones you hear as they are said (after tone sandhi). Pairs you miss come back more often, and 2+3, 3+2 and 3+3 a little more often anyway."],
       why: "Learning tones as two-syllable patterns, with many different words, trains the shapes you actually hear in speech. Perception training of Mandarin tones has been shown to improve recognition, carry over to new words and voices, and even improve how learners pronounce tones."
     },
     zh: {
       title: "声调组合",
       what: "普通话的词大多是两个音节，一个声调在别的声调旁边和单独读时听起来不一样。这里有全部 20 种双音节声调组合（1+1 到 4+轻声），配有常用词的真人录音。你可以听、跟读每一组，并做每轮 10 题的听辨测试。",
-      how: ["选一组，听几个同样模式的词，直到你能哼出它的旋律。", "跟读这些词，再单独说出这个模式（da-da）来体会它。", "做混合听辨测试。每轮结束后练习听错的组合。", "分几天做几轮短练习，而不是一次练很久。"],
+      how: ["选一组，听几个同样模式的词，直到你能哼出它的旋律。", "跟读这些词，再单独说出这个模式（da-da）来体会它。", "做混合听辨测试。每轮结束后练习听错的组合。", "分几天做几轮短练习，而不是一次练很久。", "“多种声音”播放真实句子里的双音节词，说话人来自几百位母语者。文字里这个词是空着的，选出你听到的声调（变调之后的实际读音）。听错的组合会更常出现，2+3、3+2 和 3+3 本来也会多出现一些。"],
       why: "把声调当作双音节模式、用很多不同的词来学，练的正是你在口语里真正听到的形状。研究表明，普通话声调的听辨训练能提高识别率，能迁移到新词和新声音上，甚至能改善学习者的声调发音。"
     },
     refs: [
       { en: "Eight short training sessions improved American learners' tone identification by about 21 percentage points; the gain carried over to new words and speakers and was still there six months later.", zh: "八次短训练让美国学习者的声调识别提高了约 21 个百分点；进步迁移到新词和新说话人，六个月后依然保持。", cite: C.wang99 },
-      { en: "The same perception-only training also made learners' own tone production better.", zh: "同样只练听辨的训练，也让学习者自己的声调发音变好了。", cite: C.wang03 }
+      { en: "The same perception-only training also made learners' own tone production better.", zh: "同样只练听辨的训练，也让学习者自己的声调发音变好了。", cite: C.wang03 },
+      { en: "For learners with a Germanic first language (Dutch), Tone 2 versus Tone 3 was the most persistent confusion, for beginners and advanced learners alike.", zh: "对母语是日耳曼语（荷兰语）的学习者来说，二声和三声是最顽固的混淆，初学者和高级学习者都一样。", cite: C.zou22 },
+      { en: "Many voices was not always better than a few: individual aptitude mattered too. So the app mixes the one-speaker word set with the many-voices sentences.", zh: "声音多并不总是比声音少更好：个人能力也有影响。所以应用把单一说话人的词和多种声音的句子结合起来。", cite: C.dong19 }
     ]
   }, ["tonpar"]);
 
@@ -225,19 +232,20 @@ body.infoopen{overflow:hidden}
     en: {
       title: "Review (spaced repetition)",
       what: "Flashcards for your word bank. You see a word, try to recall its sound and meaning, then turn the card and grade yourself. The FSRS algorithm schedules each card for the day you are likely to be about to forget it (aiming for 90 % recall).",
-      how: ["Look at the word and really try to recall the pinyin, tones and meaning before you turn it. Say it aloud.", "Grade honestly: Again = could not recall, Hard = had to struggle, Good = recalled within about 3 seconds, Easy = use sparingly.", "Read the example sentence; tap words you do not know.", "Review a little every day. Missing days makes the pile grow."],
+      how: ["Look at the word and really try to recall the pinyin, tones and meaning before you turn it. Say it aloud.", "Grade honestly: Again = could not recall, Hard = had to struggle, Good = recalled within about 3 seconds, Easy = use sparingly.", "Read the example sentence; tap words you do not know.", "Review a little every day. Missing days makes the pile grow.", "Once a word is well known, it also gets an English → Chinese card: you see the meaning, or a sentence with the word missing, and say or type the Chinese (characters or pinyin). Typed answers are checked, tones included. Turn it off on the start screen."],
       why: "Two of the best-supported findings in learning research: actively recalling something strengthens memory far more than re-reading it, and reviews spread out over time beat cramming. FSRS uses your own grades to estimate how well you remember each card, so you review less while remembering more."
     },
     zh: {
       title: "复习（间隔重复）",
       what: "词库的单词卡。看到一个词，先尝试回想读音和意思，然后翻卡给自己打分。FSRS 算法会把每张卡安排在你快要忘记的那一天（目标是 90% 记得）。",
-      how: ["看到词后，翻卡之前认真回想拼音、声调和意思。说出声来。", "诚实打分：重来 = 想不起来，困难 = 很费劲，良好 = 大约 3 秒内想起，简单 = 少用。", "读例句，点不认识的词。", "每天复习一点。漏掉几天会让待复习的卡越积越多。"],
+      how: ["看到词后，翻卡之前认真回想拼音、声调和意思。说出声来。", "诚实打分：重来 = 想不起来，困难 = 很费劲，良好 = 大约 3 秒内想起，简单 = 少用。", "读例句，点不认识的词。", "每天复习一点。漏掉几天会让待复习的卡越积越多。", "一个词掌握得比较好以后，还会有一张“英文 → 中文”卡：看到意思，或者一句缺了这个词的句子，说出或写出中文（汉字或拼音）。写下的答案会被检查，包括声调。可以在开始页面关掉。"],
       why: "学习研究中证据最充分的两个发现：主动回忆比重读更能加强记忆；分散在不同时间的复习胜过临时突击。FSRS 根据你自己的打分估计你对每张卡的记忆程度，让你复习更少、记得更多。"
     },
     refs: [
       { en: "Practising retrieval (testing yourself) produced much better long-term memory than studying the material again.", zh: "练习提取（自我测试）带来的长期记忆远好于再学一遍。", cite: C.karpicke },
       { en: "A synthesis of hundreds of experiments: spaced practice beats massed practice, and the best gap grows with how long you want to remember.", zh: "对数百项实验的综合分析：分散练习胜过集中练习，最佳间隔随你想记住的时间而变长。", cite: C.cepeda },
-      { en: "The memory model and scheduling method that FSRS is built on.", zh: "FSRS 所依据的记忆模型和排程方法。", cite: C.fsrs }
+      { en: "The memory model and scheduling method that FSRS is built on.", zh: "FSRS 所依据的记忆模型和排程方法。", cite: C.fsrs },
+      { en: "Recognising a word and producing it are separate skills: practising from meaning to word built the ability to produce it, which recognition practice alone did less for.", zh: "认出一个词和说出一个词是两种不同的能力：从意思到词的练习培养了说出它的能力，而只练认读在这方面效果较差。", cite: C.webb09 }
     ]
   }, ["repetera"]);
 
