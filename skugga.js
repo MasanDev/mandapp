@@ -1064,12 +1064,15 @@ function buildDayPass() {
   const words = pick(shuffled(pool.filter(i => lw.some(w => i.zh.includes(w)))), Math.round(size * 0.3));
   const t = latestTopic(); const tw = t && t.words ? t.words : [];
   const topic = pick(shuffled(pool.filter(i => tw.some(w => i.zh.includes(w)))), Math.max(0, Math.min(3, size - hard.length - words.length)));
+  // this week's grammar patterns (modules/grammar.js): up to 2 native sentences that contain one of them
+  const G = window.Mandapp && Mandapp.grammar; const lvG = window.Mandapp && Mandapp.level;
+  const gram = G ? pick(shuffled(pool.filter(i => !SRS[i.id] && G.focusMatch(i.zh).length && (!lvG || lvG.fits(i.zh)))), Math.max(0, Math.min(2, size - hard.length - words.length - topic.length))) : [];
   // new sentences: those at the learner's level first (Mandapp.level, set by the placement test), then any
   const lv = window.Mandapp && Mandapp.level; const unseen = pool.filter(i => !SRS[i.id]);
-  const fresh = pick(shuffled(lv ? unseen.filter(i => lv.fits(i.zh)) : []).concat(shuffled(unseen)), size - hard.length - words.length - topic.length);
-  const rest = pick(shuffled(pool), size - hard.length - words.length - topic.length - fresh.length);
-  const ids = shuffled([...words, ...topic, ...fresh, ...rest]); ids.unshift(...hard);
-  return { date: todayKey(), size, ids, done: [], meta: { hard: hard.length, words: words.length, topic: topic.length, fresh: fresh.length + rest.length } };
+  const fresh = pick(shuffled(lv ? unseen.filter(i => lv.fits(i.zh)) : []).concat(shuffled(unseen)), size - hard.length - words.length - topic.length - gram.length);
+  const rest = pick(shuffled(pool), size - hard.length - words.length - topic.length - gram.length - fresh.length);
+  const ids = shuffled([...words, ...topic, ...gram, ...fresh, ...rest]); ids.unshift(...hard);
+  return { date: todayKey(), size, ids, done: [], meta: { hard: hard.length, words: words.length, topic: topic.length, grammar: gram.length, fresh: fresh.length + rest.length } };
 }
 let DAYPASS = null;
 async function getDayPass(rebuild) {
@@ -1084,6 +1087,13 @@ async function startDayPass(again) {
   Object.assign(PASS, { on: true, kind: "day", ids: P.ids, done: P.done, title: T("Today's session"), requeued: {} });
   const next = P.ids.find(id => !P.done.includes(id)) || P.ids[0];
   location.hash = "ova"; await selectItem(next); renderDots();
+}
+// shadow a given list of sentence ids (e.g. native sentences with a grammar pattern)
+async function startList(ids, title) {
+  await READY; ids = (ids || []).filter(id => ITEMS.some(i => i.id === id));
+  if (!ids.length) { toast(T("No native sentences contain these words yet")); return; }
+  Object.assign(PASS, { on: true, kind: "topic", ids, done: [], title: title || T("Topic"), requeued: {} });
+  location.hash = "ova"; await selectItem(ids[0]); renderDots();
 }
 function countWith(word) { if (!word) return 0; return sentencePool().filter(i => i.zh.includes(word) && i.zh !== word).length; }
 async function startTopic(words, title) {
@@ -1181,7 +1191,7 @@ async function renderHome() {
   card.replaceChildren(h("div", { class: "pass" },
     h("span", { class: "lbl" }, "Today's session"),
     h("h3", null, T.n("{n} sentence", "{n} sentences", n) + " · " + T("about {m} min", { m: Math.max(1, Math.round(n * 0.67)) })),
-    h("div", { class: "meta" }, m.hard ? h("span", null, T("{n} to review", { n: m.hard })) : null, m.words ? h("span", null, T("{n} with your words", { n: m.words })) : null, m.topic ? h("span", null, T("{n} from your latest topic", { n: m.topic })) : null, m.fresh ? h("span", null, T("{n} new", { n: m.fresh })) : null),
+    h("div", { class: "meta" }, m.hard ? h("span", null, T("{n} to review", { n: m.hard })) : null, m.words ? h("span", null, T("{n} with your words", { n: m.words })) : null, m.topic ? h("span", null, T("{n} from your latest topic", { n: m.topic })) : null, m.grammar ? h("span", null, T("{n} with this week's grammar", { n: m.grammar })) : null, m.fresh ? h("span", null, T("{n} new", { n: m.fresh })) : null),
     h("div", { class: "pbar" }, h("i", { style: "width:" + (n ? Math.round(d / n * 100) : 0) + "%" })),
     h("button", { class: "go", type: "button", onclick: () => startDayPass(d >= n) }, goTxt),
     h("div", { class: "alt" }, h("button", { class: "vpill", type: "button", onclick: openVoiceSheet, style: "background:transparent;color:inherit;border-color:rgba(255,255,255,.4)" }, h("span", { class: "dot" }), h("span", { class: "voiceLbl" }, voiceLabel()), " ▾"), sizeSel)));
@@ -1246,7 +1256,7 @@ function textSets(n) {
 }
 async function deleteSet(set) { for (const it of ITEMS.filter(i => i.set === set)) await DB.del("items", it.id); await loadItems(); renderItemSel(); }
 function startSet(set) { const g = textSets(99).find(x => x.set === set); if (!g) return; Object.assign(PASS, { on: true, kind: "text", ids: g.items.sort((a, b) => a.added - b.added).map(i => i.id), done: [], title: g.title, requeued: {} }); location.hash = "ova"; selectItem(PASS.ids[0]).then(renderDots); prefetch(g.items.slice(1)); }
-window.SK = { show, countWith, topicCount, startTopic, syncPron, importText: t => importText(t), ready: () => SK_READY, shadowTexts, textSets, startSet, deleteSet,
+window.SK = { show, countWith, topicCount, startTopic, startList, syncPron, importText: t => importText(t), ready: () => SK_READY, shadowTexts, textSets, startSet, deleteSet,
   // for modules (e.g. the placement test): sentences with native audio, and their audio as a Blob
   sentences: () => ITEMS.filter(isNative), whenReady: () => READY, audio: async it => { await ensureAudio(it); return it.audio || null; },
   results: () => results() };
@@ -1311,7 +1321,7 @@ async function lsBuildGen() {
   const j = await claudeJson(
 `Write ${n} separate sentences in Simplified Chinese for a listening exercise: the learner hears each one read aloud by a natural voice without seeing the text, then reads it. ${typeof profileSummary === "function" ? profileSummary() : ""}.
 ${L ? L.prompt("listen") : ""}
-Each sentence ${a}–${b} characters and understandable on its own. Make them sound like things people really hear in China: small talk, someone explaining or complaining about something, a voice message, an announcement in a shop or on the metro, a short piece of news, a line from a story. Vary the situations and mix statements and questions. Not textbook sentences.${known.length ? " Use mostly words the learner knows, for example: " + known.join("、") + "." : ""}${learning.length ? " Weave in some words the learner is learning: " + learning.join("、") + "." : ""}${recent.length ? " Do not repeat any of these: " + recent.join(" / ") + "." : ""}
+Each sentence ${a}–${b} characters and understandable on its own. Make them sound like things people really hear in China: small talk, someone explaining or complaining about something, a voice message, an announcement in a shop or on the metro, a short piece of news, a line from a story. Vary the situations and mix statements and questions. Not textbook sentences.${window.Mandapp && Mandapp.grammar ? Mandapp.grammar.promptLine() : ""}${known.length ? " Use mostly words the learner knows, for example: " + known.join("、") + "." : ""}${learning.length ? " Weave in some words the learner is learning: " + learning.join("、") + "." : ""}${recent.length ? " Do not repeat any of these: " + recent.join(" / ") + "." : ""}
 Answer only with JSON: {"items":[{"zh":"...","pinyin":"pinyin with tone numbers, one syllable per character, e.g. ni3 hao3","sv":"natural English translation","kind":"chat, announcement, news, story or message"}]}`, { modelTier: "default" });
   const rows = (j && Array.isArray(j.items) ? j.items : []).filter(x => x && x.zh).slice(0, n);
   if (!rows.length) throw { code: "invalid_json" };

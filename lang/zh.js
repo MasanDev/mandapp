@@ -33,7 +33,7 @@ I18N.add("zh", {
   "Loop a part:": "循环一段：", "⟲ Loop": "⟲ 循环", "Sound by sound: initial, final, tone": "逐音分析：声母、韵母、声调",
   "Today's session": "今日练习", "Loading sentences…": "正在加载句子…", "Number of sentences in the session": "本次练习的句子数",
   "{n} sentence": "{n} 句", "{n} sentences": "{n} 句", "Start": "开始", "Run a new session": "再来一组", "Continue ({a} of {b})": "继续（{a}/{b}）",
-  "about {m} min": "约 {m} 分钟", "{n} to review": "{n} 句要复习", "{n} with your words": "{n} 句含你的词", "{n} from your latest topic": "{n} 句来自最近的主题", "{n} new": "{n} 句新的",
+  "about {m} min": "约 {m} 分钟", "{n} to review": "{n} 句要复习", "{n} with your words": "{n} 句含你的词", "{n} from your latest topic": "{n} 句来自最近的主题", "{n} with this week's grammar": "{n} 句含本周语法", "{n} new": "{n} 句新的",
   "From your topics": "来自你的主题", "Words you are learning": "你正在学的词", "Today's session is done": "今日练习完成", "Done: {t}": "完成：{t}",
   "{a} of {b}": "{a}/{b}", "{a} of {b} done": "已完成 {a}/{b}",
   "No sentences with native audio fit the voice filter": "没有符合声音筛选条件的母语录音句子",

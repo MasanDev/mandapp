@@ -66,7 +66,7 @@
     [5.3, "I can follow TV series and read news with some help"],
     [6.2, "I can discuss abstract topics and read most texts"]
   ];
-  const FOCUS = [["listening", "Listening"], ["speaking", "Speaking and pronunciation"], ["reading", "Reading"], ["vocabulary", "Vocabulary"], ["tones", "Tones"], ["characters", "Characters"]];
+  const FOCUS = [["listening", "Listening"], ["speaking", "Speaking and pronunciation"], ["reading", "Reading"], ["vocabulary", "Vocabulary"], ["tones", "Tones"], ["characters", "Characters"], ["grammar", "Grammar"]];
   const BAND_WORDS = { 1: 150, 2: 149, 3: 295, 4: 598, 5: 1300, 6: 2499 };
   const PACKS = new Set(["tatoeba", "stcmds", "rost", "aishell"]);   // native sentence packs in Shadow (kept by Start clean)
   const hanCount = s => [...s].filter(c => /[一-鿿]/.test(c)).length;
