@@ -175,7 +175,7 @@ Answer only with JSON: {"correct":true,"usedPattern":true,"hint":"","corrected":
 
   /* ---------- shared bits of UI ---------- */
   function subtabs(c) {
-    return c.h("div", { class: "subtabs gmsub" }, c.h("a", { href: "#ord" }, "Word bank"), c.h("a", { href: "#lagg-till" }, "Add"), c.h("a", { href: "#statistik" }, "Progress"), c.h("a", { href: "#grammar", class: "on" }, "Grammar"));
+    return c.h("div", { class: "subtabs gmsub" }, c.h("a", { href: "#repetera" }, "Review"), c.h("a", { href: "#ord" }, "Word bank"), c.h("a", { href: "#lagg-till" }, "Add"), c.h("a", { href: "#statistik" }, "Progress"), c.h("a", { href: "#grammar", class: "on" }, "Grammar"));
   }
   // the Words sub-pages in index.html get a fourth link to Grammar
   function patchSubtabs() {
@@ -540,7 +540,7 @@ Answer only with JSON: {"correct":true,"usedPattern":true,"hint":"","corrected":
   Mandapp.grammar = { patterns: () => PATTERNS.slice(), weekIds: () => { try { return weekIds(); } catch { return []; } }, promptLine, focusMatch, dueCount: () => dueList().length, start: startLearning };
 
   const css = document.createElement("style");
-  css.textContent = ".gmsub{grid-template-columns:repeat(4,1fr)}.gmrow{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--line);text-decoration:none;color:inherit}.gmrow:last-child{border-bottom:0}.gmrow small{display:block;color:var(--muted)}.gmlvl summary{cursor:pointer}"
+  css.textContent = ".gmsub{grid-template-columns:repeat(5,1fr)}.gmrow{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--line);text-decoration:none;color:inherit}.gmrow:last-child{border-bottom:0}.gmrow small{display:block;color:var(--muted)}.gmlvl summary{cursor:pointer}"
     + ".gmmark{background:var(--accent-soft);color:var(--accent);border-radius:4px;padding:0 2px}.gmform{font-size:1.05rem;font-weight:600;color:var(--accent)}.gmplay{font-size:2rem;padding:16px 26px}.gmprompt{font-size:1.1rem;font-weight:600}"
     + ".gmans{min-height:52px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px;border:1px dashed var(--line);border-radius:12px}.gmbank{display:flex;flex-wrap:wrap;gap:6px}"
     + ".gmtile{font-family:var(--han);font-size:1.15rem;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer}.gmtile.on{background:var(--accent-soft);border-color:var(--accent)}"
