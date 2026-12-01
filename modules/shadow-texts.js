@@ -38,7 +38,7 @@
 `Write a short text for shadowing practice: the learner hears each sentence read aloud by a natural voice and imitates it. ${ctx.profileSummary()}.
 ${Mandapp.difficulty.prompt("shadow")}
 Topic: ${topic || "something from everyday life in China that fits the learner's interests"}.
-Write ${n} sentences that together make one coherent piece (a short monologue, a little story, a voice message, or one side of a conversation), each 6–22 characters, with natural spoken rhythm that is good to imitate aloud. ${Mandapp.style.TEXT}${k.length ? " Use mainly words the learner knows, for example: " + k.join("、") + "." : ""}${l.length ? " Weave in some words they are learning: " + l.join("、") + "." : ""}
+Write ${n} sentences that together make one coherent piece (a short monologue, a little story, a voice message, or one side of a conversation), each 6–22 characters, with natural spoken rhythm that is good to imitate aloud. ${Mandapp.style.TEXT}${Mandapp.grammar ? Mandapp.grammar.promptLine() : ""}${k.length ? " Use mainly words the learner knows, for example: " + k.join("、") + "." : ""}${l.length ? " Weave in some words they are learning: " + l.join("、") + "." : ""}
 Answer only with JSON: {"title":"short Chinese title","en":"short English title","lines":[{"zh":"...","pinyin":"pinyin with tone numbers, one syllable per character, e.g. ni3 hao3","sv":"natural English translation"}]}`, { modelTier: "default" });
     const lines = (j && Array.isArray(j.lines) ? j.lines : []).map(cleanLine).filter(x => han(x.zh)).slice(0, 20);
     if (!lines.length) throw { code: "invalid_json" };
