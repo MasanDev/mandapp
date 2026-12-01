@@ -702,7 +702,7 @@ $("#playBoth").onclick = () => { audioEl.pause(); meEl.pause(); playNativeP(); p
 $("#playSeq").onclick = async () => { audioEl.pause(); meEl.pause(); await playNativeP(); await new Promise(r => setTimeout(r, 250)); playMe(); };
 // Trace (pitch gestures): draw the melody with a finger on the curve while the model plays. Drawing the pitch with the hand
 // while listening helped beginners perceive and produce tones (Baills et al. 2019). Only the model's melody, no verdicts.
-var TRACE = { on: false, pts: [], drawing: false };
+var TRACE = { on: false, pts: [], drawing: false, loop: false, run: 0 };
 function drawTrace() {
   const c = $("#live"); if (!c || TRACE.pts.length < 2) return; const g = c.getContext("2d"); const r = c.getBoundingClientRect();
   g.save(); g.strokeStyle = css("--warn") || "#d97706"; g.lineWidth = 3; g.lineCap = "round"; g.lineJoin = "round"; g.setLineDash([6, 5]); g.beginPath();
@@ -711,15 +711,29 @@ function drawTrace() {
 (function () {
   const seg = $("#cvOverlay") && $("#cvOverlay").parentElement; const c = $("#live"); if (!seg || !c) return;
   const b = h("button", { type: "button", class: "chip", id: "cvTrace", "aria-pressed": "false", title: T("Draw the melody with your finger while the model plays") }, "✍ " + T("Trace"));
-  seg.after(b);
+  const lb = h("button", { type: "button", class: "chip", id: "cvTraceLoop", "aria-pressed": "false", hidden: true, title: T("Play the model again and again, with a short pause, until you turn it off") }, "↻ " + T("Loop"));
+  seg.after(b); b.after(lb);
+  // loop: play, short pause, clear the drawing, play again, until Loop or Trace is turned off
+  const stopLoop = () => { TRACE.loop = false; TRACE.run++; lb.classList.remove("on"); lb.setAttribute("aria-pressed", "false"); try { audioEl.pause(); } catch { } };
+  const runLoop = async () => {
+    const id = ++TRACE.run;
+    while (TRACE.loop && TRACE.on && id === TRACE.run) {
+      audioEl.pause(); meEl.pause(); const p = playNativeP(); phLoop(); await p;
+      if (!(TRACE.loop && TRACE.on && id === TRACE.run)) break;
+      await new Promise(r => setTimeout(r, 1300));
+      if (!(TRACE.loop && TRACE.on && id === TRACE.run)) break;
+      if (!TRACE.drawing) { TRACE.pts = []; drawMimic(); }
+    }
+  };
+  lb.onclick = () => { if (TRACE.loop) { stopLoop(); return; } TRACE.loop = true; lb.classList.add("on"); lb.setAttribute("aria-pressed", "true"); runLoop(); };
   const note = $("#sylNote");
   b.onclick = () => {
-    TRACE.on = !TRACE.on; TRACE.pts = []; b.classList.toggle("on", TRACE.on); b.setAttribute("aria-pressed", String(TRACE.on)); c.style.touchAction = TRACE.on ? "none" : ""; c.style.cursor = TRACE.on ? "crosshair" : "";
+    TRACE.on = !TRACE.on; TRACE.pts = []; lb.hidden = !TRACE.on; if (!TRACE.on) stopLoop(); b.classList.toggle("on", TRACE.on); b.setAttribute("aria-pressed", String(TRACE.on)); c.style.touchAction = TRACE.on ? "none" : ""; c.style.cursor = TRACE.on ? "crosshair" : "";
     if (TRACE.on && CURVE_VIEW === "overlay") setCurveView("shape"); else drawMimic();
-    if (note) { note.hidden = !TRACE.on; if (TRACE.on) note.textContent = T("Trace: press on the curve and the model plays. Follow its melody with your finger, high for high, low for low. Do it a few times, then say it yourself while moving your hand."); }
+    if (note) { note.hidden = !TRACE.on; if (TRACE.on) note.textContent = T("Trace: press on the curve and the model plays. Follow its melody with your finger, high for high, low for low. Turn on ↻ Loop to hear it again and again with a short pause. Then say it yourself while moving your hand."); }
   };
   const pos = e => { const r = c.getBoundingClientRect(); return [Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), Math.max(0, Math.min(1, (e.clientY - r.top) / r.height))]; };
-  c.addEventListener("pointerdown", e => { if (!TRACE.on) return; e.preventDefault(); try { c.setPointerCapture(e.pointerId); } catch { } TRACE.pts = [pos(e)]; TRACE.drawing = true; drawMimic(); audioEl.pause(); meEl.pause(); playNativeP(); phLoop(); });
+  c.addEventListener("pointerdown", e => { if (!TRACE.on) return; e.preventDefault(); try { c.setPointerCapture(e.pointerId); } catch { } TRACE.pts = [pos(e)]; TRACE.drawing = true; drawMimic(); if (!TRACE.loop) { audioEl.pause(); meEl.pause(); playNativeP(); phLoop(); } });
   c.addEventListener("pointermove", e => { if (!TRACE.on || !TRACE.drawing) return; TRACE.pts.push(pos(e)); drawTrace(); });
   const end = () => { if (!TRACE.drawing) return; TRACE.drawing = false; try { Mandapp.activity.record("trace"); } catch { } };
   c.addEventListener("pointerup", end); c.addEventListener("pointercancel", end);
