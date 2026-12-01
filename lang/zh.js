@@ -1,6 +1,12 @@
 /* Simplified Chinese UI strings. Keys are the English source strings exactly as written in the code (t("..."), T("...")
    or static HTML). {name} placeholders must stay. A missing key falls back to English, so a partial list is safe.
-   Modules can add their own strings with I18N.add("zh", {...}) in their own file. */
+   Modules can add their own strings with I18N.add("zh", {
+    "Known": "已认识", "All of these are known already": "这些都已经标为认识了", "Mark HSK levels as known": "把 HSK 等级标为已认识", "From": "从", "To": "到", "I know this": "我认识这个词", "Not known (undo)": "还不会（撤销）",
+    "No longer marked as known": "已取消“已认识”标记", "Marked as known: back in about two months": "已标为认识：大约两个月后再出现", "Saving…": "正在保存…", "Undo": "撤销",
+    "{a} words in your word bank will be marked as known, {b} HSK words are not in it yet.": "词库里有 {a} 个词会标为已认识，另有 {b} 个 HSK 词还不在词库里。", "Mark {n} words as known": "把 {n} 个词标为已认识",
+    "Last time: {label}, {n} words": "上一次：{label}，{n} 个词", "Undone: {n} words": "已撤销：{n} 个词", "{n} words marked as known": "已把 {n} 个词标为已认识",
+    "For words you already know well. They are not shown as new cards; each comes back once in about two months as a check, and if you miss it, it goes back into normal review.": "用于你已经熟悉的词。它们不会作为新卡片出现；大约两个月后各出现一次做检查，答错就回到正常复习。",
+    "Also add the HSK words that are not in your word bank yet": "把还不在词库里的 HSK 词也加进来", "Single words: open a word and tap I know this.": "单个词：打开一个词，点“我认识这个词”。",...}) in their own file. */
 I18N.add("en", { toner: "tones" });
 I18N.add("zh", {
   // tabs and view titles

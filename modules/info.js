@@ -245,13 +245,13 @@ body.infoopen{overflow:hidden}
     en: {
       title: "Word bank",
       what: "All the words you are learning or know, with pinyin, meaning, HSK level and example sentences. Add words by typing or from a photo, and see your progress.",
-      how: ["Add words you meet in real texts, scenes and listening, not only from lists.", "Tap a word to see details and example sentences, mark it ★ or send it to shadowing.", "Words you already know can be added as known so they rarely come up.", "Check Progress now and then to see how your vocabulary grows."],
+      how: ["Add words you meet in real texts, scenes and listening, not only from lists.", "Tap a word to see details and example sentences, mark it ★ or send it to shadowing.", "Words you already know can be marked as known, one by one (I know this) or a whole HSK range at once, so they only come back as a check every couple of months.", "Check Progress now and then to see how your vocabulary grows."],
       why: "Vocabulary size is one of the strongest predictors of how well you read and listen. Words met in context and then reviewed stick better than isolated list words."
     },
     zh: {
       title: "词库",
       what: "你在学或已经认识的所有词，带拼音、释义、HSK 等级和例句。可以打字或拍照添加，并查看进度。",
-      how: ["多添加在真实文本、场景和听力中遇到的词，而不只是来自词表的词。", "点一个词查看详情和例句，标 ★ 或送去跟读。", "已经认识的词可以标为“已掌握”加入，很少再出现。", "不时看看“进度”，了解词汇量的增长。"],
+      how: ["多添加在真实文本、场景和听力中遇到的词，而不只是来自词表的词。", "点一个词查看详情和例句，标 ★ 或送去跟读。", "已经认识的词可以标为“已认识”：一个一个标（我认识这个词），或一次标一整段 HSK 等级；它们大约每两个月才出现一次做检查。", "不时看看“进度”，了解词汇量的增长。"],
       why: "词汇量是阅读和听力水平最强的预测因素之一。在语境中遇到、再加以复习的词，比孤立背词表记得更牢。"
     },
     refs: [

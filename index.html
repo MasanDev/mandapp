@@ -75,7 +75,7 @@ button.chip{cursor:pointer}
 .pill.new{background:var(--sunk);color:var(--muted)} .pill.learn{background:var(--warn-soft);color:var(--warn)}
 .pill.young{background:var(--accent-soft);color:var(--accent)} .pill.mature{background:var(--accent);color:var(--on-accent)}
 .pill.leech{background:var(--bad-soft);color:var(--bad)} .pill.susp{background:var(--sunk);color:var(--muted);text-decoration:line-through}
-.pill.flag{background:var(--warn-soft);color:var(--warn)}
+.pill.flag{background:var(--warn-soft);color:var(--warn)} .pill.known{background:var(--good-soft);color:var(--good)}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .stack{display:flex;flex-direction:column;gap:10px}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px}
@@ -575,7 +575,9 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 8px);background:var(--
       <button class="chip" data-f="markerad" type="button">Marked</button>
       <button class="chip" data-f="igel" type="button">Leeches</button>
       <button class="chip" data-f="pausad" type="button">Paused</button>
+      <button class="chip" data-f="kand" type="button">Known</button>
     </div>
+    <details class="card" id="knownBox"><summary class="small" style="cursor:pointer;font-weight:600">Mark HSK levels as known</summary><div class="stack" id="knownArea" style="margin-top:8px"></div></details>
     <div class="note" id="wcount"></div>
     <div class="list" id="wlist"></div>
   </section>
@@ -833,11 +835,19 @@ function status(w) {
   if (w.suspended) return "pausad";
   const c = w.card || {};
   if ((c.lapses || 0) >= 6) return "igel";
+  if (w.known && c.state === 2) return "kand";
   if (c.state === 0 || c.state == null) return "ny";
   if (c.state === 1 || c.state === 3) return "lar";
   return (c.stability || 0) >= 21 ? "mogen" : "ung";
 }
-const STATUS_LABEL = { ny: ["New", "new"], lar: ["Learning", "learn"], ung: ["Young", "young"], mogen: ["Mature", "mature"], igel: ["Leech", "leech"], pausad: ["Paused", "susp"] };
+/* Mark as known: a word you already know gets a review card due in about two months (w.known = when). The card it had
+   before is kept in w.knownPrev so it can be undone. The first Again in Review clears the mark: the word is back in
+   normal review. Bulk marking per HSK level is in the word bank (batch id in w.knownBatch, last batch in localStorage). */
+const KNOWN_DAYS = 60;
+function knownCard(card) { const n = now(); return Object.assign({}, card || {}, { state: 2, stability: KNOWN_DAYS, difficulty: 5, elapsed_days: 0, scheduled_days: KNOWN_DAYS, learning_steps: 0, reps: Math.max(1, (card && card.reps) || 0), lapses: (card && card.lapses) || 0, due: n + KNOWN_DAYS * DAY, last_review: n }); }
+function markKnown(w, batch) { if (w.known) return false; w.knownPrev = w.card ? JSON.parse(JSON.stringify(w.card)) : null; w.card = knownCard(w.card); w.known = now(); if (batch) w.knownBatch = batch; return true; }
+function unmarkKnown(w) { if (!w.known) return false; w.card = w.knownPrev || newCardData(); delete w.known; delete w.knownPrev; delete w.knownBatch; return true; }
+const STATUS_LABEL = { kand: ["Known", "known"], ny: ["New", "new"], lar: ["Learning", "learn"], ung: ["Young", "young"], mogen: ["Mature", "mature"], igel: ["Leech", "leech"], pausad: ["Paused", "susp"] };
 function statusPill(w) { const s = status(w); const [l, c] = STATUS_LABEL[s]; return h("span", { class: "pill " + c }, t(l)); }
 
 /* ============ words ============ */
@@ -1238,6 +1248,7 @@ async function grade(w, rating) {
   const before = w.card.state; const t = now();
   const rec = F.next(dataToCard(w.card), new Date(t), rating);
   w.card = cardToData(rec.card); w.sentIdx = (w.sentIdx || 0) + 1;
+  if (w.known && rating === 1) { delete w.known; delete w.knownPrev; delete w.knownBatch; } // a miss: back to normal review
   RV.queue.shift(); RV.done++;
   if (w.card.due - t < 20 * 60000) RV.queue.splice(Math.min(RV.queue.length, 3), 0, w.id);
   Store.saveWord(w).catch(handleDbError);
@@ -1584,6 +1595,77 @@ function renderWords() {
     h("div", { class: "row", style: "flex:none" }, w.flagged ? h("span", { class: "pill flag" }, "★") : null, statusPill(w)))));
   if (ws.length > 300) list.append(h("div", { class: "note" }, "Showing the latest 300. Search to find more."));
 }
+// "Mark HSK levels as known" in the word bank: words of those levels in the bank become known, and optionally the HSK
+// words that are missing are added as known. One batch at a time can be undone (also after a reload).
+const KNOWN_LS = "mandapp-known-batch";
+const knownLast = () => { try { return JSON.parse(localStorage.getItem(KNOWN_LS) || "null"); } catch { return null; } };
+async function saveWordsBulk(ws, delIds) {
+  const t0 = now();
+  for (const w of ws) { w.updated = t0; STATE.words.set(w.id, w); }
+  for (const id of delIds || []) STATE.words.delete(id);
+  indexWords();
+  if (STATE.mode === "db") { for (const w of ws) await STATE.wordsCol.doc(w.id).set(JSON.parse(JSON.stringify(w))); for (const id of delIds || []) await STATE.wordsCol.doc(id).delete(); }
+  else { const o = localLoad(); o.words = o.words || {}; for (const w of ws) o.words[w.id] = w; for (const id of delIds || []) delete o.words[id]; localSave(o); }
+  onWordsChanged(); updateSubtitle();
+}
+function hskRangeWords(a, b) {
+  const inBank = [], missing = [];
+  for (const [hz, l] of Object.entries(HSK)) {
+    if (l < a || l > b) continue;
+    const w = STATE.byHanzi.get(hz);
+    if (!w) missing.push(hz);
+    else if (!w.known && !w.suspended && !(w.card && w.card.state === 2 && (w.card.stability || 0) >= KNOWN_DAYS)) inBank.push(w);
+  }
+  return { inBank, missing };
+}
+function renderKnownBox() {
+  const area = $("#knownArea"); if (!area) return;
+  let band = 4; try { band = Math.max(1, Math.min(6, Mandapp.level.get().band || 4)); } catch { }
+  const opts = v => [1, 2, 3, 4, 5, 6].map(n => h("option", { value: n, selected: n === v || null }, "HSK " + n));
+  const from = h("select", { "aria-label": t("From") }, opts(1)), to = h("select", { "aria-label": t("To") }, opts(Math.max(1, band - 1)));
+  const addMissing = h("input", { type: "checkbox", checked: true });
+  const go = h("button", { class: "btn primary", type: "button" });
+  const info = h("div", { class: "note" }), res = h("div", { class: "stack", style: "gap:6px" });
+  const range = () => { let a = +from.value, b = +to.value; if (a > b) [a, b] = [b, a]; return [a, b]; };
+  const update = () => {
+    const [a, b] = range(); const r = hskRangeWords(a, b);
+    const n = r.inBank.length + (addMissing.checked ? r.missing.length : 0);
+    info.textContent = t("{a} words in your word bank will be marked as known, {b} HSK words are not in it yet.", { a: r.inBank.length, b: r.missing.length });
+    go.textContent = n ? t("Mark {n} words as known", { n }) : t("All of these are known already"); go.disabled = !n || null;
+  };
+  const drawUndo = () => {
+    const L = knownLast(); res.replaceChildren();
+    if (!L) return;
+    const n = [...STATE.words.values()].filter(w => w.knownBatch === L.id).length;
+    if (!n) return;
+    res.append(h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center" }, h("span", { class: "small" }, t("Last time: {label}, {n} words", { label: L.label, n })),
+      h("button", { class: "btn ghost", type: "button", onclick: async ev => {
+        ev.currentTarget.disabled = true; const ch = [], del = [];
+        for (const w of STATE.words.values()) if (w.knownBatch === L.id) { if (w.knownAdded) del.push(w.id); else { unmarkKnown(w); ch.push(w); } }
+        await saveWordsBulk(ch, del).catch(handleDbError); try { localStorage.removeItem(KNOWN_LS); } catch { }
+        toast(t("Undone: {n} words", { n: ch.length + del.length })); update(); drawUndo();
+      } }, "Undo")));
+  };
+  go.onclick = async () => {
+    const [a, b] = range(); const r = hskRangeWords(a, b); go.disabled = true; go.textContent = t("Saving…");
+    if (addMissing.checked && r.missing.length) await loadDict().catch(() => { });
+    const batch = "kb" + now().toString(36), label = a === b ? "HSK " + a : "HSK " + a + "–" + b, ws = [];
+    for (const w of r.inBank) if (markKnown(w, batch)) ws.push(w);
+    if (addMissing.checked) for (const hz of r.missing) { const w = makeWord(hz, { source: "known: " + label, knownAdded: true }); markKnown(w, batch); ws.push(w); }
+    try { await saveWordsBulk(ws); localStorage.setItem(KNOWN_LS, JSON.stringify({ id: batch, label, d: dayKey() })); } catch (e) { handleDbError(e); }
+    toast(t("{n} words marked as known", { n: ws.length }));
+    update(); drawUndo();
+  };
+  from.onchange = to.onchange = addMissing.onchange = update;
+  area.replaceChildren(
+    h("div", { class: "note" }, "For words you already know well. They are not shown as new cards; each comes back once in about two months as a check, and if you miss it, it goes back into normal review."),
+    h("div", { class: "row", style: "gap:8px;align-items:center;flex-wrap:wrap" }, from, h("span", null, "–"), to),
+    h("label", { class: "row small", style: "gap:8px;align-items:flex-start;flex-wrap:nowrap" }, addMissing, h("span", null, "Also add the HSK words that are not in your word bank yet")),
+    info, h("div", { class: "row" }, go), res,
+    h("div", { class: "note" }, "Single words: open a word and tap I know this."));
+  update(); drawUndo();
+}
+$("#knownBox") && $("#knownBox").addEventListener("toggle", e => { if (e.target.open) renderKnownBox(); });
 function openWordDetail(id) {
   const w = STATE.words.get(id); if (!w) return;
   const box = h("div", { class: "stack" });
@@ -1601,7 +1683,8 @@ function openWordDetail(id) {
     h("button", { class: "btn primary", type: "button", onclick: async () => { w.sv = sv.value.trim(); await Store.saveWord(w).catch(handleDbError); closeSheet(); toast(t("Saved")); } }, "Save"),
     h("button", { class: "btn", type: "button", onclick: async () => { w.suspended = !w.suspended; await Store.saveWord(w).catch(handleDbError); closeSheet(); } }, w.suspended ? "Resume" : "Pause"),
     h("button", { class: "btn", type: "button", onclick: async () => { w.flagged = !w.flagged; await Store.saveWord(w).catch(handleDbError); closeSheet(); } }, w.flagged ? "Remove mark" : "Mark"),
-    h("button", { class: "btn ghost", type: "button", onclick: async () => { w.card = newCardData(); await Store.saveWord(w).catch(handleDbError); closeSheet(); toast(t("The card starts over")); } }, "Start over"),
+    h("button", { class: "btn", type: "button", onclick: async () => { if (w.known) { unmarkKnown(w); toast(t("No longer marked as known")); } else { markKnown(w); toast(t("Marked as known: back in about two months")); } await Store.saveWord(w).catch(handleDbError); closeSheet(); renderWords(); } }, w.known ? "Not known (undo)" : "I know this"),
+    h("button", { class: "btn ghost", type: "button", onclick: async () => { w.card = newCardData(); delete w.known; delete w.knownPrev; delete w.knownBatch; await Store.saveWord(w).catch(handleDbError); closeSheet(); toast(t("The card starts over")); } }, "Start over"),
     del));
   openSheet(box);
 }
@@ -1611,7 +1694,7 @@ async function renderStats() {
   const area = $("#statsArea"); area.replaceChildren(h("div", { class: "note" }, "Counting…"));
   let logs = {}; try { logs = await Store.allLogs(); } catch { }
   const ws = [...STATE.words.values()];
-  const counts = { ny: 0, lar: 0, ung: 0, mogen: 0, igel: 0, pausad: 0 }; ws.forEach(w => counts[status(w)]++);
+  const counts = { kand: 0, ny: 0, lar: 0, ung: 0, mogen: 0, igel: 0, pausad: 0 }; ws.forEach(w => counts[status(w)]++);
   const days = Object.keys(logs).sort();
   const revByDay = {}; let mature = 0, matureOk = 0; const btn = { 1: 0, 2: 0, 3: 0, 4: 0 }; let msSum = 0, msN = 0;
   const cutoff = now() - 30 * DAY;
@@ -1638,7 +1721,7 @@ async function renderStats() {
   area.append(h("h2", null, "Reviews per day (30 d)"));
   area.append(barChart(revByDay));
   area.append(h("h2", null, "Status"));
-  area.append(distBlock([["New", counts.ny, "var(--muted)"], ["Learning", counts.lar, "var(--warn)"], ["Young", counts.ung, "var(--accent)"], ["Mature", counts.mogen, "var(--accent)"], ["Leeches", counts.igel, "var(--bad)"], ["Paused", counts.pausad, "var(--muted)"]], ws.length));
+  area.append(distBlock([["New", counts.ny, "var(--muted)"], ["Learning", counts.lar, "var(--warn)"], ["Young", counts.ung, "var(--accent)"], ["Mature", counts.mogen, "var(--accent)"], ["Known", counts.kand, "var(--good)"], ["Leeches", counts.igel, "var(--bad)"], ["Paused", counts.pausad, "var(--muted)"]], ws.length));
   const tot = btn[1] + btn[2] + btn[3] + btn[4];
   area.append(h("h2", null, "Buttons (30 d)"));
   area.append(distBlock([["Again", btn[1], "var(--bad)"], ["Hard", btn[2], "var(--warn)"], ["Good", btn[3], "var(--accent)"], ["Easy", btn[4], "var(--blue)"]], tot, true));
