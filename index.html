@@ -98,8 +98,8 @@ canvas{width:100%;display:block;background:var(--surface);border:1px solid var(-
 .subhead{display:flex;align-items:center;gap:10px}
 .subhead a{text-decoration:none;font-weight:600;font-size:.9rem}
 .subhead h2{margin:0}
-.subtabs{display:grid;grid-template-columns:repeat(4,1fr);background:var(--sunk);border-radius:12px;padding:3px}
-.subtabs a{text-align:center;text-decoration:none;color:var(--muted);padding:7px 4px;border-radius:9px;font-weight:600;font-size:.88rem}
+.subtabs{display:flex;background:var(--sunk);border-radius:12px;padding:3px}
+.subtabs a{flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;text-decoration:none;color:var(--muted);padding:7px 4px;border-radius:9px;font-weight:600;font-size:.88rem}
 .subtabs .sbadge{display:inline-block;margin-left:4px;background:var(--seal);color:#fff;font:600 .62rem var(--mono);border-radius:999px;padding:0 5px;vertical-align:1px}
 .subtabs a.on{background:var(--surface);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.08)}
 
