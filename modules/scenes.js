@@ -282,16 +282,36 @@ Answer only with JSON: {"goal":"one sentence in ${c.explainIn()}","secret":"what
   }
 
   function runQuiz(c, s, box, done) {
-    const h = c.h; const pool = s.words.map(w => ({ zh: w.hanzi, ans: w.sv })).concat(s.phrases.map(p => ({ zh: p.zh, ans: p.sv, hear: p.role === "hear" }))).filter(x => x.ans);
+    const h = c.h; const pool = s.words.map(w => ({ zh: w.hanzi, ans: w.sv, py: w.pinyin })).concat(s.phrases.map(p => ({ zh: p.zh, ans: p.sv, hear: p.role === "hear" }))).filter(x => x.ans);
     if (pool.length < 4) { box.replaceChildren(h("div", { class: "note" }, "Not enough material for a quiz.")); return; }
     const qs = pool.slice().sort(() => Math.random() - 0.5).slice(0, 10); let i = 0, right = 0;
+    // every third question asks for the Chinese: free recall teaches more than recognition (needs a word with pinyin)
+    if (window.Answer) { const prod = qs.filter(q => q.py && !q.hear); [2, 5, 8].forEach(k => { if (!qs[k]) return; let w = qs[k].py && !qs[k].hear ? qs[k] : prod.find(x => !x.prod && qs.indexOf(x) > k); if (!w) return; if (w !== qs[k]) { const j = qs.indexOf(w); [qs[k], qs[j]] = [qs[j], qs[k]]; } qs[k].prod = true; }); }
     const next = () => {
       if (i >= qs.length) {
         const best = Math.max(s.quizBest || 0, right); s.quizBest = best; save();
         box.replaceChildren(h("div", { class: right >= 8 ? "ok" : "bad" }, t("{a} of {b} right", { a: right, b: qs.length }) + (right >= 8 ? " · " + t("Step done!") : " · " + t("Review the words and try again."))));
         if (right >= 8) markStep(s, "quiz").then(done); return;
       }
-      const q = qs[i]; const opts = [q.ans].concat(pool.filter(x => x.ans !== q.ans).sort(() => Math.random() - 0.5).slice(0, 3).map(x => x.ans)).sort(() => Math.random() - 0.5);
+      const q = qs[i];
+      if (q.prod) {
+        const inp = h("input", { type: "text", lang: "zh-CN", placeholder: t("Characters or pinyin (tone numbers are fine)"), autocomplete: "off", autocapitalize: "off", spellcheck: "false" });
+        const out = h("div"); let done = false;
+        const check = () => {
+          if (done) return; done = true; const r = Answer.word({ hanzi: q.zh, pinyin: q.py }, inp.value); const ok = r.kind === "ok" || r.kind === "sound" || r.kind === "toneless"; if (ok) right++;
+          const msg = { ok: "Right!", sound: "Right sound; the usual characters are shown below.", toneless: "Right syllables. Add tones next time.", tone: "Right syllables, but a tone is wrong.", wrong: "Not quite.", empty: "Not quite." }[r.kind];
+          out.replaceChildren(h("div", { class: ok ? "ok" : "bad" }, t(msg)), h("div", { class: "row", style: "align-items:center" }, h("span", { class: "zh", style: "font-size:1.5rem", "data-noi18n": "" }, q.zh), " ", h("span", { class: "mono note", "data-noi18n": "" }, q.py), h("button", { class: "ib", type: "button", "aria-label": t("Read aloud"), onclick: () => c.speak(q.zh) }, "▶")),
+            h("button", { class: "btn primary", type: "button", onclick: () => { i++; next(); } }, "Next"));
+          c.speak(q.zh); btn.remove();
+        };
+        inp.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); done ? (i++, next()) : check(); } });
+        const btn = h("button", { class: "btn primary", type: "button", onclick: check }, "Check");
+        box.replaceChildren(h("div", { class: "progress" }, h("span", null, t("Question {a} of {b}", { a: i + 1, b: qs.length })), h("span", null, t("{n} right", { n: right }))),
+          h("div", { class: "note" }, "Say it in Chinese: type it."), h("div", { style: "font-size:1.2rem;font-weight:600", "data-noi18n": "" }, q.ans), inp, btn, out);
+        setTimeout(() => inp.focus(), 50);
+        return;
+      }
+      const opts = [q.ans].concat(pool.filter(x => x.ans !== q.ans).sort(() => Math.random() - 0.5).slice(0, 3).map(x => x.ans)).sort(() => Math.random() - 0.5);
       const grid = h("div", { class: "stack", style: "gap:6px" });
       opts.forEach(o => grid.append(h("button", { class: "btn", type: "button", style: "text-align:left", "data-noi18n": "", onclick: ev => {
         if (grid.dataset.done) return; grid.dataset.done = 1; const ok = o === q.ans; if (ok) right++;
@@ -359,7 +379,7 @@ Answer only with JSON: {"goal":"one sentence in ${c.explainIn()}","secret":"what
     "Read a text about it": "读一篇相关短文", "Delete": "删除", "Tap again to delete": "再点一次删除", "Not enough material for a quiz.": "内容不够出题。", "{a} of {b} right": "{b} 题答对 {a} 题", "Step done!": "这一步完成了！", "Review the words and try again.": "复习一下词语再试。",
     "Question {a} of {b}": "第 {a}/{b} 题", "{n} right": "答对 {n}", "Someone says this to you. What does it mean?": "有人对你这么说。是什么意思？", "What does it mean?": "是什么意思？", "{a} of {b} steps": "{a}/{b} 步",
     "Looking at your scenes…": "正在查看你的场景…",
-    "Talk with someone from the scene": "和场景里的人聊天", "{n} done": "已完成 {n} 次", "Talk with {p}": "和{p}聊天", "Start the conversation": "开始对话",
+    "Talk with someone from the scene": "和场景里的人聊天", "Characters or pinyin (tone numbers are fine)": "汉字或拼音（可以用数字标声调）", "Right!": "对了！", "Right sound; the usual characters are shown below.": "读音对了；下面是常用的写法。", "Right syllables. Add tones next time.": "音节对了。下次加上声调。", "Right syllables, but a tone is wrong.": "音节对了，但声调错了。", "Not quite.": "不太对。", "Say it in Chinese: type it.": "用中文说：打出来。", "Next": "下一题", "{n} done": "已完成 {n} 次", "Talk with {p}": "和{p}聊天", "Start the conversation": "开始对话",
     "Chat in Chinese with someone from this scene. You get a goal; they answer in character, and if your Chinese has a mistake you first get a hint so you can try again. At the end you get your mistakes corrected.": "用中文和这个场景里的人聊天。你会得到一个目标；对方按角色回答。如果你的中文有错误，先给你提示让你再试一次。最后会帮你改正错误。",
     "Translation": "翻译", "Write in Chinese…": "用中文写…", "Thinking…": "思考中…", "Your goal:": "你的目标：", "Goal reached": "目标达成", "Goal not reached yet": "目标还没达成", "Feedback": "反馈",
     "Corrections: {s}": "改正：{s}", "说 Shadow the corrected sentences": "说 跟读改正后的句子", "Finish and get feedback": "结束并获取反馈", "New conversation": "新对话", "Start over": "重新开始",

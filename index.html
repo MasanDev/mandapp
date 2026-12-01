@@ -498,6 +498,7 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 8px);background:var(--
   <!-- LISTEN: hub for the ear exercises -->
   <section class="view" id="v-listen">
     <div class="stack">
+      <a class="tile2 wide" href="#stories"><i>故</i><span><b>Stories</b><small>Graded stories, heard first, then read</small></span></a>
       <a class="tile2 wide" href="#lyssna"><i>懂</i><span><b>Listen first</b><small>Hear sentences at your level, read later. Hard ones can go to Shadow.</small></span></a>
       <a class="tile2 wide" href="#tonpar"><i>调</i><span><b>Tone pairs</b><small>All 20 pairs with real voices</small></span></a>
       <a class="tile2 wide" href="#hor"><i>听</i><span><b>Ear training</b><small>Tones and minimal pairs</small></span></a>
@@ -1013,6 +1014,7 @@ function profileSummary() {
   if (p.focus && p.focus.length) parts.push("Focus: " + p.focus.join(", "));
   const hard = [...STATE.words.values()].filter(w => (w.card?.lapses || 0) >= 2).sort((a, b) => b.card.lapses - a.card.lapses).slice(0, 8).map(w => w.hanzi);
   if (hard.length) parts.push("Words the learner often forgets: " + hard.join("、"));
+  { const l1 = window.Mandapp && Mandapp.l1 ? Mandapp.l1.prompt() : ""; if (l1) parts.push(l1); }
   const notes = window.Mandapp && Mandapp.memory ? Mandapp.memory.summary() : ""; if (notes) parts.push("Teacher's notes about the learner: " + notes);
   return parts.join(". ");
 }
@@ -1137,9 +1139,11 @@ function pronBlock(pinyin, hanzi) {
     d.append(h("div", { style: "margin-top:6px" },
       h("div", { class: "small" }, h("span", { class: "zh" }, chars[i] || ""), " ", h("b", { class: "mono t" + s.tone }, MA.marked(s.syl, s.tone)), " · initial ", h("b", { class: "mono" }, info.ini || "–"), info.iniKind ? " (" + info.iniKind + ")" : "", " · final ", h("b", { class: "mono" }, info.fin.replace(/v/g, "ü")), " · " + t("tone") + " ", h("b", { class: "t" + sd.tones[i] }, sd.tones[i] === 5 ? t("neutral") : String(sd.tones[i])), sd.tones[i] !== s.tone ? " " + t("(written {n})", { n: s.tone }) : ""),
       info.iniTip ? h("div", { class: "note" }, t(info.iniTip)) : null,
+      (() => { const x = Mandapp.l1 && Mandapp.l1.tip(info.ini, info.fin); return x ? h("div", { class: "note", "data-noi18n": "" }, "🗣 " + Mandapp.l1.name() + ": " + x) : null; })(),
       info.traps.length ? h("div", { class: "row", style: "gap:4px;margin-top:2px" }, info.traps.map(x => h("span", { class: "pill flag" }, t(x)))) : null));
   });
   if (sd.notes.length) d.append(h("div", { class: "note", style: "margin-top:6px" }, sd.notes.map(x => t(x)).join(". ") + "."));
+  { const tt = Mandapp.l1 && Mandapp.l1.toneTip(); if (tt) d.append(h("div", { class: "note", style: "margin-top:6px", "data-noi18n": "" }, "🗣 " + tt)); }
   return d;
 }
 function openCharSheet(c) {
@@ -1958,6 +1962,7 @@ function openSettings() {
   const box = h("div", { class: "stack" },
     h("h2", { style: "margin-top:0" }, "Settings and memory"),
     h("label", { class: "lbl", for: "sLang" }, "Language / 语言"), langSel, explainRow,
+    Mandapp.l1 ? Mandapp.l1.settings() : null,
     h("label", { class: "lbl", for: "sKey" }, "Anthropic API key"), keyIn,
     h("div", { class: "row" }, keyTest, keyDel), keyNote,
     Mandapp.voice ? Mandapp.voice.settings(Mandapp.app) : null,
@@ -2139,6 +2144,8 @@ initStorage().then(async () => { await MOD.boot(Mandapp.app); route(); loadDict(
 <script src="modules/fluency.js"></script>
 <script src="modules/hanzi.js"></script>
 <script src="modules/progress-extra.js"></script>
+<script src="modules/l1.js"></script>
+<script src="modules/stories.js"></script>
 <script src="modules/app-guide.js"></script>
 <script src="modules/info.js"></script>
 </body>

@@ -80,6 +80,9 @@ body.infoopen{overflow:hidden}
 
   /* ---------------- the exercises ---------------- */
   const C = {
+    jeonday: "Jeon, E.-Y., & Day, R. R. (2016). The effectiveness of ER on reading proficiency: A meta-analysis. Reading in a Foreign Language, 28(2), 246–265.",
+    baills: "Baills, F., Suárez-González, N., González-Fuente, S., & Prieto, P. (2019). Observing and producing pitch gestures facilitates the learning of Mandarin Chinese tones and words. Studies in Second Language Acquisition, 41(1), 33–58.",
+    hirosh: "Hirosh, Z., & Degani, T. (2018). Direct and indirect effects of multilingualism on novel language learning: An integrative review. Psychonomic Bulletin & Review, 25(3), 892–916.",
     hanaoka: "Hanaoka, O. (2007). Output, noticing, and learning: An investigation into the role of spontaneous attention to form in a four-stage writing task. Language Teaching Research, 11(4), 459–479.",
     lyster: "Lyster, R., & Ranta, L. (1997). Corrective feedback and learner uptake: Negotiation of form in communicative classrooms. Studies in Second Language Acquisition, 19(1), 37–66.",
     mackey: "Mackey, A., & Goo, J. (2007). Interaction research in SLA: A meta-analysis and research synthesis. In A. Mackey (Ed.), Conversational Interaction in Second Language Acquisition (pp. 407–452). Oxford University Press.",
@@ -140,7 +143,8 @@ body.infoopen{overflow:hidden}
       { en: "The pitch tracker behind the curve: YIN candidates weighted by a distribution of thresholds, then the smoothest path, which avoids octave jumps.", zh: "曲线背后的音高算法：按阈值分布给 YIN 候选打分，再选最平滑的路径，避免八度跳跃。", cite: C.pyin },
       { en: "The five-level tone numbers (55, 35, 214, 51) behind the 1–5 scale.", zh: "五度标记（55、35、214、51），即 1–5 度刻度的来源。", cite: C.chao },
       { en: "Adult learners who learned characters with pinyin remembered the sound better, and those who wrote them by hand remembered the form better: always-visible pinyin helps sound, not the characters.", zh: "借助拼音学汉字的成人学习者更记得读音，手写的学习者更记得字形：一直显示拼音帮助的是读音，而不是汉字。", cite: C.guan11 },
-      { en: "Simplifying pitch into one short line per syllable, as the Prosogram does, brings the curve closer to what listeners actually hear.", zh: "像 Prosogram 那样把音高简化为每个音节一条短线，更接近听者实际听到的。", cite: C.mertens }
+      { en: "Simplifying pitch into one short line per syllable, as the Prosogram does, brings the curve closer to what listeners actually hear.", zh: "像 Prosogram 那样把音高简化为每个音节一条短线，更接近听者实际听到的。", cite: C.mertens },
+      { en: "✍ Trace: learners who drew the pitch of words with their hand while listening learned tones and words better than those who only listened.", zh: "✍ 描画：边听边用手画出词的音高的学习者，声调和词学得比只听的人好。", cite: C.baills }
     ]
   }, ["skugga", "ova"]);
 
@@ -201,7 +205,8 @@ body.infoopen{overflow:hidden}
     refs: [
       { en: "Training with many words and many speakers (high-variability training) generalised to new words and voices.", zh: "使用大量词和多个说话人的训练（高变异性训练）能迁移到新词和新声音。", cite: C.logan },
       { en: "A review of decades of high-variability pronunciation training: it reliably improves perception and often production.", zh: "对几十年高变异性发音训练研究的综述：它能稳定提高听辨，也常常改善发音。", cite: C.thomson },
-      { en: "Applied to Mandarin tones, this kind of training gave lasting gains.", zh: "用于普通话声调时，这类训练带来了持久的进步。", cite: C.wang99 }
+      { en: "Applied to Mandarin tones, this kind of training gave lasting gains.", zh: "用于普通话声调时，这类训练带来了持久的进步。", cite: C.wang99 },
+      { en: "People who already know several languages learn a new one more easily, partly through awareness of how languages differ; this is why Settings has a first-language choice (Swedish, German, Spanish) that steers the minimal pairs and the pronunciation tips.", zh: "已经会几门语言的人学新语言更容易，部分原因是他们知道语言之间的差别；所以设置里可以选母语（瑞典语、德语、西班牙语），用来调整最小对立对和发音提示。", cite: C.hirosh }
     ]
   }, ["hor"]);
 
@@ -426,4 +431,22 @@ body.infoopen{overflow:hidden}
     ],
     note: { en: "Character data: Make Me a Hanzi (LGPL / Arphic Public License). Stroke tool: Hanzi Writer (MIT).", zh: "汉字数据：Make Me a Hanzi（LGPL / Arphic 公共许可证）。笔画工具：Hanzi Writer（MIT）。" }
   }, []);
+  add("stories", {
+    en: {
+      title: "Stories",
+      what: "Easy story series in episodes, written by Claude for the words you know (aim: about 98 % known words) and checked against your word bank. Each episode: hear it first without the text, then read it with tap-to-look-up. The app counts the characters you read.",
+      how: ["Pick a genre and, if you like, one topic for the whole series: the same words then come back in every episode.", "Play the episode and follow the story without the text. It is fine to miss words.", "Read it. Tap only the words that stop you; guess the rest from context.", "Tap “I have read it” and go on to the next episode. Many easy episodes beat one hard text."],
+      why: "Reading a lot of easy, interesting text (extensive reading) builds vocabulary and reading speed; the gains are largest for adults. It only works when almost every word is known, which is why each episode is measured and rewritten when it has too many new words."
+    },
+    zh: {
+      title: "故事",
+      what: "Claude 按你认识的词写的分集简单故事（目标：约 98% 的词认识），并用你的词库检查。每一集先不看文字听，再读，点词可以查。应用会统计你读了多少字。",
+      how: ["选一个类型，愿意的话给整个系列定一个话题：这样每集都会出现同样的词。", "播放这一集，不看文字跟着故事听。漏掉一些词没关系。", "读一遍。只点那些让你读不下去的词；其他的根据上下文猜。", "点“我读完了”，接着读下一集。多读几集简单的胜过读一篇难的。"],
+      why: "大量阅读简单有趣的文字（泛读）能增加词汇量、提高阅读速度；对成年人效果最大。但只有几乎所有的词都认识时才有效，所以每一集都会测量，生词太多就重写。"
+    },
+    refs: [
+      { en: "A meta-analysis of extensive reading studies: reading proficiency improved, most for adults and with longer programmes.", zh: "泛读研究的元分析：阅读能力提高，成年人和较长的项目效果最大。", cite: C.jeonday },
+      { en: "Comfortable reading needs about 98 % known words.", zh: "轻松阅读需要认识约 98% 的词。", cite: C.laufer }
+    ]
+  }, ["stories"]);
 })();
