@@ -251,7 +251,7 @@ I18N.add("zh", {
 });
 // Shadow: Today / Mine / Free, the one-tap player and the Listen tab
 I18N.add("zh", {
-  "Today": "今天", "Mine": "我的", "Explore": "自选", "Listen": "听力", "What to shadow": "跟读什么", "Hands-free": "免手动", "Repeat the loop by itself until you tap the button": "自动重复，直到你再点一下按钮",
+  "Today": "今天", "Saved": "收藏", "Explore": "自选", "Listen": "听力", "What to shadow": "跟读什么", "Hands-free": "免手动", "Repeat the loop by itself until you tap the button": "自动重复，直到你再点一下按钮",
   "More": "更多", "Done": "完成", "The loop": "练习流程", "Play the voice before I speak": "我说之前先播放声音", "After I speak, play": "我说完后播放", "voice → me": "声音 → 我", "me": "我", "both at once": "同时播放", "nothing": "不播放",
   "Hear the voice while I record (headphones)": "录音时听声音（戴耳机）", "▶ Both at once": "▶ 同时播放", "Curve": "曲线", "Exact syllables (116 MB model, downloaded once)": "精确音节（116 MB 模型，只下载一次）", "The voice for this sentence": "这句话的声音",
   "Voice → me": "声音 → 我", "Native → me": "母语者 → 我", "▶ Me": "▶ 我", "Listen…": "听……", "Speak now": "现在说", "Recording… it stops when you go quiet": "录音中……你停下来就会结束", "Compare…": "对比……",

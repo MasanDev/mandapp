@@ -4,7 +4,7 @@
    - Generate a text: Claude writes a short coherent text at the learner's level (Mandapp.difficulty, area "shadow": Easy = a bit
      below, Medium = at the level or slightly above, Hard = above), from words they know and are learning; each line can be
      regenerated (↻). Also read by Azure.
-   Own and generated texts are saved in the shadow library (SK.shadowTexts) and listed under Mine › "Your texts". The choice is kept
+   Own and generated texts are saved in the shadow library (SK.shadowTexts) and listed under Saved › "Your texts". The choice is kept
    in localStorage "mandapp-shadow-src"; the generated draft in "mandapp-shadow-gen-v1". */
 (function () {
   "use strict";
