@@ -41,11 +41,19 @@ closed issue is reopened.
 
 1. List open issues with label `feedback` and `status:new` or `status:changes` in `MasanDev/mandapp-tester`. Read the body,
    the screenshot and all comments (newest tester comment first for `status:changes`).
-2. Decide: small and clear (a bug, layout, wording, a control that is hard to find) → fix. A change of direction (new
+2. Check the research first (Mattias' rule, 2026-12-02): does the change touch an established language-learning method
+   or finding? Read the SLA report (`/mnt/project-files/mandapp/sprakforskning/report.md`) and the sources for that
+   exercise in `modules/info.js`. Write the research impact in the report to Mattias (one or two lines per change). If the
+   change works against a method the app relies on (e.g. retrieval before seeing the answer, spacing, hidden pinyin from
+   HSK 3, no automatic pronunciation verdicts), it is a direction question → `needs-mattias`, even if it is small.
+3. Decide: small and clear (a bug, layout, wording, a control that is hard to find) → fix. A change of direction (new
    feature, removing or redesigning something, matters of taste, contradicting an earlier decision of Mattias) → add
    `needs-mattias`, comment what the question is, and tell Mattias; do not build it.
-3. Set `status:working`, fix it on a branch in `MasanDev/mandapp`, one PR per issue or a small group, with
+4. Set `status:working`, fix it on a branch in `MasanDev/mandapp`, one PR per issue or a small group, with
    `Feedback: MasanDev/mandapp-tester#N` in the PR body. Bump the `sw.js` cache version so the tester gets the update.
-4. Comment on the issue in Swedish, plainly: what changed and the PR link (end with the Claude Code footer).
-5. After the PR is merged and GitHub Pages has deployed, set `status:review`. The tester then sees "Ready to test" and a
+5. Before asking Mattias to merge: take before/after screenshots of the change (Playwright, iPhone size; a git worktree of
+   main for before and the PR branch for after), save them as `/mnt/project-files/mandapp/feedback-bilder/prN-fore.png`
+   and `prN-efter.png`, and attach them to the message to Mattias. Merge only after his ok.
+6. Comment on the issue in Swedish, plainly: what changed and the PR link (end with the Claude Code footer).
+7. After the PR is merged and GitHub Pages has deployed, set `status:review`. The tester then sees "Ready to test" and a
    green 💬 button.

@@ -135,6 +135,11 @@ canvas{width:100%;display:block;background:var(--surface);border:1px solid var(-
 .grades small{display:block;font:400 .7rem var(--mono);color:var(--muted)}
 .grades .g1{color:var(--bad)} .grades .g2{color:var(--warn)} .grades .g3{color:var(--accent)} .grades .g4{color:var(--good)}
 .grades .suggest{outline:2px solid var(--warn);outline-offset:1px}
+.grades.two{grid-template-columns:repeat(2,1fr)}
+.grades.two button{padding:14px 2px;font-size:1.05rem}
+.grades.pinned{position:sticky;bottom:calc(var(--tabh, 64px) + env(safe-area-inset-bottom, 0px) + 8px);z-index:6;background:var(--surface);padding:8px;margin:0 -8px;border-radius:14px;box-shadow:0 -6px 16px -10px rgba(10,20,40,.45)}
+body:has(.grades.pinned) .tfab{bottom:calc(150px + env(safe-area-inset-bottom, 0px))}
+body:has(.grades.pinned) .fbfab{bottom:calc(210px + env(safe-area-inset-bottom, 0px))}
 .empty{text-align:center;padding:30px 10px;color:var(--muted)}
 .empty b{display:block;color:var(--fg);font:700 1.1rem var(--display);margin-bottom:6px}
 
@@ -1304,13 +1309,33 @@ function sentenceBox(w) {
   else box.append(h("div", { class: "thinking", id: "sentNote" }, STATE.sample ? "Claude is writing sentences…" : "Example sentences need an API key (我 Settings)."));
   return box;
 }
+/* How the grade buttons look (Settings › Review buttons, localStorage mandapp-review-ui; tester feedback mandapp-tester#3, #4):
+   buttons 4 (Again/Hard/Good/Easy) or 2 (Again/Got it = FSRS Again/Good), times = show when the card comes back,
+   pinned = the buttons sit at the end of the card and stay on screen above the tab bar while scrolling. */
+const REVIEW_UI_KEY = "mandapp-review-ui";
+function reviewUi() { let o = {}; try { o = JSON.parse(localStorage.getItem(REVIEW_UI_KEY)) || {}; } catch { } return { buttons: o.buttons === 2 ? 2 : 4, times: o.times !== false, pinned: o.pinned !== false }; }
+function setReviewUi(patch) { try { localStorage.setItem(REVIEW_UI_KEY, JSON.stringify(Object.assign(reviewUi(), patch))); } catch { } }
+function reviewUiSettings() {
+  const o = reviewUi();
+  const n = h("select", { id: "sGrades" }, h("option", { value: "4" }, t("Four: Again, Hard, Good, Easy")), h("option", { value: "2" }, t("Two: Again, Got it")));
+  n.value = String(o.buttons);
+  const times = h("input", { type: "checkbox", checked: o.times }), pin = h("input", { type: "checkbox", checked: o.pinned });
+  n.onchange = () => setReviewUi({ buttons: +n.value }); times.onchange = () => setReviewUi({ times: times.checked }); pin.onchange = () => setReviewUi({ pinned: pin.checked });
+  return h("div", { class: "stack", style: "gap:4px" }, h("label", { class: "lbl", for: "sGrades" }, "Review buttons"), n,
+    h("label", { class: "row small", style: "gap:6px;align-items:center" }, times, t("Show when each card comes back")),
+    h("label", { class: "row small", style: "gap:6px;align-items:center" }, pin, t("Keep the buttons at the bottom of the screen")),
+    h("div", { class: "note" }, "Two buttons are enough for the schedule if you use them the same way every time: Again when you did not remember, Got it when you did."));
+}
 function gradeButtons(w) {
   const prev = F.repeat(dataToCard(RV.prod ? (w.pcard || newCardData()) : w.card), new Date());
-  const g = h("div", { class: "grades" });
-  const labels = [[R.Again, "Again", "g1"], [R.Hard, "Hard", "g2"], [R.Good, "Good", "g3"], [R.Easy, "Easy", "g4"]];
+  const ui = reviewUi();
+  const g = h("div", { class: "grades" + (ui.buttons === 2 ? " two" : "") + (ui.pinned ? " pinned" : "") });
+  const labels = ui.buttons === 2 ? [[R.Again, "Again", "g1"], [R.Good, "Got it", "g3"]] : [[R.Again, "Again", "g1"], [R.Hard, "Hard", "g2"], [R.Good, "Good", "g3"], [R.Easy, "Easy", "g4"]];
+  // pinned: move the row to the end of the card once the card is built
+  if (ui.pinned) queueMicrotask(() => { if (g.parentNode) g.parentNode.append(g); });
   for (const [r, l, c] of labels) {
     const due = +new Date(prev[r].card.due);
-    const b = h("button", { type: "button", class: c, onclick: () => grade(w, r) }, l, h("small", null, fmtIvl(due - now())));
+    const b = h("button", { type: "button", class: c, onclick: () => grade(w, r) }, l, ui.times ? h("small", null, fmtIvl(due - now())) : null);
     if (RV.prod) { const k = RV.check && RV.check.kind; if ((k === "wrong" && r === R.Again) || ((k === "tone" || k === "sound") && r === R.Hard) || (k === "ok" && r === R.Good)) b.classList.add("suggest"); }
     else if (r === R.Hard && (RV.revealMs || 0) > 3000 && w.card.state !== 0) b.classList.add("suggest");
     g.append(b);
@@ -1985,6 +2010,7 @@ function openSettings() {
     h("label", { class: "lbl", for: "sInt" }, "Interests (used in example sentences)"), interests,
     h("label", { class: "lbl", for: "sGoals" }, "Goal"), goals,
     h("label", { class: "lbl", for: "sNew" }, "New words per day"), npd,
+    reviewUiSettings(),
     h("label", { class: "lbl", for: "sTier" }, "Claude level for example sentences"), tier,
     h("label", { class: "lbl", for: "sTheme" }, "Theme"), theme,
     h("button", { class: "btn primary", type: "button", onclick: async () => {
