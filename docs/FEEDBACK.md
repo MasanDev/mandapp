@@ -46,6 +46,9 @@ closed issue is reopened.
    `needs-mattias`, comment what the question is, and tell Mattias; do not build it.
 3. Set `status:working`, fix it on a branch in `MasanDev/mandapp`, one PR per issue or a small group, with
    `Feedback: MasanDev/mandapp-tester#N` in the PR body. Bump the `sw.js` cache version so the tester gets the update.
-4. Comment on the issue in Swedish, plainly: what changed and the PR link (end with the Claude Code footer).
-5. After the PR is merged and GitHub Pages has deployed, set `status:review`. The tester then sees "Ready to test" and a
+4. Before asking Mattias to merge: take before/after screenshots of the change (Playwright, iPhone size; a git worktree of
+   main for before and the PR branch for after), save them as `/mnt/project-files/mandapp/feedback-bilder/prN-fore.png`
+   and `prN-efter.png`, and attach them to the message to Mattias. Merge only after his ok.
+5. Comment on the issue in Swedish, plainly: what changed and the PR link (end with the Claude Code footer).
+6. After the PR is merged and GitHub Pages has deployed, set `status:review`. The tester then sees "Ready to test" and a
    green 💬 button.
