@@ -1977,6 +1977,7 @@ function openSettings() {
     h("label", { class: "lbl", for: "sKey" }, "Anthropic API key"), keyIn,
     h("div", { class: "row" }, keyTest, keyDel), keyNote,
     Mandapp.voice ? Mandapp.voice.settings(Mandapp.app) : null,
+    Mandapp.feedback ? Mandapp.feedback.settings(Mandapp.app) : null,
     h("label", { class: "lbl", for: "sLevel" }, "Level"), level,
     h("a", { class: "btn", href: "#placement?new=1", style: "text-decoration:none;text-align:center", onclick: () => closeSheet() }, p.placement ? "Redo the placement test" : "Take the placement test"),
     h("label", { class: "lbl", for: "sInt" }, "Interests (used in example sentences)"), interests,
@@ -2159,5 +2160,6 @@ initStorage().then(async () => { await MOD.boot(Mandapp.app); route(); loadDict(
 <script src="modules/stories.js"></script>
 <script src="modules/app-guide.js"></script>
 <script src="modules/info.js"></script>
+<script src="modules/feedback.js"></script>
 </body>
 </html>
