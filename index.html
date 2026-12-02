@@ -124,6 +124,7 @@ canvas{width:100%;display:block;background:var(--surface);border:1px solid var(-
 /* pinyin above each character (core/ruby.js) */
 .rbl{line-height:1.5}
 .rbl .rc{display:inline-flex;flex-direction:column;align-items:center;vertical-align:bottom;margin:0 .02em;padding-top:2px}
+.rbl .rnb{white-space:nowrap}
 .rbl .rb{line-height:1.15}
 .rbl .rt{font-family:var(--body);font-size:max(.55em,11px);font-weight:600;letter-spacing:0;line-height:1.2;white-space:nowrap;padding:0 1px;-webkit-user-select:none;user-select:none}
 .rbl .rt sup{font-size:.75em;display:inline-block;width:0;white-space:nowrap;text-indent:1px}
@@ -210,7 +211,7 @@ body:has(.grades.pinned) .fbfab{bottom:calc(210px + env(safe-area-inset-bottom, 
 .sentcard[data-txt=hide] .pzh,.sentcard[data-txt=hide] .pyl,.sentcard[data-txt=hide] .svl,.sentcard[data-txt=zh] .pyl,.sentcard[data-txt=zh] .svl,.sentcard[data-txt=zhsv] .pyl{display:none}
 .sentcard[data-txt=zh] .pzh .rc:not(.on) .rt,.sentcard[data-txt=zhsv] .pzh .rc:not(.on) .rt{visibility:hidden}
 .pzh .rt{font-size:max(.42em,12px)}
-.pzh{font-family:var(--han);font-size:clamp(2rem,10vw,2.9rem);font-weight:700;letter-spacing:.05em;line-height:1.25}
+.pzh{font-family:var(--han);font-size:clamp(1.55rem,7.5vw,2.2rem);font-weight:700;letter-spacing:.05em;line-height:1.25}
 .pyl{font:600 1.1rem var(--body);letter-spacing:.02em}
 .svl{color:var(--muted)}
 .curvebox{display:flex;flex-direction:column;gap:4px}
@@ -261,9 +262,10 @@ body:has(.grades.pinned) .fbfab{bottom:calc(210px + env(safe-area-inset-bottom, 
 .recbtn.big[data-s="listen"] .ic-ear,.recbtn.big[data-s="play"] .ic-ear{display:block}
 .recbtn.big[data-s="rec"]{background:var(--seal)}
 .recbtn.big[data-s="rec"] i{display:block;border-radius:6px;width:26px;height:26px}
-.prow{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
-.prow .chip{justify-content:center;background:var(--surface);border:1px solid var(--line);padding:9px 2px;font-weight:600}
-.prow .chip:disabled{opacity:.45}
+.recrow{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;width:100%}
+.pside{display:flex;flex-direction:column;gap:6px;min-width:0}
+.pside .chip{justify-content:center;background:var(--surface);border:1px solid var(--line);padding:9px 4px;font-weight:600;font-size:.88rem;white-space:normal;line-height:1.2}
+.pside .chip:disabled{opacity:.45}
 .savedchips{flex-wrap:nowrap;overflow-x:auto;gap:6px;padding-bottom:2px;scrollbar-width:none}
 .savedchips .chip{flex:none;background:var(--surface);border:1px solid var(--line);white-space:nowrap;max-width:60vw;overflow:hidden;text-overflow:ellipsis}
 .savedchips .chip.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
@@ -432,18 +434,22 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 8px);background:var(--
       <div class="note" id="sylNote" hidden></div>
     </div>
     <div class="bigrec">
+      <div class="recrow">
+      <div class="pside" id="playRow">
+        <button type="button" class="chip" id="playNative"><span class="r">▶ </span>Native</button>
+      </div>
       <button type="button" class="recbtn big" id="recBtn" data-s="idle" aria-label="Listen, then speak">
         <svg class="ic-mic" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
         <svg class="ic-ear" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg>
         <i></i>
       </button>
+      <div class="pside">
+        <button type="button" class="chip" id="playMe" disabled>▶ Me</button>
+        <button type="button" class="chip" id="playSeq" disabled>Voice → me</button>
+      </div>
+      </div>
       <div class="liveline" id="contNote" aria-live="polite"></div>
       <div class="note center" id="recNote"></div>
-    </div>
-    <div class="prow" id="playRow">
-      <button type="button" class="chip" id="playNative"><span class="r">▶ </span>Native</button>
-      <button type="button" class="chip" id="playMe" disabled>▶ Me</button>
-      <button type="button" class="chip" id="playSeq" disabled>Voice → me</button>
     </div>
     <div class="takes" id="takesRow"></div>
     <div class="navrow" id="navRow" role="group" aria-label="Move in the list" hidden>
