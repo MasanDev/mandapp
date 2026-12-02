@@ -293,3 +293,9 @@ I18N.add("zh", {
   "Trace": "描画", "Draw the melody with your finger while the model plays": "示范播放时用手指画出旋律",
   "Trace: press on the curve and the model plays. Follow its melody with your finger, high for high, low for low. Turn on ↻ Loop to hear it again and again with a short pause. Then say it yourself while moving your hand.": "描画：按住曲线，示范就会播放。用手指跟着它的旋律画，高就往上，低就往下。打开“↻ 循环”可以隔一会儿反复听。然后边动手边自己说。", "Loop": "循环", "Play the model again and again, with a short pause, until you turn it off": "隔一会儿反复播放示范，直到你关掉"
 });
+I18N.add("zh", {
+  "Review buttons": "复习按钮", "Four: Again, Hard, Good, Easy": "四个：重来、难、良好、简单", "Two: Again, Got it": "两个：重来、记住了", "Got it": "记住了",
+  "Show when each card comes back": "显示每张卡片何时再出现", "Keep the buttons at the bottom of the screen": "按钮固定在屏幕底部",
+  "Two buttons are enough for the schedule if you use them the same way every time: Again when you did not remember, Got it when you did.": "只要每次用法一致，两个按钮就足够排程：没记住点“重来”，记住了点“记住了”。",
+  "Tapping hidden pinyin shows": "点击隐藏的拼音时显示", "The whole sentence": "整句", "Only that character": "只显示那个字"
+});

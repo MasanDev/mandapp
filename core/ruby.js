@@ -22,6 +22,8 @@
   const tr = (s, v) => (window.t ? window.t(s, v) : s);
   const PREFS = ["auto", "show", "tap"];
   const isHan = c => /[㐀-鿿豈-﫿]/.test(c);
+  const REVEAL = "mandapp-pinyin-reveal";   // "sentence" (default) | "char"
+  const revealPref = () => { try { return localStorage.getItem(REVEAL) === "char" ? "char" : "sentence"; } catch { return "sentence"; } };
   const pref = () => { try { const v = localStorage.getItem(KEY); return PREFS.includes(v) ? v : "auto"; } catch { return "auto"; } };
   function mode() {
     const p = pref(); if (p !== "auto") return p;
@@ -99,11 +101,12 @@
       if (r && wrap.contains(r) && !r.classList.contains("nopy")) {
         const rt = r.querySelector(".rt");
         // one tap shows the whole sentence's pinyin, not one syllable at a time (tester feedback, mandapp-tester#2)
-        if (rt && getComputedStyle(rt).visibility === "hidden") { wrap.querySelectorAll(".rc:not(.nopy)").forEach(x => x.classList.add("on")); ev.stopPropagation(); ev.preventDefault(); return; }
+        // Settings › "Tapping hidden pinyin shows": the whole sentence (default) or only that character
+        if (rt && getComputedStyle(rt).visibility === "hidden") { (revealPref() === "char" ? [r] : wrap.querySelectorAll(".rc:not(.nopy)")).forEach(x => x.classList.add("on")); ev.stopPropagation(); ev.preventDefault(); return; }
       }
       const seg = ev.target.closest && ev.target.closest(".seg");
       if (opts.onWord && seg && wrap.contains(seg)) { ev.stopPropagation(); opts.onWord(seg.dataset.w, zh, seg); return; }
-      if (r && r.classList.contains("on") && wrap.dataset.py !== "show") { wrap.querySelectorAll(".rc.on").forEach(x => x.classList.remove("on")); ev.stopPropagation(); }
+      if (r && r.classList.contains("on") && wrap.dataset.py !== "show") { (revealPref() === "char" ? [r] : wrap.querySelectorAll(".rc.on")).forEach(x => x.classList.remove("on")); ev.stopPropagation(); }
     });
     if (opts.onWord) wrap.addEventListener("keydown", ev => { const seg = ev.target.closest && ev.target.closest(".seg"); if (ev.key === "Enter" && seg) opts.onWord(seg.dataset.w, zh, seg); });
     return wrap;
@@ -118,7 +121,12 @@
     sel.onchange = () => { setPref(sel.value); try { Mandapp.app.toast(tr("Saved")); } catch { } };
     const lbl = el("label", "lbl", "Pinyin above characters"); lbl.htmlFor = "sPinyin";
     const box = el("div", "stack"); box.style.gap = "4px";
-    box.append(lbl, sel, el("div", "note", "Pinyin sits above each character, coloured by tone (1 red, 2 green, 3 blue, 4 purple, neutral grey). When it is hidden, tap a sentence to see its pinyin. The Shadow player has its own Text setting."));
+    const rsel = el("select"); rsel.id = "sPyReveal";
+    [["sentence", "The whole sentence"], ["char", "Only that character"]].forEach(([v, l]) => { const o = el("option", null, tr(l)); o.value = v; rsel.append(o); });
+    rsel.value = revealPref();
+    rsel.onchange = () => { try { localStorage.setItem(REVEAL, rsel.value); Mandapp.app.toast(tr("Saved")); } catch { } };
+    const rl = el("label", "small", tr("Tapping hidden pinyin shows")); rl.htmlFor = "sPyReveal";
+    box.append(lbl, sel, rl, rsel, el("div", "note", "Pinyin sits above each character, coloured by tone (1 red, 2 green, 3 blue, 4 purple, neutral grey). When it is hidden, tap a sentence to see its pinyin. The Shadow player has its own Text setting."));
     return box;
   }
 
