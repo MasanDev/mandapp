@@ -43,7 +43,8 @@ end of the main script in `index.html`; new parts live in their own file.
 | `words()` | all word cards (`hanzi`, `pinyin`, `en`, `card` (FSRS), `hsk` …) |
 | `hsk()` | `{ word: HSK level 1–6 }` |
 | `loadDict()`, `lookup(w)`, `bestEntry(w)`, `cleanDefs(defs)` | CC-CEDICT dictionary |
-| `segment(text)`, `pinyinNode(p)`, `pinyinText(p)`, `zhText(text)` | Chinese text helpers |
+| `segment(text)`, `pinyinNode(p)`, `pinyinText(p)`, `zhText(text, target?, pinyin?)` | Chinese text helpers; `zhText` draws pinyin above each character and makes words tappable |
+| `Ruby.text(zh, pinyin?, { mode, onWord, tones })` (global, core/ruby.js) | Chinese with pinyin above each character, tone colours, tap to show when hidden. Use it wherever a module shows pinyin; never put pinyin on a separate line |
 | `speak(text)`, `speakBtn(text)` | read aloud with the device voice |
 | `hasClaude()`, `claude(prompt, { modelTier })` | Claude with the learner's key; answers JSON. `modelTier`: `quick`, `default`, `complex` |
 | `claudeCall(body, tier)`, `models` | a raw Messages API request (for tool use): you pass `model`, `system`, `tools`, `messages` …, it returns the response JSON and throws `{ code }` like `claude`. See `modules/teacher-chat.js` for a tool loop |

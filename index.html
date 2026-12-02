@@ -114,11 +114,20 @@ canvas{width:100%;display:block;background:var(--surface);border:1px solid var(-
 .mean .en{color:var(--muted);font-size:.88rem;display:block;margin-top:2px}
 .ctx{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
 .ctx .lblrow{display:flex;justify-content:space-between;align-items:center;font:500 .68rem var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:4px;gap:8px}
-.ctx .zhline{font-family:var(--zh);font-size:1.12rem;line-height:1.9}
+.ctx .zhline{font-family:var(--zh);font-size:1.12rem}
 .ctx .sv{color:var(--muted);font-size:.85rem}
 .seg{cursor:pointer;border-radius:3px}
 .seg:hover{background:var(--sunk)}
 .seg.target{background:var(--accent-soft);border-bottom:2px solid var(--accent)}
+/* pinyin above each character (core/ruby.js) */
+.rbl{line-height:1.5}
+.rbl .rc{display:inline-flex;flex-direction:column;align-items:center;vertical-align:bottom;margin:0 .02em;padding-top:2px}
+.rbl .rb{line-height:1.15}
+.rbl .rt{font-family:var(--body);font-size:max(.55em,11px);font-weight:600;letter-spacing:0;line-height:1.2;white-space:nowrap;padding:0 1px;-webkit-user-select:none;user-select:none}
+.rbl .rt sup{font-size:.75em;display:inline-block;width:0;white-space:nowrap;text-indent:1px}
+.rbl .rc.nopy .rt,.rbl[data-py=tap] .rc:not(.on) .rt{visibility:hidden}
+.rbl[data-py=tap] .rc:not(.nopy){cursor:pointer}
+.rbl[data-py=tap] .rc:not(.on):not(.nopy) .rb{text-decoration:underline dotted color-mix(in srgb,var(--muted) 45%,transparent);text-underline-offset:4px;text-decoration-thickness:1px}
 .grades{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .grades button{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:10px 2px;font-weight:600}
 .grades small{display:block;font:400 .7rem var(--mono);color:var(--muted)}
@@ -192,6 +201,8 @@ canvas{width:100%;display:block;background:var(--surface);border:1px solid var(-
 .sentcard .txthid{display:none;min-height:96px;place-items:center;border:1.5px dashed var(--line);border-radius:16px;color:var(--muted);padding:12px}
 .sentcard[data-txt=hide] .txthid{display:grid}
 .sentcard[data-txt=hide] .pzh,.sentcard[data-txt=hide] .pyl,.sentcard[data-txt=hide] .svl,.sentcard[data-txt=zh] .pyl,.sentcard[data-txt=zh] .svl,.sentcard[data-txt=zhsv] .pyl{display:none}
+.sentcard[data-txt=zh] .pzh .rc:not(.on) .rt,.sentcard[data-txt=zhsv] .pzh .rc:not(.on) .rt{visibility:hidden}
+.pzh .rt{font-size:max(.42em,12px)}
 .pzh{font-family:var(--han);font-size:clamp(2rem,10vw,2.9rem);font-weight:700;letter-spacing:.05em;line-height:1.25}
 .pyl{font:600 1.1rem var(--body);letter-spacing:.02em}
 .svl{color:var(--muted)}
@@ -294,8 +305,8 @@ canvas{width:100%;display:block;background:var(--surface);border:1px solid var(-
 .rate4 button.sel{border-color:var(--accent);background:var(--accent-soft)}
 .rate4 .g1{color:var(--seal)} .rate4 .g4{color:var(--good)}
 .lszh{font-family:var(--han);font-size:clamp(1.5rem,7vw,2.1rem);font-weight:700;line-height:1.5;letter-spacing:.03em}
-.lszh .w{cursor:pointer;border-bottom:1px dotted transparent;border-radius:4px}
-.lszh .w:hover,.lszh .w.sel{border-bottom-color:var(--accent);background:var(--accent-soft)}
+.lszh .w,.lszh .seg{cursor:pointer;border-bottom:1px dotted transparent;border-radius:4px}
+.lszh .w:hover,.lszh .w.sel,.lszh .seg.sel{border-bottom-color:var(--accent);background:var(--accent-soft)}
 .lsgloss{min-height:1.3em;font-size:.88rem}
 .lslen{display:grid;grid-template-columns:repeat(3,1fr);background:var(--sunk);border-radius:12px;padding:3px;gap:3px}
 .lslen .chip{justify-content:center;background:transparent;border-radius:9px;padding:7px 0;font-weight:600;font-size:.85rem;color:var(--muted)}
@@ -330,7 +341,7 @@ canvas{width:100%;display:block;background:var(--surface);border:1px solid var(-
 .wrow .hz{font-family:var(--han);font-size:1.25rem;font-weight:700}
 .wrow .p{font-weight:600;font-size:.85rem}
 .wrow small{display:block;color:var(--muted);font-size:.8rem}
-.wrow .zhline{font-size:1.05rem;line-height:1.7}
+.wrow .zhline{font-size:1.05rem}
 .ib{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;border:1px solid var(--line);background:var(--surface);font-size:1rem;color:var(--accent);flex:none}
 .ib.done{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
 .ib:disabled{opacity:.5}
@@ -650,6 +661,7 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 8px);background:var(--
 <script src="core/modules.js"></script>
 <script src="vendor/ts-fsrs-5.4.2.umd.js"></script>
 <script src="analysis.js"></script>
+<script src="core/ruby.js"></script>
 <script src="core/answer.js"></script>
 <script src="align.js"></script>
 <script src="skugga.js"></script>
@@ -896,6 +908,8 @@ function handleDbError(e) {
   if (e && e.code === "quota_exceeded") showBanner(t("The database is full. Export and remove old words."));
   else toast(t("Could not save ({code})", { code: e && e.code || "error" }));
 }
+// a word with its pinyin above each character (core/ruby.js)
+function wordRuby(w, opts) { return Ruby.text(w.hanzi, w.pinyin || w.pinyinMarked || "", opts); }
 function wordPinyinNode(w, cls) { return w.pinyin ? pinyinNode(w.pinyin, cls) : h("span", { class: cls || "" }, w.pinyinMarked || ""); }
 
 /* ============ Claude ============ */
@@ -1061,14 +1075,10 @@ function speak(text, o) {
 const speakBtn = text => h("button", { class: "chip", type: "button", "aria-label": "Listen", onclick: ev => { ev.stopPropagation(); speak(text); } }, "▶");
 
 /* ============ tappable text + sheets ============ */
-function zhText(text, target) {
-  const wrap = h("span", { class: "zhline zh" });
-  if (!DICT.ready) { wrap.append(text); loadDict().then(() => { wrap.replaceWith(zhText(text, target)); }).catch(() => { }); return wrap; }
-  for (const s of segment(text)) {
-    if (!s.w) { wrap.append(s.t); continue; }
-    wrap.append(h("span", { class: "seg" + (target && s.t === target ? " target" : ""), role: "button", tabindex: "0", onclick: () => openWordSheet(s.t, text), onkeydown: ev => { if (ev.key === "Enter") openWordSheet(s.t, text); } }, s.t));
-  }
-  return wrap;
+// Chinese text with pinyin above each character (core/ruby.js); tap a word to open it. pinyin is optional
+// (tone numbers or marks, one syllable per character); without it the dictionary gives the syllables.
+function zhText(text, target, pinyin, opts) {
+  return Ruby.text(text, pinyin, Object.assign({ target, onWord: openWordSheet, cls: "zhline" }, opts || {}));
 }
 let sheetEls = null;
 function openSheet(content) {
@@ -1085,7 +1095,7 @@ function openWordSheet(word, sentence) {
   const es = lookup(word); const best = bestEntry(word); const inDeck = STATE.byHanzi.get(word);
   const box = h("div", { class: "stack" });
   const head = h("div", { class: "row", style: "justify-content:space-between" },
-    h("div", null, h("span", { class: "hw" }, word), " ", best ? pinyinNode(best.p, "mono") : ""),
+    h("div", null, h("span", { class: "hw" }, Ruby.text(word, best ? best.p : "", { mode: "show" }))),
     h("div", { class: "row" }, speakBtn(word), HSK[word] ? h("span", { class: "chip" }, "HSK " + HSK[word]) : null));
   box.append(head);
   if (es.length) {
@@ -1149,7 +1159,7 @@ function pronBlock(pinyin, hanzi) {
 function openCharSheet(c) {
   const box = h("div", { class: "stack" });
   const es = lookup(c);
-  box.append(h("div", { class: "row", style: "justify-content:space-between" }, h("div", null, h("span", { class: "hw" }, c), " ", es[0] ? pinyinNode(es[0].p, "mono") : ""), speakBtn(c)));
+  box.append(h("div", { class: "row", style: "justify-content:space-between" }, h("div", null, h("span", { class: "hw" }, Ruby.text(c, es[0] ? es[0].p : "", { mode: "show" }))), speakBtn(c)));
   es.slice(0, 4).forEach(e => box.append(h("div", { class: "small" }, pinyinNode(e.p, "mono"), " ", cleanDefs(e.e))));
   const mine = [...STATE.words.values()].filter(w => w.hanzi.includes(c) && w.hanzi !== c).slice(0, 20);
   box.append(h("label", { class: "lbl" }, t("Your words with {c}", { c })));
@@ -1260,13 +1270,13 @@ function renderReview() {
   if (audioFront) {
     card.append(h("div", { style: "text-align:center;margin-top:20px" }, h("button", { class: "btn", type: "button", style: "font-size:2rem;padding:18px 28px", "aria-label": "Listen again", onclick: () => speak(w.hanzi) }, "🔊")), h("div", { class: "note", style: "text-align:center" }, "Listen and try to understand the word."));
     if (RV.spokenFor !== w.id) { RV.spokenFor = w.id; setTimeout(() => speak(w.hanzi), 150); }
-  } else card.append(h("div", { class: "big" }, w.hanzi));
+  } else card.append(h("div", { class: "big" }, RV.revealed ? wordRuby(w, { mode: "show" }) : w.hanzi));
   if ((w.card.lapses || 0) >= 6) card.append(h("div", { class: "note", style: "text-align:center" }, "This word is a leech. Try a memory image, compare it with words you mix it up with, or pause it in the word list."));
   if (!RV.revealed) {
     card.append(h("div", { style: "flex:1" }));
     card.append(h("button", { class: "btn primary block", type: "button", id: "btnReveal", onclick: reveal }, "Show answer"));
   } else {
-    card.append(h("div", { class: "py" }, wordPinyinNode(w), " ", speakBtn(w.hanzi)));
+    card.append(h("div", { class: "py" }, speakBtn(w.hanzi)));
     card.append(h("div", { class: "mean" }, w.sv ? h("div", null, w.sv) : null, h("span", { class: "en" }, w.defs), w.hsk ? h("span", { class: "chip", style: "margin-top:4px" }, "HSK " + w.hsk) : null));
     card.append(gradeButtons(w));   // right under the meaning, so grading needs no scrolling
     card.append(sentenceBox(w));
@@ -1350,8 +1360,8 @@ function renderProdCard(w, card) {
   }
   if (!RV.check) RV.check = Answer.word({ hanzi: w.hanzi, pinyin: w.pinyin }, RV.typed);
   const [cls, msg] = PROD_RES[RV.check.kind] || PROD_RES.empty;
-  card.append(h("div", { class: "big", lang: "zh-CN" }, w.hanzi));
-  card.append(h("div", { class: "py" }, wordPinyinNode(w), " ", speakBtn(w.hanzi)));
+  card.append(h("div", { class: "big", lang: "zh-CN" }, wordRuby(w, { mode: "show" })));
+  card.append(h("div", { class: "py" }, speakBtn(w.hanzi)));
   card.append(h("div", { class: cls || "note", style: "text-align:center" }, t(msg), RV.check.typed ? h("span", { class: "note", "data-noi18n": "" }, " · " + RV.check.typed) : null));
   card.append(gradeButtons(w));
   if (RV.cloze) card.append(h("div", { class: "ctx" }, zhText(RV.cloze.zh, w.hanzi), h("div", { class: "sv" }, RV.cloze.sv), h("div", { class: "row", style: "margin-top:4px" }, speakBtn(RV.cloze.zh))));
@@ -1398,7 +1408,7 @@ function resultRow(e) {
   const btn = h("button", { class: "add" + (has ? " done" : ""), type: "button", "aria-label": has ? t("Already there") : t("Add {w}", { w: e.s }) }, has ? "✓" : "+");
   if (!has) btn.onclick = async ev => { ev.stopPropagation(); btn.disabled = true; await addWord(e.s, { source: "sökning", pinyin: e.p, defs: cleanDefs(e.e) }); btn.textContent = "✓"; btn.classList.add("done"); };
   return h("div", { class: "item", role: "button", tabindex: "0", onclick: () => openWordSheet(e.s) },
-    h("div", { class: "w" }, h("span", { class: "hz" }, e.s), e.t !== e.s ? h("span", { class: "muted small zh" }, " " + e.t) : null, pinyinNode(e.p, "pyi"), HSK[e.s] ? h("span", { class: "pill new", style: "margin-left:6px" }, "HSK " + HSK[e.s]) : null, h("span", { class: "def" }, cleanDefs(e.e))), btn);
+    h("div", { class: "w" }, h("span", { class: "hz" }, Ruby.text(e.s, e.p, { mode: "show" })), e.t !== e.s ? h("span", { class: "muted small zh" }, " " + e.t) : null, HSK[e.s] ? h("span", { class: "pill new", style: "margin-left:6px" }, "HSK " + HSK[e.s]) : null, h("span", { class: "def" }, cleanDefs(e.e))), btn);
 }
 $("#tabText").onclick = () => { $("#tabText").classList.add("on"); $("#tabFoto").classList.remove("on"); $("#addText").hidden = false; $("#addFoto").hidden = true; };
 $("#tabFoto").onclick = () => { $("#tabFoto").classList.add("on"); $("#tabText").classList.remove("on"); $("#addText").hidden = true; $("#addFoto").hidden = false; };
@@ -1437,7 +1447,7 @@ function renderPickList(out, words, source) {
     checks.push([cb, w]);
     const be = bestEntry(w.hanzi);
     list.append(h("label", { class: "item" }, cb,
-      h("div", { class: "w" }, h("span", { class: "hz zh" }, w.hanzi), be ? pinyinNode(be.p, "pyi") : h("span", { class: "pyi" }, w.pinyin), lvl ? h("span", { class: "pill new", style: "margin-left:6px" }, "HSK " + lvl) : null, h("span", { class: "def" }, w.sv || (be ? cleanDefs(be.e) : ""))),
+      h("div", { class: "w" }, h("span", { class: "hz zh" }, Ruby.text(w.hanzi, be ? be.p : w.pinyin)), lvl ? h("span", { class: "pill new", style: "margin-left:6px" }, "HSK " + lvl) : null, h("span", { class: "def" }, w.sv || (be ? cleanDefs(be.e) : ""))),
       has ? h("span", { class: "pill young" }, "Have") : null));
   }
   out.append(list);
@@ -1567,7 +1577,7 @@ function wordRow(w, i) {
   const re = h("button", { class: "ib", type: "button", "aria-label": t("Replace {w} with another word", { w: w.hanzi }), onclick: () => regenWord(i) }, "↻");
   return h("div", { class: "wrow" },
     h("div", { style: "min-width:0" },
-      h("div", { class: "w" }, h("span", { class: "hz", role: "button", tabindex: "0", onclick: () => openWordSheet(w.hanzi) }, w.hanzi), be ? pinyinNode(be.p, "p") : h("span", { class: "p" }, w.pinyin),
+      h("div", { class: "w" }, h("span", { class: "hz", role: "button", tabindex: "0", onclick: () => openWordSheet(w.hanzi) }, Ruby.text(w.hanzi, w.pinyin || (be ? be.p : ""))),
         c ? h("a", { class: "cnt", href: "#ova?q=" + encodeURIComponent(w.hanzi), title: "Native sentences with the word" }, t("{n} audio", { n: c })) : h("span", { class: "cnt z" }, t("{n} audio", { n: 0 }))),
       h("small", null, w.sv + (w.note ? " · " + w.note : ""))),
     add, re);
@@ -1634,10 +1644,10 @@ function cram(words) {
     if (!q.length) { box.append(h("div", { class: "empty" }, h("b", null, "All words done!"), "Add the words you want to keep to your word bank.")); box.append(h("button", { class: "btn block", type: "button", onclick: closeSheet }, "Close")); return; }
     const w = q[0]; const be = bestEntry(w.hanzi);
     box.append(h("div", { class: "progress" }, h("span", null, "Cram"), h("span", null, t("{n} left", { n: q.length }))));
-    box.append(h("div", { class: "big" }, w.hanzi));
+    box.append(h("div", { class: "big" }, shown ? Ruby.text(w.hanzi, be ? be.p : w.pinyin, { mode: "show" }) : w.hanzi));
     if (!shown) box.append(h("button", { class: "btn primary block", type: "button", onclick: () => { shown = true; draw(); } }, "Show"));
     else {
-      box.append(h("div", { class: "py" }, be ? pinyinNode(be.p) : w.pinyin, " ", speakBtn(w.hanzi)), h("div", { class: "mean" }, w.sv, w.note ? h("span", { class: "en" }, w.note) : null));
+      box.append(h("div", { class: "py" }, speakBtn(w.hanzi)), h("div", { class: "mean" }, w.sv, w.note ? h("span", { class: "en" }, w.note) : null));
       box.append(h("div", { class: "grades", style: "grid-template-columns:1fr 1fr" },
         h("button", { class: "g1", type: "button", onclick: () => { q.push(q.shift()); shown = false; draw(); } }, "Again"),
         h("button", { class: "g3", type: "button", onclick: () => { q.shift(); shown = false; draw(); } }, "Knew it")));
@@ -1696,7 +1706,7 @@ function renderWords() {
   $("#wcount").textContent = t.n("{n} word", "{n} words", ws.length);
   const list = $("#wlist"); list.replaceChildren();
   ws.slice(0, 300).forEach(w => list.append(h("button", { class: "item", type: "button", onclick: () => openWordDetail(w.id) },
-    h("div", { class: "w" }, h("span", { class: "hz" }, w.hanzi), wordPinyinNode(w, "pyi"), h("span", { class: "def" }, w.sv || w.defs)),
+    h("div", { class: "w" }, h("span", { class: "hz" }, wordRuby(w)), h("span", { class: "def" }, w.sv || w.defs)),
     h("div", { class: "row", style: "flex:none" }, w.flagged ? h("span", { class: "pill flag" }, "★") : null, statusPill(w)))));
   if (ws.length > 300) list.append(h("div", { class: "note" }, "Showing the latest 300. Search to find more."));
 }
@@ -1774,7 +1784,7 @@ $("#knownBox") && $("#knownBox").addEventListener("toggle", e => { if (e.target.
 function openWordDetail(id) {
   const w = STATE.words.get(id); if (!w) return;
   const box = h("div", { class: "stack" });
-  box.append(h("div", { class: "row", style: "justify-content:space-between" }, h("div", null, h("span", { class: "hw" }, w.hanzi), " ", wordPinyinNode(w, "mono")), h("div", { class: "row" }, speakBtn(w.hanzi), statusPill(w))));
+  box.append(h("div", { class: "row", style: "justify-content:space-between" }, h("div", null, h("span", { class: "hw" }, wordRuby(w, { mode: "show" }))), h("div", { class: "row" }, speakBtn(w.hanzi), statusPill(w))));
   box.append(h("div", { class: "small muted" }, w.defs));
   const sv = h("input", { type: "text", id: "svEdit", value: w.sv || "", placeholder: "Your meaning or note" });
   box.append(h("label", { class: "lbl", for: "svEdit" }, "Meaning"), sv);
@@ -1962,6 +1972,7 @@ function openSettings() {
   const box = h("div", { class: "stack" },
     h("h2", { style: "margin-top:0" }, "Settings and memory"),
     h("label", { class: "lbl", for: "sLang" }, "Language / 语言"), langSel, explainRow,
+    window.Ruby ? Ruby.settings() : null,
     Mandapp.l1 ? Mandapp.l1.settings() : null,
     h("label", { class: "lbl", for: "sKey" }, "Anthropic API key"), keyIn,
     h("div", { class: "row" }, keyTest, keyDel), keyNote,

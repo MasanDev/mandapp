@@ -46,7 +46,7 @@
       const list = h("div", { class: "stack", style: "gap:2px" });
       for (const w of c.unknown.slice(0, 20)) {
         const e = ctx.bestEntry ? ctx.bestEntry(w) : null;
-        list.append(h("div", { class: "small" }, h("span", { class: "zh", lang: "zh-CN", "data-noi18n": "" }, w), " ", e ? h("span", { class: "mono note" }, ctx.pinyinText(e.p)) : null, " ", h("span", { "data-noi18n": "" }, e ? ctx.cleanDefs(e.e) : t("not in the dictionary"))));
+        list.append(h("div", { class: "small" }, Ruby.text(w, e ? e.p : ""), " ", h("span", { "data-noi18n": "" }, e ? ctx.cleanDefs(e.e) : t("not in the dictionary"))));
       }
       box.append(h("div", { class: "lbl" }, t("Words you may not know ({n})", { n: c.unknown.length })), list);
     }
