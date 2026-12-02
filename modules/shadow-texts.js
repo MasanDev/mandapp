@@ -1,5 +1,5 @@
 /* Shadow › Explore: shadow any text (the Explore tab on the Shadow start screen, #skugga). Native recordings are searched just
-   below this card (skugga.js renderFree); today's session and your own lists are the Today and Mine tabs.
+   below this card (skugga.js renderFree); your own lists are the Saved tab (key "mine"). Shadow is free practice with no grades.
    - Your own text: paste or write Chinese; it is split into sentences and read by an Azure voice (Settings → voice for texts).
    - Generate a text: Claude writes a short coherent text at the learner's level (Mandapp.difficulty, area "shadow": Easy = a bit
      below, Medium = at the level or slightly above, Hard = above), from words they know and are learning; each line can be

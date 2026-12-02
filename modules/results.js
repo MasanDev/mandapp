@@ -36,7 +36,7 @@
 
   if (Mandapp.teacherTools) Mandapp.teacherTools.register({
     name: "get_results", status: "Looking at your results…",
-    description: "How the learner did in each exercise (not just how much): tone-pair listening test per pair and common mix-ups, ear training per tone and sound contrast, shadowing self-ratings and hardest sentences, Listen-first ratings and hardest sentences, word review (Again rate, words missed recently, words often forgotten), and this week's targets. Weakest first, with app links. Use it before suggesting what to practise.",
+    description: "How the learner did in each exercise (not just how much): tone-pair listening test per pair and common mix-ups, ear training per tone and sound contrast, what was shadowed (free practice, no grades), Listen-first ratings and hardest sentences, word review (Again rate, words missed recently, words often forgotten), and this week's targets. Weakest first, with app links. Use it before suggesting what to practise.",
     input_schema: { type: "object", properties: { days: { type: "integer", description: "days of word review history, 1–30, default 14" } }, additionalProperties: false },
     run: (i, c) => { ctx = ctx || c; return getResults(i || {}); }
   });

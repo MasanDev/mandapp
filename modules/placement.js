@@ -10,8 +10,8 @@
    Modes: Quick (about 3 minutes: can-do question + adaptive vocabulary and listening, mixed) and Deep (about 15 minutes:
    about you, can-do, vocabulary, listening, reading, grammar (fill in the gap, like HSK 选词填空), tones).
    "Start clean" erases progress (words, reviews, shadowing, scenes, teacher chat and notes) but keeps keys and settings.
-   After the result the learner gets a starter pack: words at the edge of their level into Review, today's shadow session
-   rebuilt with native sentences at their level (Mandapp.level.fits), Listen first length set, a fresh week plan.
+   After the result the learner gets a starter pack: words at the edge of their level into Review, Listen first length
+   set, a fresh week plan. (Shadow is free practice; "Random native" in Explore picks sentences at the new level.)
    Scores are computed locally; Claude is only used (optionally) for a comment on the result.
    Saved in the profile: profile.placement {date, mode, level, theta, sd, label, skills, summary, comment}, profile.level,
    and from Deep: minutesPerDay, daysPerWeek, focus, goals, goalDate, interests. */
@@ -166,7 +166,7 @@
     show(h("h2", { style: "margin:0" }, "Start clean"),
       h("div", { class: "card stack" },
         h("b", null, "This erases"),
-        h("div", { class: "note" }, "Your word bank and reviews, shadowing grades and recordings, Listen first, tone-pair and ear-training results, scenes, the activity log and week plan, the teacher's chat, comments and notes, idioms, and your profile and placement result."),
+        h("div", { class: "note" }, "Your word bank and reviews, shadowing history and recordings, Listen first, tone-pair and ear-training results, scenes, the activity log and week plan, the teacher's chat, comments and notes, idioms, and your profile and placement result."),
         h("b", null, "This is kept"),
         h("div", { class: "note" }, "Your Anthropic and Azure keys, language, theme, voice settings, new words per day, the dictionary, the native sentence library and your test recordings for the pronunciation model."),
         h("div", { class: "note" }, "It cannot be undone. Export a backup first if you might want your data back."),
@@ -188,7 +188,7 @@
         const d = r.result; let tx;
         try { tx = d.transaction(["attempts", "kv", "items"], "readwrite"); } catch { d.close(); return res(); }
         tx.objectStore("attempts").clear();
-        const kv = tx.objectStore("kv"); for (const k of ["srs", "lsrs", "daypass", "listen"]) kv.delete(k);
+        const kv = tx.objectStore("kv"); for (const k of ["srs", "lsrs", "daypass", "listen", "shhist"]) kv.delete(k);
         const items = tx.objectStore("items"); const q = items.getAll();
         q.onsuccess = () => { for (const it of q.result || []) if (!PACKS.has(it.source)) items.delete(it.id); };
         tx.oncomplete = () => { d.close(); res(); }; tx.onerror = () => { d.close(); res(); }; tx.onabort = () => { d.close(); res(); };
@@ -547,7 +547,7 @@ Write a short, warm and concrete comment (3–4 sentences) in ${lang}: what the 
         pack.known.length ? h("label", { class: "row small", style: "align-items:flex-start;gap:8px;flex-wrap:nowrap" }, knownBox, h("span", null, t("Also save the {n} words you said you know as known (first review in about two months)", { n: pack.known.length }))) : null),
       h("div", { class: "card stack" },
         h("b", null, "Shadowing and listening"),
-        h("div", { class: "note" }, fitN ? t("Today's shadow session is rebuilt with native sentences at your level ({n} sentences fit).", { n: fitN }) : t("Today's shadow session is rebuilt so new sentences fit your level.")),
+        h("div", { class: "note" }, fitN ? t("In Shadow, Random native under Explore picks native sentences at your level ({n} sentences fit).", { n: fitN }) : t("In Shadow, Random native under Explore picks native sentences at your level.")),
         h("div", { class: "note" }, P.level <= 3 ? "Listen first is set to medium-length sentences (8–11 characters)." : "Listen first is set to longer sentences (12+ characters).")),
       h("div", { class: "card stack" },
         h("b", null, "This week"),
@@ -560,8 +560,6 @@ Write a short, warm and concrete comment (3–4 sentences) in ${lang}: what the 
     const added = await ctx.addWords(learn.map(w => ({ hanzi: w, extra: { source: "placement" } })));
     const knownN = known.length ? await ctx.addWords(known.map(w => ({ hanzi: w, extra: { source: "placement (known)", known: Date.now() } })), knownCard) : 0;
     try { localStorage.setItem("ls-len", S.result.level <= 3 ? "mid" : "long"); } catch { }
-    const SK = ctx.SK && ctx.SK();
-    if (SK && SK.rebuildDayPass) { try { await SK.rebuildDayPass(); } catch (e) { console.warn("day pass", e); } }
     if (Mandapp.week) Mandapp.week.reset();
     if (Mandapp.activity) Mandapp.activity.record("placement", 1);
     return { added, known: knownN };
@@ -572,7 +570,7 @@ Write a short, warm and concrete comment (3–4 sentences) in ${lang}: what the 
       h("div", { class: "note" }, t("Added {a} new words and {b} known words.", { a: r.added, b: r.known })),
       h("div", { class: "stack", style: "gap:10px" },
         big("#repetera", "Learn your first words", t("Review: new words at your level, a few per day.")),
-        big("#skugga", "Today's shadow session", t("Native sentences at your level.")),
+        big("#skugga", "Shadow", t("Pick a recording or a text and practise it as long as you like.")),
         big("#lyssna", "Listen first", t("Hear a sentence, then read it.")),
         big("#scenes", "Make a scene", t("A mini course for a real situation, at your level (needs an API key)."))),
       h("a", { class: "btn primary block", href: "#hem", style: "text-decoration:none;text-align:center" }, "Go to the start screen"));
@@ -634,7 +632,7 @@ Write a short, warm and concrete comment (3–4 sentences) in ${lang}: what the 
     "Start clean": "清空重来", "Erase your progress and start over from zero. Keys and settings are kept.": "清除学习进度，从零开始。密钥和设置会保留。",
     "Tap again to erase everything": "再点一次即全部清除", "Erase my progress": "清除我的进度", "Erasing…": "正在清除…", "Could not erase everything": "无法全部清除",
     "This erases": "会清除", "This is kept": "会保留",
-    "Your word bank and reviews, shadowing grades and recordings, Listen first, tone-pair and ear-training results, scenes, the activity log and week plan, the teacher's chat, comments and notes, idioms, and your profile and placement result.": "词库和复习记录、跟读评分和录音、先听后读、声调组合和听辨结果、场景、活动记录和周计划、老师的聊天、点评和笔记、成语，以及你的个人资料和分级结果。",
+    "Your word bank and reviews, shadowing history and recordings, Listen first, tone-pair and ear-training results, scenes, the activity log and week plan, the teacher's chat, comments and notes, idioms, and your profile and placement result.": "词库和复习记录、跟读记录和录音、先听后读、声调组合和听辨结果、场景、活动记录和周计划、老师的聊天、点评和笔记、成语，以及你的个人资料和分级结果。",
     "Your Anthropic and Azure keys, language, theme, voice settings, new words per day, the dictionary, the native sentence library and your test recordings for the pronunciation model.": "Anthropic 和 Azure 密钥、语言、主题、语音设置、每天新词数、词典、母语者句子库，以及为发音模型录的测试录音。",
     "It cannot be undone. Export a backup first if you might want your data back.": "此操作无法撤销。如果以后可能还需要这些数据，请先导出备份。",
     "Export a backup first": "先导出备份", "Back": "返回", "Everything is erased. Pick how to find your level.": "已全部清除。请选择如何测试你的水平。",
@@ -662,14 +660,14 @@ Write a short, warm and concrete comment (3–4 sentences) in ${lang}: what the 
     "Practise at your level": "按你的水平练习", "Your level: {l}. This is what the app sets up now:": "你的水平：{l}。应用现在会准备这些：", "New words for Review (HSK {n})": "复习用的新词（HSK {n}）",
     "Words at the edge of your level, starting with the ones you did not know in the test. They are introduced a few per day in Review (New words per day in Settings). Tap a word to leave it out.": "刚好在你水平边缘的词，先放测试中你不认识的。它们会在复习中每天出现几个（每天新词数在设置里）。点一个词可以去掉它。",
     "Tap to leave it out": "点击去掉", "Also save the {n} words you said you know as known (first review in about two months)": "把你说认识的 {n} 个词也存为已认识（大约两个月后第一次复习）",
-    "Shadowing and listening": "跟读和听力", "Today's shadow session is rebuilt with native sentences at your level ({n} sentences fit).": "今天的跟读练习会用适合你水平的母语者句子重新安排（有 {n} 个句子合适）。",
-    "Today's shadow session is rebuilt so new sentences fit your level.": "今天的跟读练习会重新安排，让新句子适合你的水平。",
+    "Shadowing and listening": "跟读和听力", "In Shadow, Random native under Explore picks native sentences at your level ({n} sentences fit).": "在跟读的“探索”里，“随机母语句子”会选适合你水平的句子（有 {n} 个句子合适）。",
+    "In Shadow, Random native under Explore picks native sentences at your level.": "在跟读的“探索”里，“随机母语句子”会选适合你水平的句子。",
     "Listen first is set to medium-length sentences (8–11 characters).": "“先听后读”设为中等长度的句子（8–11 个字）。", "Listen first is set to longer sentences (12+ characters).": "“先听后读”设为较长的句子（12 个字以上）。",
     "This week": "本周", "The week plan on the start screen is made again from your time and focus. Generated texts, example sentences and scenes now use this level.": "首页的周计划会根据你的时间和重点重新制定。生成的文章、例句和场景现在都会用这个水平。",
     "Add and start": "添加并开始", "Setting up…": "正在准备…", "Skip, go to the start screen": "跳过，回到首页",
     "You are ready": "准备好了", "Added {a} new words and {b} known words.": "已添加 {a} 个新词和 {b} 个已认识的词。",
     "Learn your first words": "学习你的第一批词", "Review: new words at your level, a few per day.": "复习：适合你水平的新词，每天几个。",
-    "Today's shadow session": "今天的跟读练习", "Native sentences at your level.": "适合你水平的母语者句子。", "Listen first": "先听后读", "Hear a sentence, then read it.": "先听一句，再看文字。",
+    "Pick a recording or a text and practise it as long as you like.": "选一段录音或一篇文字，想练多久就练多久。", "Listen first": "先听后读", "Hear a sentence, then read it.": "先听一句，再看文字。",
     "Make a scene": "做一个场景", "A mini course for a real situation, at your level (needs an API key).": "针对真实情境的小课程，按你的水平（需要 API 密钥）。",
     "Go to the start screen": "回到首页", "Find your level": "测一测你的水平",
     "A quick (3 min) or deep (15 min) placement test. Then the app sets up words, sentences and exercises at your level.": "快速（3 分钟）或深入（15 分钟）的分级测试。之后应用会按你的水平准备词语、句子和练习。",

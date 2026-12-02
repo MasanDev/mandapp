@@ -16,8 +16,7 @@
     { key: "dict", label: "Dictation score", unit: "%", f: e => e.k === "dict" && e.sc != null ? e.sc : null },
     { key: "tone", label: "Tone pairs heard right", unit: "%", f: e => e.k === "tone" ? (e.ok ? 100 : 0) : null },
     { key: "prev", label: "Words recalled (typed)", unit: "%", f: e => e.k === "prev" ? (e.r > 1 ? 100 : 0) : null },
-    { key: "ret", label: "Retention, mature cards", unit: "%", f: e => e.k === "rev" && e.s === 2 ? (e.r > 1 ? 100 : 0) : null },
-    { key: "shadow", label: "Shadowing self-rating", unit: "/4", f: e => e.k === "shadow" && e.r ? e.r : null }
+    { key: "ret", label: "Retention, mature cards", unit: "%", f: e => e.k === "rev" && e.s === 2 ? (e.r > 1 ? 100 : 0) : null }
   ];
   function buckets(logs) {
     const now = Date.now(); const B = {}; SERIES.forEach(s => B[s.key] = Array.from({ length: WEEKS }, () => ({ s: 0, n: 0 })));
@@ -122,7 +121,7 @@
   document.head.append(css);
   I18N.add("zh", {
     "Trends (12 weeks)": "趋势（12 周）", "One point per week. Weeks with fewer than 5 answers are left out. ▲▼ = change since the first week shown.": "每周一个点。少于 5 次回答的周不显示。▲▼ = 和显示的第一周相比的变化。",
-    "Listening: understood": "听力：听懂", "Dictation score": "听写分数", "Tone pairs heard right": "声调组合听对", "Words recalled (typed)": "想起的词（打字）", "Retention, mature cards": "熟卡记住率", "Shadowing self-rating": "跟读自评",
+    "Listening: understood": "听力：听懂", "Dictation score": "听写分数", "Tone pairs heard right": "声调组合听对", "Words recalled (typed)": "想起的词（打字）", "Retention, mature cards": "熟卡记住率",
     "{n} answers in 12 weeks": "12 周内 {n} 次回答", "Trends show up after a week or two of practice.": "练习一两周后会显示趋势。", "Speaking speed, last round": "语速（最后一轮）",
     "Voice diary": "声音日记", "Once a month, read the same short passage aloud and talk freely for a minute. Then play this month next to your first month and listen for the change. Recordings stay on this device.": "每个月朗读同一段短文，再自由说一分钟。然后把这个月和第一个月放在一起听，听出变化。录音只保存在这台设备上。",
     "No entry for this month yet.": "这个月还没有记录。", "1. Read this aloud": "1. 朗读这段", "2. Talk freely for one minute": "2. 自由说一分钟", "What did you do this month? What was hard, what was fun?": "这个月你做了什么？什么难，什么有意思？",
