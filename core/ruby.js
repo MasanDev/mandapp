@@ -79,9 +79,18 @@
     // punctuation and other text get the same box with an empty pinyin row, so everything sits on one baseline;
     // whitespace stays plain text so lines can break there
     const box = str => { const r = el("span", "rc nopy"); r.append(el("span", "rt", "\u00a0"), el("span", "rb", str)); return r; };
+    // closing punctuation (。，！？ …) never starts a line: it is kept together with the character or word before it
+    const CLOSE = /^[。，、！？；：.,!?;:…）)」』”’》〉】]/;
+    const glue = (host, b, str) => {
+      const prev = host.lastChild;
+      if (!CLOSE.test(str) || !prev || prev.nodeType !== 1) { host.append(b); return; }
+      const g = prev.classList.contains("rnb") ? prev : el("span", "rnb");
+      if (g !== prev) { host.replaceChild(g, prev); g.append(prev); }
+      g.append(b);
+    };
     const run = (host, str) => {
       let plain = "";
-      const flush = () => { if (!plain) return; plain.split(/(\s+)/).forEach(x => { if (!x) return; host.append(/^\s+$/.test(x) ? x : box(x)); }); plain = ""; };
+      const flush = () => { if (!plain) return; plain.split(/(\s+)/).forEach(x => { if (!x) return; if (/^\s+$/.test(x)) host.append(x); else glue(host, box(x), x); }); plain = ""; };
       for (const c of str) { if (isHan(c)) { flush(); host.append(ruby(c)); } else plain += c; }
       flush();
     };
