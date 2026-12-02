@@ -12,9 +12,9 @@
    Modes (Settings › Pinyin above characters, localStorage "mandapp-pinyin"):
      auto (default)  "show" below HSK 3, "tap" from HSK 3 (Mandapp.level)
      show            pinyin over every character
-     tap             the pinyin row keeps its space but is invisible; tap a character to show its syllable.
-   Tapping a character whose syllable is hidden shows it (whatever hides it: the mode or a parent such as the Shadow
-   player's text setting). Tapping it again opens the word when the text has onWord, otherwise hides it again.
+     tap             the pinyin row keeps its space but is invisible; tap a character to show the pinyin of the whole text.
+   Tapping a character whose syllable is hidden shows the pinyin of every character in that text (whatever hides it: the mode or a parent such as the Shadow
+   player's text setting). Tapping it again opens the word when the text has onWord, otherwise hides them again.
    Revealed syllables stay until the text is drawn again. */
 (function () {
   "use strict";
@@ -98,11 +98,12 @@
       const r = ev.target.closest && ev.target.closest(".rc");
       if (r && wrap.contains(r) && !r.classList.contains("nopy")) {
         const rt = r.querySelector(".rt");
-        if (rt && getComputedStyle(rt).visibility === "hidden") { r.classList.add("on"); ev.stopPropagation(); ev.preventDefault(); return; }
+        // one tap shows the whole sentence's pinyin, not one syllable at a time (tester feedback, mandapp-tester#2)
+        if (rt && getComputedStyle(rt).visibility === "hidden") { wrap.querySelectorAll(".rc:not(.nopy)").forEach(x => x.classList.add("on")); ev.stopPropagation(); ev.preventDefault(); return; }
       }
       const seg = ev.target.closest && ev.target.closest(".seg");
       if (opts.onWord && seg && wrap.contains(seg)) { ev.stopPropagation(); opts.onWord(seg.dataset.w, zh, seg); return; }
-      if (r && r.classList.contains("on") && wrap.dataset.py !== "show") { r.classList.remove("on"); ev.stopPropagation(); }
+      if (r && r.classList.contains("on") && wrap.dataset.py !== "show") { wrap.querySelectorAll(".rc.on").forEach(x => x.classList.remove("on")); ev.stopPropagation(); }
     });
     if (opts.onWord) wrap.addEventListener("keydown", ev => { const seg = ev.target.closest && ev.target.closest(".seg"); if (ev.key === "Enter" && seg) opts.onWord(seg.dataset.w, zh, seg); });
     return wrap;
@@ -111,13 +112,13 @@
   // Settings › "Pinyin above characters"
   function settings() {
     const sel = el("select"); sel.id = "sPinyin";
-    [["auto", "Automatic: always below HSK 3, tap to show from HSK 3"], ["show", "Always show"], ["tap", "Tap a character to show it"]]
+    [["auto", "Automatic: always below HSK 3, tap to show from HSK 3"], ["show", "Always show"], ["tap", "Tap a sentence to show its pinyin"]]
       .forEach(([v, l]) => { const o = el("option", null, tr(l)); o.value = v; sel.append(o); });
     sel.value = pref();
     sel.onchange = () => { setPref(sel.value); try { Mandapp.app.toast(tr("Saved")); } catch { } };
     const lbl = el("label", "lbl", "Pinyin above characters"); lbl.htmlFor = "sPinyin";
     const box = el("div", "stack"); box.style.gap = "4px";
-    box.append(lbl, sel, el("div", "note", "Pinyin sits above each character, coloured by tone (1 red, 2 green, 3 blue, 4 purple, neutral grey). When it is hidden, tap a character to see its syllable. The Shadow player has its own Text setting."));
+    box.append(lbl, sel, el("div", "note", "Pinyin sits above each character, coloured by tone (1 red, 2 green, 3 blue, 4 purple, neutral grey). When it is hidden, tap a sentence to see its pinyin. The Shadow player has its own Text setting."));
     return box;
   }
 
@@ -125,8 +126,8 @@
   if (window.I18N) I18N.add("zh", {
     "Pinyin above characters": "汉字上方的拼音",
     "Automatic: always below HSK 3, tap to show from HSK 3": "自动：HSK 3 以下总是显示，HSK 3 起点击显示",
-    "Always show": "总是显示", "Tap a character to show it": "点击汉字显示",
-    "Pinyin sits above each character, coloured by tone (1 red, 2 green, 3 blue, 4 purple, neutral grey). When it is hidden, tap a character to see its syllable. The Shadow player has its own Text setting.":
-      "拼音在每个汉字上方，按声调着色（一声红、二声绿、三声蓝、四声紫、轻声灰）。拼音隐藏时，点击汉字可以看到它的读音。跟读播放器有自己的文字设置。"
+    "Always show": "总是显示", "Tap a sentence to show its pinyin": "点击句子显示拼音",
+    "Pinyin sits above each character, coloured by tone (1 red, 2 green, 3 blue, 4 purple, neutral grey). When it is hidden, tap a sentence to see its pinyin. The Shadow player has its own Text setting.":
+      "拼音在每个汉字上方，按声调着色（一声红、二声绿、三声蓝、四声紫、轻声灰）。拼音隐藏时，点击句子可以看到拼音。跟读播放器有自己的文字设置。"
   });
 })();
