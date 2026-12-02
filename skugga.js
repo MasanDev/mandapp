@@ -50,6 +50,8 @@ if ("speechSynthesis" in window) { pickVoice(); speechSynthesis.onvoiceschanged 
 function speak(t, rate) { return new Promise(res => { try { const u = new SpeechSynthesisUtterance(t); u.lang = "zh-CN"; if (zhVoice) u.voice = zhVoice; u.rate = rate || 0.85; u.onend = res; u.onerror = res; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch { res(); } }); }
 
 /* ---------- pinyin rendering ---------- */
+// characters with the pinyin above each one (core/ruby.js); mode "show" where the pinyin is the answer
+const rb = (zh, pinyin, o) => window.Ruby ? Ruby.text(zh, pinyin, o) : h("span", { class: "zh" }, zh);
 function pyNode(syls, tones) { const w = h("span"); syls.forEach((s, i) => { if (i) w.append(" "); const t = tones ? tones[i] : s.tone; w.append(h("span", { class: "t" + s.tone }, MA.marked(s.syl, s.tone)), tones && t !== s.tone ? h("sup", { class: "t" + t, title: T("pronounced with tone {n}", { n: t }) }, "→" + t) : ""); }); return w; }
 
 /* ---------- PRACTICE ---------- */
@@ -172,7 +174,7 @@ function renderItem() {
   $("#result").replaceChildren(); TAKES.length = 0; TAKE_SEL = -1; NATIVE = null; renderTakes(); drawMimic(); AB.a = AB.b = null; AB.loop = false; $("#loopBtn").classList.remove("on"); updAB();
   if (!CUR) { $("#oZh").textContent = T("The library is empty"); $("#oPy").textContent = ""; $("#oSv").textContent = ""; $("#breakdown").replaceChildren(); $("#modelRow").replaceChildren(); return; }
   const syls = itemSyls(CUR); const sd = MA.sandhi(syls, CUR.zh);
-  $("#oZh").textContent = CUR.zh; $("#oPy").replaceChildren(pyNode(syls, sd.tones)); $("#oSv").textContent = CUR.sv || ""; $("#oVoice").textContent = isTts(CUR) ? (CUR.audio && CUR.ttsVoice && window.Mandapp && Mandapp.voice ? T("Azure voice: {v}", { v: Mandapp.voice.name(CUR.ttsVoice) }) : T("Device voice")) : vLabel(CUR.voice);
+  $("#oZh").replaceChildren(rb(CUR.zh, CUR.pinyin, { mode: "show", tones: sd.tones })); $("#oPy").replaceChildren(); $("#oSv").textContent = CUR.sv || ""; $("#oVoice").textContent = isTts(CUR) ? (CUR.audio && CUR.ttsVoice && window.Mandapp && Mandapp.voice ? T("Azure voice: {v}", { v: Mandapp.voice.name(CUR.ttsVoice) }) : T("Device voice")) : vLabel(CUR.voice);
   const natLbl = $("#playNative").lastChild; if (natLbl && natLbl.nodeType === 3) natLbl.textContent = isTts(CUR) ? T("Voice") : T("Native");
   $("#playSeq").textContent = isTts(CUR) ? T("Voice → me") : T("Native → me");
   // breakdown
@@ -774,7 +776,7 @@ async function renderLib() {
     const del = h("button", { class: "chip" }, "Delete");
     del.onclick = async () => { if (!del.dataset.arm) { del.dataset.arm = 1; del.textContent = T("Sure?"); return; } await DB.del("items", it.id); await loadItems(); if (CUR && CUR.id === it.id) CUR = ITEMS[0] || null; renderItemSel(); renderLib(); };
     list.append(h("div", { class: "item" },
-      h("div", { style: "min-width:0;flex:1" }, h("span", { class: "zh" }, it.zh), " ", isNative(it) ? h("span", { class: "tag" }, "native") : h("span", { class: "tag" }, "Azure"), h("div", { class: "note mono" }, pyNode(itemSyls(it))), it.sv ? h("div", { class: "note" }, it.sv) : null),
+      h("div", { style: "min-width:0;flex:1" }, rb(it.zh, it.pinyin), " ", isNative(it) ? h("span", { class: "tag" }, "native") : h("span", { class: "tag" }, "Azure"), it.sv ? h("div", { class: "note" }, it.sv) : null),
       h("div", { class: "row", style: "flex:none" }, h("button", { class: "chip", onclick: () => { selectItem(it.id); location.hash = "ova"; } }, "Practice"), del)));
   });
 }
@@ -831,7 +833,7 @@ function nextListen() {
       rows.forEach((r, i) => [...r.children].forEach((b, k) => { const t = k + 1; b.classList.remove("sel"); if (t === ans[i]) b.classList.add("right"); else if (t === pick[i]) b.classList.add("wrong"); }));
       const ok = pick.every((p, i) => p === ans[i]);
       await bumpListen(s => { ans.forEach((a, i) => { s.tones[a] = s.tones[a] || { n: 0, ok: 0 }; s.tones[a].n++; if (pick[i] === a) s.tones[a].ok++; else { const k = a + "→" + pick[i]; s.conf[k] = (s.conf[k] || 0) + 1; } }); });
-      area.append(h("div", { class: "card" }, h("div", { class: ok ? "ok" : "bad" }, T(ok ? "Correct!" : "Not quite.")), h("div", null, h("span", { class: "zh", style: "font-size:1.4rem" }, zh), " ", pyNode(syls)), MA.sandhi(syls, zh).notes.map(n => h("div", { class: "note" }, T(n)))));
+      area.append(h("div", { class: "card" }, h("div", { class: ok ? "ok" : "bad" }, T(ok ? "Correct!" : "Not quite.")), h("div", { style: "font-size:1.4rem" }, rb(zh, syls.map(x => x.syl + x.tone).join(" "), { mode: "show" })), MA.sandhi(syls, zh).notes.map(n => h("div", { class: "note" }, T(n)))));
       check.replaceWith(h("button", { class: "btn primary block", onclick: nextListen }, "Next"));
       Mandapp.activity.record("earTraining");
     };
@@ -962,7 +964,7 @@ async function showPair(k) {
   for (const w of words) {
     const s = MA.parsePinyin(w.pinyin);
     area.append(h("div", { class: "item" },
-      h("div", { style: "min-width:0;flex:1" }, h("span", { class: "zh" }, w.zh), " ", h("span", { class: "mono small" }, pyNode(s)), w.hsk ? h("span", { class: "tag" }, "HSK " + w.hsk) : null, h("div", { class: "note" }, w.en)),
+      h("div", { style: "min-width:0;flex:1" }, rb(w.zh, w.pinyin, { mode: "show" }), " ", w.hsk ? h("span", { class: "tag" }, "HSK " + w.hsk) : null, h("div", { class: "note" }, w.en)),
       h("div", { class: "row", style: "flex:none" },
         h("button", { class: "chip", "aria-label": "Listen", onclick: () => playTp(w.zh) }, "▶"),
         h("button", { class: "chip", onclick: async () => { const it = await ensureItem(w, "tonpar " + pairLabel(k)); await selectItem(it.id); location.hash = "ova"; } }, "Shadow"))));
@@ -984,7 +986,7 @@ async function pairQuiz(keys, only) {
       h("div", { style: "font-size:1.6rem;font-weight:700" }, T("{a} of {b} correct", { a: right, b: n })),
       missed.length ? h("div", { class: "lbl" }, "Missed") : h("div", { class: "ok" }, n ? T("All correct!") : ""),
       ...missed.map(([k, w]) => h("div", { class: "item" },
-        h("div", { style: "min-width:0;flex:1" }, h("span", { class: "zh" }, w.zh), " ", pyNode(MA.parsePinyin(w.pinyin)), " ", pairIcon(k), h("div", { class: "note" }, w.en)),
+        h("div", { style: "min-width:0;flex:1" }, rb(w.zh, w.pinyin, { mode: "show" }), " ", pairIcon(k), h("div", { class: "note" }, w.en)),
         h("button", { class: "chip", "aria-label": "Listen", onclick: () => playTp(w.zh) }, "▶"))),
       h("div", { class: "row", style: "flex-wrap:wrap" },
         missed.length ? h("button", { class: "btn primary", onclick: () => pairQuiz(keys, missed.slice()) }, "Practise the missed words") : null,
@@ -1009,7 +1011,7 @@ async function pairQuiz(keys, only) {
       const ans = [+k[0], +k[1]]; const ok = pick[0] === ans[0] && pick[1] === ans[1]; i++; if (ok) right++; else missed.push([k, w]); try { Store.appendLog({ k: "tone", p: k, ok: ok ? 1 : 0, v: 0, t: Date.now() }); } catch { }
       rows.forEach((r, j) => [...r.children].forEach((b, idx) => { if (!b.classList) return; const t = idx + 1; b.classList.remove("sel"); if (t === ans[j]) b.classList.add("right"); else if (t === pick[j]) b.classList.add("wrong"); }));
       await bumpListen(s => { s.tp = s.tp || {}; const o = s.tp[k] = s.tp[k] || { n: 0, ok: 0 }; o.n++; if (ok) o.ok++; if (!ok) { s.tpConf = s.tpConf || {}; const c = pairLabel(k) + "→" + pick[0] + "+" + (pick[1] === 5 ? 0 : pick[1]); s.tpConf[c] = (s.tpConf[c] || 0) + 1; } });
-      area.append(h("div", { class: "card" }, h("div", { class: ok ? "ok" : "bad" }, ok ? T("Correct!") : T("It was {w}.", { w: pairLabel(k) }), " ", pairIcon(k)), h("div", null, h("span", { class: "zh", style: "font-size:1.4rem" }, w.zh), " ", pyNode(MA.parsePinyin(w.pinyin)), " ", h("span", { class: "note" }, w.en)), k === "33" ? h("div", { class: "note" }, "Two third tones: the first is pronounced as a second tone.") : null));
+      area.append(h("div", { class: "card" }, h("div", { class: ok ? "ok" : "bad" }, ok ? T("Correct!") : T("It was {w}.", { w: pairLabel(k) }), " ", pairIcon(k)), h("div", null, h("span", { style: "font-size:1.4rem" }, rb(w.zh, w.pinyin, { mode: "show" })), " ", h("span", { class: "note" }, w.en)), k === "33" ? h("div", { class: "note" }, "Two third tones: the first is pronounced as a second tone.") : null));
       const last = i >= round.length;
       chk.replaceWith(h("div", { class: "row" }, h("button", { class: "btn primary", onclick: next }, last ? "See result" : "Next"), last ? null : h("button", { class: "btn", onclick: summary }, "Finish")));
     };
@@ -1112,9 +1114,9 @@ async function voicesQuiz(only) {
       const sy = MA.parsePinyin(it.pinyin); const sp = MA.sandhi(sy, it.zh).tones;
       line.replaceChildren(it.zh);
       area.append(h("div", { class: "card stack", style: "gap:4px" }, h("div", { class: ok ? "ok" : "bad" }, ok ? T("Correct!") : T("It was {w}.", { w: pairLabel(c.key) }), " ", pairIcon(c.key)),
-        h("div", null, h("span", { class: "zh", style: "font-size:1.4rem" }, c.word), " ", pyNode(sy.slice(c.pos, c.pos + 2), sp.slice(c.pos, c.pos + 2))),
+        h("div", { style: "font-size:1.4rem" }, rb(c.word, sy.slice(c.pos, c.pos + 2).map(x => x.syl + x.tone).join(" "), { mode: "show", tones: sp.slice(c.pos, c.pos + 2) })),
         c.written !== c.key ? h("div", { class: "note" }, T("Written {a}, said {b} (tone sandhi).", { a: pairLabel(c.written), b: pairLabel(c.key) })) : null,
-        h("div", { class: "note mono" }, pyNode(sy, sp)), it.sv ? h("div", { class: "note" }, it.sv) : null,
+        h("div", null, rb(it.zh, it.pinyin, { mode: "show", tones: sp })), it.sv ? h("div", { class: "note" }, it.sv) : null,
         h("div", { class: "note" }, it.voice ? vLabel(it.voice) : it.credit || "")));
       const last = i >= round.length;
       chk.replaceWith(h("div", { class: "row" }, h("button", { class: "btn primary", onclick: next }, last ? "See result" : "Next"), last ? null : h("button", { class: "btn", onclick: summary }, "Finish")));
@@ -1132,7 +1134,7 @@ async function tatoebaPack() { if (TQ) return TQ; try { const r = await fetch("a
 function tqRow(x, local) {
   const play = () => { tpAudio.src = local ? "audio/tatoeba/" + x.audio : x.audioUrl; tpAudio.play().catch(() => toast(T("Could not play"))); };
   return h("div", { class: "item" },
-    h("div", { style: "min-width:0;flex:1" }, h("div", { class: "zh" }, x.zh), h("div", { class: "note mono" }, pyNode(MA.parsePinyin(x.pinyin))), x.en || x.sv ? h("div", { class: "note" }, x.en || x.sv) : null,
+    h("div", { style: "min-width:0;flex:1" }, h("div", null, rb(x.zh, x.pinyin)), x.en || x.sv ? h("div", { class: "note" }, x.en || x.sv) : null,
       h("div", { class: "note", style: "font-size:.7rem" }, T("Audio:") + " ", h("a", { href: x.attribution, target: "_blank", rel: "noopener" }, x.author || "Tatoeba"), " · " + (x.licence || ""))),
     h("div", { class: "row", style: "flex:none" }, h("button", { class: "chip", "aria-label": "Listen", onclick: play }, "▶"),
       h("button", { class: "chip", onclick: async () => { const it = await tqItem(x, local); if (it) { await selectItem(it.id); location.hash = "ova"; } } }, "Shadow")));
@@ -1172,7 +1174,7 @@ async function tqLive(q, list) {
 $("#tqBtn").onclick = tqSearch; $("#tqQ").addEventListener("keydown", e => { if (e.key === "Enter") tqSearch(); });
 const isSentence = it => [...it.zh].filter(c => /[\u3400-\u9fff]/.test(c)).length > 4 || /[，。！？、,.!?]/.test(it.zh);
 function sentencesWith(q) { return nativeItems().filter(i => i.zh.includes(q) && i.zh !== q && isSentence(i)); }
-function sentRow(it) { return h("button", { class: "item", style: "text-align:left;width:100%", onclick: () => { selectItem(it.id); $("#sentHits").replaceChildren(); window.scrollTo({ top: 0, behavior: "smooth" }); } }, h("div", { style: "min-width:0;flex:1" }, h("div", { class: "zh" }, it.zh), h("div", { class: "note mono" }, pyNode(MA.parsePinyin(it.pinyin))), it.sv ? h("div", { class: "note" }, it.sv) : null), h("span", { class: "chip" }, "Practice")); }
+function sentRow(it) { return h("button", { class: "item", style: "text-align:left;width:100%", onclick: () => { selectItem(it.id); $("#sentHits").replaceChildren(); window.scrollTo({ top: 0, behavior: "smooth" }); } }, h("div", { style: "min-width:0;flex:1" }, h("div", null, rb(it.zh, it.pinyin)), it.sv ? h("div", { class: "note" }, it.sv) : null), h("span", { class: "chip" }, "Practice")); }
 function showSentHits(q) {
   const box = $("#sentHits"); box.replaceChildren(); if (!q) return;
   const hits = sentencesWith(q);
@@ -1357,7 +1359,7 @@ function renderMine() {
       list.replaceChildren();
       if (!items.length) { list.append(h("div", { class: "note" }, T("No saved phrases match"))); return; }
       items.slice(0, 200).forEach((it, k) => list.append(h("button", { type: "button", class: "srow", onclick: () => startList(items.map(x => x.id), title, it.id) },
-        h("span", { class: "zh", lang: "zh-CN" }, it.zh), h("small", null, (it.sv || "") + (SRS[it.id] && SRS[it.id].g === 1 ? " · " + T("Hard") : "")))));
+        rb(it.zh, it.pinyin), h("small", null, (it.sv || "") + (SRS[it.id] && SRS[it.id].g === 1 ? " · " + T("Hard") : "")))));
       play.disabled = !items.length; play.onclick = () => startList(items.map(x => x.id), title);
     };
     q.oninput = () => { SAVED_Q = q.value; draw(); };
@@ -1400,7 +1402,7 @@ function renderTopicLists(lists) {
     topics.map(([x]) => { const ids = new Set(sentencePool().filter(i => (x.words || []).some(w => i.zh.includes(w))).map(i => i.id)); return h("button", { class: "hrow", type: "button", onclick: () => startTopic(x.words || [], x.text) }, h("span", { style: "min-width:0" }, h("span", { style: "display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" }, x.text), h("small", null, x.date)), h("span", { class: "cnt" }, T.n("{n} sentence", "{n} sentences", ids.size))); })));
   const lw = [...new Set(learningWords())].map(w => [w, countWith(w)]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 4);
   if (lw.length) lists.append(h("div", { class: "hlist" }, h("span", { class: "lbl" }, "Words you are learning"),
-    lw.map(([w, c]) => { const e = typeof bestEntry === "function" ? bestEntry(w) : null; return h("a", { class: "hrow", href: "#ova?q=" + encodeURIComponent(w) }, h("span", null, h("span", { class: "zh" }, w), " ", h("small", null, e ? pinyinText(e.p) : "")), h("span", { class: "cnt" }, T.n("{n} sentence", "{n} sentences", c))); })));
+    lw.map(([w, c]) => { const e = typeof bestEntry === "function" ? bestEntry(w) : null; return h("a", { class: "hrow", href: "#ova?q=" + encodeURIComponent(w) }, h("span", null, rb(w, e ? e.p : "")), h("span", { class: "cnt" }, T.n("{n} sentence", "{n} sentences", c))); })));
 }
 window.SK_onVoice = () => { if (curView() === "skugga") renderStart(); };
 function topicCount(words) { const ws = (words || []).filter(Boolean); return sentencePool().filter(i => ws.some(w => i.zh.includes(w) && i.zh !== w)).length; }
@@ -1655,22 +1657,13 @@ async function lsReveal() {
   const card = $("#lsCard"); card.classList.remove("lshid"); card.classList.add("card");
   const gloss = h("div", { class: "lsgloss note" }, "Tap a word to see what it means.");
   const zh = h("div", { class: "lszh", lang: "zh-CN" });
-  const fillZh = () => {
-    zh.replaceChildren();
-    if (typeof segment !== "function" || typeof DICT === "undefined" || !DICT.ready) { zh.append(it.zh); return; }
-    for (const p of segment(it.zh)) {
-      if (!p.w) { zh.append(p.t); continue; }
-      const e = bestEntry(p.t);
-      const sp = h("span", { class: "w", onclick: () => { zh.querySelectorAll(".w.sel").forEach(x => x.classList.remove("sel")); sp.classList.add("sel"); gloss.replaceChildren(h("b", { lang: "zh-CN" }, p.t), " ", e ? pinyinText(e.p) : "", e ? " · " + cleanDefs(e.e) : " · " + T("not in the dictionary")); } }, p.t);
-      zh.append(sp);
-    }
-  };
-  fillZh(); if (typeof loadDict === "function" && !(typeof DICT !== "undefined" && DICT.ready)) loadDict().then(fillZh).catch(() => { });
+  const glossFor = (w, _, sp) => { zh.querySelectorAll(".seg.sel").forEach(x => x.classList.remove("sel")); if (sp) sp.classList.add("sel"); const e = bestEntry(w); gloss.replaceChildren(h("b", { lang: "zh-CN" }, w), " ", e ? pinyinText(e.p) : "", e ? " · " + cleanDefs(e.e) : " · " + T("not in the dictionary")); };
+  zh.append(rb(it.zh, it.pinyin, { onWord: glossFor }));
   const sv = h("div", { class: "svl" });
   const setSv = () => { sv.textContent = it.sv || (typeof apiKey === "function" && apiKey() ? (LS.trErr ? T("The translation failed.") : T("Translating…")) : ""); };
   setSv(); if (lsTrPromise) lsTrPromise.then(setSv);
   card.replaceChildren(h("div", { class: "stack", style: "gap:6px;text-align:center;width:100%" },
-    zh, h("div", { class: "pyl" }, pyNode(MA.parsePinyin(it.pinyin))), sv,
+    zh, sv,
     h("div", { class: "row", style: "justify-content:center" },
       h("button", { class: "chip", type: "button", id: "lsPlayBtn2", onclick: lsPlay }, "▶ Listen again"),
       h("button", { class: "chip", type: "button", onclick: () => lsToShadow([it.id], T("From Listen")) }, "说 Shadow it")),
@@ -1707,7 +1700,7 @@ function lsSummary() {
       hard.length ? h("button", { class: "btn primary block", type: "button", onclick: () => lsToShadow(hard, T("Hard ones from Listen")) }, T("Shadow the {n} hard ones", { n: hard.length })) : null,
       h("button", { class: hard.length ? "btn block" : "btn primary block", type: "button", onclick: lsStart }, "New round"),
       h("button", { class: "btn block", type: "button", onclick: lsIntro }, "Change length"))));
-  area.append(h("div", { class: "stack" }, LS.ids.map(id => { const it = ITEMS.find(i => i.id === id); if (!it) return null; const g = LS.grades[id]; return h("div", { class: "card", style: "padding:10px 12px" }, h("div", { class: "zh", lang: "zh-CN" }, it.zh), h("div", { class: "note mono" }, pyNode(MA.parsePinyin(it.pinyin))), it.sv ? h("div", { class: "note" }, it.sv) : null, g ? h("div", { class: "note" }, T("You caught: {g}", { g: T(LS_GRADES[g - 1][1]).toLowerCase() })) : null); })));
+  area.append(h("div", { class: "stack" }, LS.ids.map(id => { const it = ITEMS.find(i => i.id === id); if (!it) return null; const g = LS.grades[id]; return h("div", { class: "card", style: "padding:10px 12px" }, h("div", null, rb(it.zh, it.pinyin)), it.sv ? h("div", { class: "note" }, it.sv) : null, g ? h("div", { class: "note" }, T("You caught: {g}", { g: T(LS_GRADES[g - 1][1]).toLowerCase() })) : null); })));
 }
 async function lsShow() {
   await lsSrs();

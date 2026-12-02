@@ -72,7 +72,7 @@ Answer only with JSON: {"idioms":[ ...7 objects in day order... ]}`, { modelTier
     const card = h("a", { class: "card stack", href: "#idiom", style: "text-decoration:none;color:inherit;gap:4px" });
     if (!x) { card.append(h("span", { class: "lbl" }, t("Idiom of the day")), h("div", { class: "note" }, t("Choosing this week's idioms…"))); prepare().then(() => c.refreshHome && c.refreshHome()); }
     else card.append(h("div", { class: "row", style: "justify-content:space-between;align-items:baseline" }, h("span", { class: "lbl" }, t("Idiom of the day")), isLearned() ? h("span", { class: "note" }, "✓") : null),
-      h("div", { class: "row", style: "align-items:baseline;gap:10px;flex-wrap:wrap" }, h("span", { class: "zh", lang: "zh-CN", style: "font-size:1.6rem" }, x.zh), h("span", { class: "note mono" }, x.pinyin)),
+      h("div", { class: "row", style: "align-items:baseline;gap:10px;flex-wrap:wrap" }, h("span", { style: "font-size:1.6rem" }, Ruby.text(x.zh, x.pinyin))),
       h("div", { class: "note", "data-noi18n": "" }, x.meaning || ""));
     el.append(card);
   }
@@ -88,12 +88,11 @@ Answer only with JSON: {"idioms":[ ...7 objects in day order... ]}`, { modelTier
     const addBtn = h("button", { class: "btn block", type: "button", onclick: async () => { await c.addWord(x.zh, { sv: x.meaning || "", source: "idiom" }); addBtn.disabled = true; addBtn.textContent = t("In your word bank"); } }, c.hasWord(x.zh) ? "In your word bank" : "Add to word bank");
     if (c.hasWord(x.zh)) addBtn.disabled = true;
     const sec = (label, body) => body ? h("div", { class: "stack", style: "gap:4px" }, h("span", { class: "lbl" }, t(label)), h("div", { "data-noi18n": "" }, body)) : null;
-    const rest = (W.items || []).map((y, i) => i < dayIndex() ? h("div", { class: "hrow" }, h("span", { class: "zh", lang: "zh-CN" }, y.zh), " ", h("small", null, y.pinyin + " · "), h("small", { "data-noi18n": "" }, y.meaning || "")) : null).filter(Boolean);
+    const rest = (W.items || []).map((y, i) => i < dayIndex() ? h("div", { class: "hrow" }, Ruby.text(y.zh, y.pinyin), " ", h("small", { "data-noi18n": "" }, y.meaning || "")) : null).filter(Boolean);
     el.replaceChildren(
       h("div", { class: "card stack", style: "text-align:center;gap:6px" },
         h("span", { class: "lbl" }, t("Idiom of the day")),
-        h("div", { class: "zh", lang: "zh-CN", style: "font-size:2.6rem;letter-spacing:.1em" }, x.zh),
-        h("div", { class: "mono" }, x.pinyin),
+        h("div", { style: "font-size:2.6rem;letter-spacing:.1em;line-height:1.8" }, Ruby.text(x.zh, x.pinyin, { mode: "show" })),
         h("div", { "data-noi18n": "", style: "font-weight:600" }, x.meaning || ""),
         x.literal ? h("div", { class: "note", "data-noi18n": "" }, t("Literally: {l}", { l: x.literal })) : null,
         h("div", { class: "row", style: "justify-content:center" }, c.speakBtn(x.zh))),
@@ -101,7 +100,7 @@ Answer only with JSON: {"idioms":[ ...7 objects in day order... ]}`, { modelTier
       h("div", { class: "card stack" },
         sec("The story", x.story), sec("How it is used", x.usage),
         (x.examples || []).length ? h("div", { class: "stack", style: "gap:8px" }, h("span", { class: "lbl" }, t("Examples")),
-          ...x.examples.map(e => h("div", null, h("div", { class: "row", style: "gap:6px;align-items:center" }, h("span", { class: "zh", lang: "zh-CN" }, e.zh), c.speakBtn(e.zh)), h("div", { class: "note mono" }, e.pinyin || ""), h("div", { class: "note", "data-noi18n": "" }, e.tr || "")))) : null,
+          ...x.examples.map(e => h("div", null, h("div", { class: "row", style: "gap:6px;align-items:center" }, Ruby.text(e.zh, e.pinyin, { onWord: c.openWordSheet }), c.speakBtn(e.zh)), h("div", { class: "note", "data-noi18n": "" }, e.tr || "")))) : null,
         x.builtin ? h("div", { class: "note" }, t("Add an API key under Settings and Claude chooses idioms for your level, with the story and example sentences.")) : null),
       learnBtn, addBtn,
       rest.length ? h("div", { class: "hlist" }, h("span", { class: "lbl" }, t("Earlier this week")), ...rest) : null);

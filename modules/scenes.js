@@ -136,14 +136,14 @@ Answer only with JSON: {"hanzi":"...","pinyin":"with tone marks","gloss":"short 
     const wordRows = s.words.map((w, i) => {
       const has = c.hasWord(w.hanzi); const e = c.bestEntry ? c.bestEntry(w.hanzi) : null;
       return h("div", { class: "wrow" },
-        h("div", { style: "min-width:0" }, h("div", { class: "w" }, h("span", { class: "hz zh", role: "button", tabindex: "0", title: t("Read aloud"), "data-noi18n": "", onclick: () => c.speak(w.hanzi) }, w.hanzi), " ", e ? c.pinyinNode(e.p, "p") : h("span", { class: "p" }, w.pinyin)), h("small", { "data-noi18n": "" }, w.sv + (w.note ? " · " + w.note : ""))),
+        h("div", { style: "min-width:0" }, h("div", { class: "w" }, h("span", { class: "hz zh", role: "button", tabindex: "0", title: t("Read aloud"), "data-noi18n": "", onclick: () => c.speak(w.hanzi) }, Ruby.text(w.hanzi, w.pinyin || (e ? e.p : "")))), h("small", { "data-noi18n": "" }, w.sv + (w.note ? " · " + w.note : ""))),
         h("button", { class: "ib" + (has ? " done" : ""), type: "button", disabled: has || null, "aria-label": t("Add {w} to the word bank", { w: w.hanzi }), onclick: async () => { await c.addWord(w.hanzi, { sv: w.sv, source: "scene: " + s.title, pinyinMarked: w.pinyin }); redraw(); } }, has ? "✓" : "+"),
         h("button", { class: "ib", type: "button", "aria-label": t("Replace {w} with another word", { w: w.hanzi }), onclick: async ev => { ev.currentTarget.disabled = true; try { await regenWord(s, i); } catch (e) { c.toast(c.sampleMsg(e)); } redraw(); } }, "↻"));
     });
     const ppl = s.people || [];   // personas (older scenes have none: the other person then gets a default voice)
     const personOf = who => ppl.find(p => p.id === who);
     const phraseRows = s.phrases.map(p => h("div", { class: "wrow" },
-      h("div", { style: "min-width:0" }, h("div", { class: "lbl" }, p.role === "hear" ? "You hear" : "You say"), h("div", { "data-noi18n": "" }, c.zhText(p.zh)), h("small", { "data-noi18n": "" }, p.sv)),
+      h("div", { style: "min-width:0" }, h("div", { class: "lbl" }, p.role === "hear" ? "You hear" : "You say"), h("div", { "data-noi18n": "" }, c.zhText(p.zh, null, p.pinyin)), h("small", { "data-noi18n": "" }, p.sv)),
       h("button", { class: "ib", type: "button", "aria-label": t("Read aloud"), onclick: () => Mandapp.style.speakLine(c, { who: p.role === "hear" ? ((ppl[0] || {}).id || "B") : "A", zh: p.zh }, ppl) }, "▶")));
     const nNative = (() => { const sk = c.SK && c.SK(); return sk && sk.topicCount ? sk.topicCount(s.words.map(w => w.hanzi)) : 0; })();
     const learn = step("learn", 0, STEPS[0][1], [

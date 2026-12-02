@@ -94,10 +94,17 @@
     const fit = Mandapp.level ? all.filter(i => Mandapp.level.fits(i.zh)) : [];
     return [...new Set(fit.concat(all))].slice(0, n || 999);
   }
-  function marked(zh, p) {
+  // the sentence with pinyin above each character (core/ruby.js) and the pattern highlighted
+  function marked(zh, p, pinyin) {
     const h = ctx.h; const m = p && zh.match(p.rx);
-    if (!m) return h("span", { class: "zh", "data-noi18n": "" }, zh);
-    return h("span", { class: "zh", "data-noi18n": "" }, zh.slice(0, m.index), h("mark", { class: "gmmark" }, m[0]), zh.slice(m.index + m[0].length));
+    if (!window.Ruby) { if (!m) return h("span", { class: "zh", "data-noi18n": "" }, zh); return h("span", { class: "zh", "data-noi18n": "" }, zh.slice(0, m.index), h("mark", { class: "gmmark" }, m[0]), zh.slice(m.index + m[0].length)); }
+    const el = Ruby.text(zh, pinyin, { onWord: ctx.openWordSheet });
+    if (m) {
+      const han = c => /[\u3400-\u9fff\uf900-\ufaff]/.test(c);
+      const lo = [...zh.slice(0, m.index)].filter(han).length, n = [...m[0]].filter(han).length;
+      [...el.querySelectorAll(".rh")].slice(lo, lo + n).forEach(r => r.classList.add("gmmark"));
+    }
+    return el;
   }
   let au = null;
   function stopAudio() { if (au) { au.pause(); au = null; } try { Mandapp.voice && Mandapp.voice.stop && Mandapp.voice.stop(); } catch { } }
@@ -306,7 +313,7 @@ Answer only with JSON: {"correct":true,"usedPattern":true,"hint":"","corrected":
           h("div", { "data-noi18n": "" }, I.expl),
           I.pitfalls.length ? h("div", { class: "ctx" }, h("div", { class: "lbl" }, "Watch out"), ...I.pitfalls.map(x => h("div", { class: "small", "data-noi18n": "" }, x))) : null,
           h("div", { class: "lbl" }, "Examples"),
-          ...I.examples.map((x, k) => h("div", { class: "wrow" }, h("div", { style: "min-width:0" }, marked(x.zh, p), h("div", { class: "small muted", "data-noi18n": "" }, x.pinyin), h("small", { "data-noi18n": "" }, x.en)),
+          ...I.examples.map((x, k) => h("div", { class: "wrow" }, h("div", { style: "min-width:0" }, marked(x.zh, p, x.pinyin), h("small", { "data-noi18n": "" }, x.en)),
             h("button", { class: "ib", type: "button", "aria-label": t("Read aloud"), onclick: () => say(x.zh, k) }, "▶"))),
           h("button", { class: "chip", type: "button", style: "align-self:flex-start", onclick: async ev => { ev.currentTarget.disabled = true; infoBox.prepend(h("div", { class: "thinking" }, "Claude is explaining the pattern…")); try { await explain(p); } catch (e) { c.toast(c.sampleMsg(e)); } redraw(); } }, "↻ Explain again"));
       } else if (c.hasClaude()) {
@@ -318,7 +325,7 @@ Answer only with JSON: {"correct":true,"usedPattern":true,"hint":"","corrected":
     drawInfo();
     const nat = natives(p, 6);
     const natBox = nat.length ? h("div", { class: "stack", style: "gap:4px" }, h("div", { class: "lbl" }, t("Native recordings with the pattern ({n})", { n: natives(p).length })),
-      ...nat.map(it => h("div", { class: "wrow" }, h("div", { style: "min-width:0" }, marked(it.zh, p), it.sv ? h("small", { "data-noi18n": "" }, it.sv) : null),
+      ...nat.map(it => h("div", { class: "wrow" }, h("div", { style: "min-width:0" }, marked(it.zh, p, it.pinyin), it.sv ? h("small", { "data-noi18n": "" }, it.sv) : null),
         h("button", { class: "ib", type: "button", "aria-label": t("Read aloud"), onclick: () => playItem({ zh: it.zh, native: it }) }, "▶")))) : null;
     const understand = step("understand", 0, "Understand", [infoBox, natBox,
       L && !K ? h("div", { class: "ok", style: "margin-top:6px" }, t("You are learning this pattern. Next sentence building: {t}", { t: r.card.due <= Date.now() ? t("now") : t("in {t}", { t: c.fmtIvl(r.card.due - Date.now()) }) }))
@@ -436,8 +443,8 @@ Answer only with JSON: {"correct":true,"usedPattern":true,"hint":"","corrected":
       const r = rec(it.pid); r.stats.ht++; if (ok) r.stats.hr++; r.seen = (r.seen || []).concat(it.zh).slice(-40); save();
       [...opts.children].forEach((b, j) => { if (j === it.answer) b.style.borderColor = "var(--good)"; });
       if (!ok) ev.currentTarget.style.borderColor = "var(--bad)";
-      after.replaceChildren(h("div", { class: "ctx stack", style: "gap:4px" }, h("div", { class: "row", style: "align-items:center;gap:8px" }, marked(it.zh, p), h("button", { class: "ib", type: "button", "aria-label": t("Read aloud"), onclick: () => playItem(it, HS.i) }, "▶")),
-        it.pinyin ? h("div", { class: "small muted", "data-noi18n": "" }, it.pinyin) : null, it.en ? h("small", { "data-noi18n": "" }, it.en) : null, it.why ? h("div", { class: "small", "data-noi18n": "" }, it.why) : null),
+      after.replaceChildren(h("div", { class: "ctx stack", style: "gap:4px" }, h("div", { class: "row", style: "align-items:center;gap:8px" }, marked(it.zh, p, it.pinyin), h("button", { class: "ib", type: "button", "aria-label": t("Read aloud"), onclick: () => playItem(it, HS.i) }, "▶")),
+        it.en ? h("small", { "data-noi18n": "" }, it.en) : null, it.why ? h("div", { class: "small", "data-noi18n": "" }, it.why) : null),
         h("button", { class: "btn primary block", type: "button", onclick: () => { HS.i++; drawHear(el, c, top); } }, HS.i + 1 < HS.items.length ? "Next" : "Done"));
     } }, o)));
     el.replaceChildren(...top,
@@ -506,8 +513,8 @@ Answer only with JSON: {"correct":true,"usedPattern":true,"hint":"","corrected":
       const pv = RS.mode === "due" && r.card ? preview(r) : {};
       res.replaceChildren(
         sayMode ? null : h("b", { class: ok ? "ok" : "bad" }, ok ? t("Right!") : t("Not quite. The sentence:")),
-        h("div", { class: "ctx stack", style: "gap:4px" }, h("div", { class: "row", style: "align-items:center;gap:8px" }, marked(it.zh, p), h("button", { class: "ib", type: "button", "aria-label": t("Read aloud"), onclick: () => playItem(it) }, "▶")),
-          it.pinyin ? h("div", { class: "small muted", "data-noi18n": "" }, it.pinyin) : null, it.en ? h("small", { "data-noi18n": "" }, it.en) : null),
+        h("div", { class: "ctx stack", style: "gap:4px" }, h("div", { class: "row", style: "align-items:center;gap:8px" }, marked(it.zh, p, it.pinyin), h("button", { class: "ib", type: "button", "aria-label": t("Read aloud"), onclick: () => playItem(it) }, "▶")),
+          it.en ? h("small", { "data-noi18n": "" }, it.en) : null),
         h("div", { class: "lbl" }, RS.mode === "due" ? "How did it go?" : "How did it go? (practice: not scheduled)"),
         h("div", { class: "gmgrades" }, RATINGS.map(([l, g]) => h("button", { class: "btn" + ((ok ? g === 3 : g === 1) && !sayMode ? " primary" : ""), type: "button", onclick: () => {
           if (RS.mode === "due" && r.card) rate(r, g);
