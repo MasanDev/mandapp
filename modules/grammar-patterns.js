@@ -2,7 +2,7 @@
    A curated core list in the spirit of the official grading standard (国际中文教育中文水平等级标准, GF 0025-2021) and the
    usual textbook order; not a copy of any list. Each pattern: id, hsk (1–6), name (the pattern in Chinese), f (formula),
    en (one-line meaning) and re (a regular expression that finds sentences that probably contain it; used to pick native
-   example sentences and to build today's shadow session, so it may over-match a little). */
+   example sentences, so it may over-match a little). */
 window.MandappGrammarPatterns = [
   // HSK 1
   { id: "shi", hsk: 1, name: "是", f: "A 是 B", en: "A is B (links two nouns; not used before adjectives)", re: "是" },

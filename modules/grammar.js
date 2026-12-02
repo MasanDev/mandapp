@@ -8,7 +8,7 @@
                    the English, scheduled per pattern with FSRS; a new sentence every time so no single sentence is memorised.
    4 Use         – a short task (in the current scene if there is one), you write 2–3 sentences, Claude first gives a hint
                    that lets you correct yourself and only then the corrected version. Mistakes are kept per pattern.
-   The patterns of the week also go into generated shadowing texts, Listen first sentences and today's shadow session.
+   The patterns of the week also go into generated shadowing texts, and Listen first sentences.
    Data in IndexedDB (kv "grammar-v1"); the pattern list is modules/grammar-patterns.js. */
 (function () {
   "use strict";
@@ -80,7 +80,7 @@
     return G.week.ids.filter(P);
   }
   function addToWeek(id) { weekIds(); if (!G.week.ids.includes(id)) { G.week.ids.unshift(id); G.week.ids = G.week.ids.slice(0, 4); } }
-  // for the other parts of the app: generated texts and today's shadow session lean on these
+  // for the other parts of the app: generated texts lean on these
   function promptLine() {
     try { const ps = weekIds().map(P).filter(Boolean); if (!ps.length) return ""; return " Where it fits naturally, use these grammar patterns the learner is practising this week: " + ps.map(p => p.name + " (" + p.f + ")").join("; ") + "."; } catch { return ""; }
   }

@@ -280,9 +280,11 @@ body:has(.grades.pinned) .fbfab{bottom:calc(210px + env(safe-area-inset-bottom, 
 .tile2.wide{flex-direction:row;align-items:center;gap:12px}
 .tile2.wide i{font-size:1.6rem;width:40px;text-align:center}
 .tile2.wide b,.tile2.wide small{display:block}
-.rate{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.rate button{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:11px 0;font-weight:700}
-.rate .h{color:var(--seal)} .rate .e{color:var(--good)}
+.navrow{display:grid;grid-template-columns:1fr auto 2fr;gap:8px;align-items:center}
+.navrow[hidden]{display:none}
+.navrow button{border:1px solid var(--line);background:var(--surface);color:inherit;border-radius:12px;padding:11px 0;font-weight:700}
+.navrow button:disabled{opacity:.4}
+.navrow .note{text-align:center;min-width:56px}
 .done{text-align:center;display:flex;flex-direction:column;gap:10px;padding:30px 10px}
 .done b{font:700 1.3rem var(--display)}
 .vrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line);width:100%;background:none;border-left:0;border-right:0;border-bottom:0;text-align:left;color:var(--fg)}
@@ -395,10 +397,10 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 8px);background:var(--
   <!-- SHADOW: HOME -->
   <section class="view" id="v-skugga">
     <div class="segctl shtabs" id="shTabs" role="tablist" aria-label="What to shadow">
-      <button type="button" class="chip" role="tab" data-t="today">Review</button><button type="button" class="chip" role="tab" data-t="mine">Saved</button><button type="button" class="chip" role="tab" data-t="free">Explore</button>
+      <button type="button" class="chip" role="tab" data-t="mine">Saved</button><button type="button" class="chip" role="tab" data-t="free">Explore</button>
     </div>
-    <div id="shToday" class="stack"><div id="passCard"></div><div class="note" style="padding:0 4px">Tap once in the player: the voice plays, a beep, you speak, and it stops when you go quiet. Then you hear the voice and yourself.</div></div>
-    <div id="shMine" class="stack" hidden><div id="homeLists" class="stack"></div></div>
+    <div class="note" style="padding:0 4px">Pick a recording or a text and practise it as long as you like. Tap once in the player: the voice plays, a beep, you speak, and it stops when you go quiet. Then you hear the voice and yourself.</div>
+    <div id="shMine" class="stack"><div id="homeLists" class="stack"></div></div>
     <div id="shFree" class="stack" hidden><div id="srcCard"></div><div id="freeSearch" class="card stack"></div></div>
   </section>
 
@@ -444,8 +446,8 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 8px);background:var(--
       <button type="button" class="chip" id="playSeq" disabled>Voice → me</button>
     </div>
     <div class="takes" id="takesRow"></div>
-    <div class="rate" id="rateRow" role="group" aria-label="How did it go?">
-      <button type="button" class="h" data-g="1">Hard</button><button type="button" data-g="3">OK</button><button type="button" class="e" data-g="4">Easy</button>
+    <div class="navrow" id="navRow" role="group" aria-label="Move in the list" hidden>
+      <button type="button" id="navPrev" aria-label="Previous">‹</button><span class="note" id="navPos"></span><button type="button" id="navNext">Next ›</button>
     </div>
     <div class="note center" id="missNote"></div>
     <div class="msback" id="moreBack" hidden></div>

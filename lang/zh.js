@@ -299,3 +299,12 @@ I18N.add("zh", {
   "Two buttons are enough for the schedule if you use them the same way every time: Again when you did not remember, Got it when you did.": "只要每次用法一致，两个按钮就足够排程：没记住点“重来”，记住了点“记住了”。",
   "Tapping hidden pinyin shows": "点击隐藏的拼音时显示", "The whole sentence": "整句", "Only that character": "只显示那个字"
 });
+// Shadow as free practice (no grades, history instead)
+I18N.add("zh", {
+  "Free practice": "自由练习", "Next ›": "下一句 ›", "Move in the list": "在列表里移动", "Previous": "上一句",
+  "Recently practised": "最近练过的", "practised {n} time": "练过 {n} 次", "practised {n} times": "练过 {n} 次",
+  "Pick a recording or a text and practise it as long as you like. Tap once in the player: the voice plays, a beep, you speak, and it stops when you go quiet. Then you hear the voice and yourself.": "选一段录音或一篇文字，想练多久就练多久。在播放器里点一下：先播放声音，响一声后你说，你停下来就结束。然后会听到原声和你自己。",
+  "Nothing saved yet. Phrases from scenes and the word bank, texts you write or generate under Explore, and sentences you practise show up here.": "还没有收藏。场景和词库里的句子、你在“自选”里写的或生成的文本、以及你练过的句子都会显示在这里。",
+  "sentences shadowed": "跟读过的句子", "Shadowing history": "跟读记录", "{n} recording": "{n} 次录音", "{n} recordings": "{n} 次录音",
+  "Pronunciation is not judged automatically, and shadowing has no grades. Compare your pitch curve with the model.": "发音不会被自动评判，跟读也没有评分。请把你的音高曲线和原声比较。"
+});

@@ -327,6 +327,7 @@ async function addTake(blob, x) {
   if (!pt) return null;
   const take = { blob, x, pt, url: URL.createObjectURL(blob), t: Date.now(), n: (TAKES.length ? TAKES[TAKES.length - 1].n : 0) + 1 };
   TAKES.push(take); if (TAKES.length > 6) { const old = TAKES.shift(); URL.revokeObjectURL(old.url); }
+  noteTake(take);
   TAKE_SEL = TAKES.length - 1; $("#result").replaceChildren(); renderTakes(); drawMimic(); applyText();
   if (SYL.on) runSeg(take.pt, x);
   const att = { id: uid(), itemId: CUR.id, zh: CUR.zh, t: take.t, audio: blob };
@@ -870,8 +871,18 @@ const pctS = o => o && o.n ? Math.round(o.ok / o.n * 100) + " %" : "–";
 async function renderStats() {
   const area = $("#statArea"); area.replaceChildren(h("div", { class: "note" }, "Counting…"));
   const S = await computeStats(); const a = S.atts; area.replaceChildren();
-  area.append(h("div", { class: "tiles" }, h("div", { class: "tile" }, h("b", null, a.length), "recordings")));
-  area.append(h("div", { class: "note" }, "Pronunciation is not judged automatically. Compare your pitch curve with native and grade yourself."));
+  area.append(h("div", { class: "tiles" }, h("div", { class: "tile" }, h("b", null, a.length), "recordings"), h("div", { class: "tile" }, h("b", null, new Set(a.map(x => x.itemId)).size), "sentences shadowed")));
+  area.append(h("div", { class: "note" }, "Pronunciation is not judged automatically, and shadowing has no grades. Compare your pitch curve with the model."));
+  // shadowing history: what you practised per day (from the recordings), newest first
+  const days = new Map(); for (const x of a) { const d = new Date(x.t); const k = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); if (!days.has(k)) days.set(k, { n: 0, zh: new Map() }); const o = days.get(k); o.n++; const z = o.zh.get(x.zh) || { n: 0, id: x.itemId }; z.n++; o.zh.set(x.zh, z); }
+  if (days.size) {
+    area.append(h("h2", null, "Shadowing history"));
+    const list = h("div", { class: "stack", style: "gap:6px" });
+    [...days.entries()].sort((x, y) => y[0] < x[0] ? -1 : 1).slice(0, 30).forEach(([k, o]) => list.append(h("details", { class: "card" },
+      h("summary", null, h("b", null, new Date(k + "T12:00").toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })), " · " + T.n("{n} sentence", "{n} sentences", o.zh.size) + " · " + T.n("{n} recording", "{n} recordings", o.n)),
+      h("div", { class: "stack", style: "gap:4px;margin-top:8px" }, [...o.zh.entries()].map(([zh, z]) => { const it = ITEMS.find(i => i.id === z.id); return h("button", { class: "hrow", type: "button", disabled: !it, onclick: () => freeItem(it) }, h("span", { class: "zh", style: "min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" }, zh), h("span", { class: "cnt" }, "×" + z.n)); })))));
+    area.append(list);
+  }
   area.append(h("h2", null, "Ear training"));
   const L = S.listen;
   area.append(h("table", null, h("tbody", null, [1, 2, 3, 4, 5].map(t => h("tr", null, h("td", { class: "t" + t }, t === 5 ? T("neutral tone") : T("tone {n}", { n: t })), h("td", { class: "mono" }, pctS(L.tones[t])), h("td", { class: "note" }, L.tones[t] ? T("{n} done", { n: L.tones[t].n }) : ""))), Object.entries(L.pairs).map(([k, v]) => h("tr", null, h("td", null, T(k)), h("td", { class: "mono" }, pctS(v)), h("td", { class: "note" }, T("{n} done", { n: v.n })))))));
@@ -1214,130 +1225,97 @@ async function renderRelated() {
   box.append(h("details", { class: "card" }, h("summary", null, T.n("{n} sentence with {w}", "{n} sentences with {w}", hits.length, { w: CUR.zh }) + " (native)"), h("div", { class: "stack", style: "margin-top:8px" }, hits.map(sentRow))));
 }
 
-/* ---------- today's session and sentence repetition ---------- */
-// The Hard/OK/Easy grade is scheduled with the same FSRS as the word cards (F, R, newCardData etc. come from the main app).
-let SRS = {}; let SK_READY = false;
-const PASS = { on: false, kind: "day", ids: [], done: [], title: "", requeued: {} };
+/* ---------- free practice and history ---------- */
+// Shadow is free practice: you pick a recording or a text and practise it as long as you like. There is no grade and no
+// schedule. Every sentence you record at least once is written to the history: the day log (k "shadow", no grade), the
+// activity counter (week targets) and kv "shhist" ({ id: { t: last time, n: times, takes } }) for the Recent list.
+let HIST = {}; let SK_READY = false;
+const PASS = { on: false, kind: "list", ids: [], done: [], title: "" };
 const curView = () => location.hash.slice(1).split("?")[0] || "skugga";
 const todayKey = () => { const d = new Date(); return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); };
 const endOfToday = () => { const d = new Date(); d.setHours(23, 59, 59, 999); return +d; };
-function passSize() { let n = 12; try { n = +localStorage.getItem("pass-size") || 12; } catch { } return [8, 12, 20].includes(n) ? n : 12; }
 const sentencePool = () => nativeItems().filter(isSentence);
 function learningWords() {
   if (typeof STATE === "undefined") return [];
   return [...STATE.words.values()].filter(w => !w.suspended && w.card && (w.card.state === 1 || w.card.state === 3 || (w.card.state === 2 && (w.card.stability || 0) < 21))).map(w => w.hanzi).filter(Boolean);
 }
-function latestTopic() { try { return (STATE.profile.todayHistory || [])[0] || null; } catch { return null; } }
-function buildDayPass() {
-  const size = passSize(); const pool = sentencePool(); const used = new Set(); const pick = (arr, n) => { const out = []; for (const it of arr) { if (out.length >= n) break; if (used.has(it.id)) continue; used.add(it.id); out.push(it.id); } return out; };
-  const shuffled = a => a.map(x => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
-  const end = endOfToday();
-  const hard = pick(pool.filter(i => SRS[i.id] && SRS[i.id].due <= end).sort((a, b) => SRS[a.id].due - SRS[b.id].due), Math.ceil(size * 0.45));
-  const lw = learningWords();
-  const words = pick(shuffled(pool.filter(i => lw.some(w => i.zh.includes(w)))), Math.round(size * 0.3));
-  const t = latestTopic(); const tw = t && t.words ? t.words : [];
-  const topic = pick(shuffled(pool.filter(i => tw.some(w => i.zh.includes(w)))), Math.max(0, Math.min(3, size - hard.length - words.length)));
-  // this week's grammar patterns (modules/grammar.js): up to 2 native sentences that contain one of them
-  const G = window.Mandapp && Mandapp.grammar; const lvG = window.Mandapp && Mandapp.level;
-  const gram = G ? pick(shuffled(pool.filter(i => !SRS[i.id] && G.focusMatch(i.zh).length && (!lvG || lvG.fits(i.zh)))), Math.max(0, Math.min(2, size - hard.length - words.length - topic.length))) : [];
-  // new sentences: those at the learner's level first (Mandapp.level, set by the placement test), then any
-  const lv = window.Mandapp && Mandapp.level; const unseen = pool.filter(i => !SRS[i.id]);
-  const fresh = pick(shuffled(lv ? unseen.filter(i => lv.fits(i.zh)) : []).concat(shuffled(unseen)), size - hard.length - words.length - topic.length - gram.length);
-  const rest = pick(shuffled(pool), size - hard.length - words.length - topic.length - gram.length - fresh.length);
-  const ids = shuffled([...words, ...topic, ...gram, ...fresh, ...rest]); ids.unshift(...hard);
-  return { date: todayKey(), size, ids, done: [], meta: { hard: hard.length, words: words.length, topic: topic.length, grammar: gram.length, fresh: fresh.length + rest.length } };
-}
-let DAYPASS = null;
-async function getDayPass(rebuild) {
-  if (!DAYPASS) DAYPASS = await DB.get("kv", "daypass");
-  const vk = VOICE + "|" + GEN + "|" + ACC;
-  if (rebuild || !DAYPASS || DAYPASS.date !== todayKey() || DAYPASS.size !== passSize() || !DAYPASS.ids.length || (DAYPASS.vk !== vk && !DAYPASS.done.length)) { DAYPASS = buildDayPass(); DAYPASS.vk = vk; await DB.put("kv", DAYPASS, "daypass"); }
-  return DAYPASS;
-}
-async function startDayPass(again) {
-  const P = await getDayPass(again);
-  if (!P.ids.length) { toast(T("No sentences with native audio fit the voice filter")); return; }
-  Object.assign(PASS, { on: true, kind: "day", ids: P.ids, done: P.done, title: T("Today's session"), requeued: {} });
-  const next = P.ids.find(id => !P.done.includes(id)) || P.ids[0];
-  location.hash = "ova"; await selectItem(next); renderDots();
+// called for every take: the first take on a sentence since it was opened counts as one shadowed sentence
+function noteTake(take) {
+  if (!CUR) return; const t = take.t || Date.now(); const id = CUR.id;
+  const o = HIST[id] || (HIST[id] = { t: 0, n: 0, takes: 0 }); o.takes = (o.takes || 0) + 1;
+  if (take.n === 1) {
+    o.n = (o.n || 0) + 1; o.t = t;
+    try { Store.appendLog({ k: "shadow", h: CUR.zh, src: isTts(CUR) ? "tts" : "native", t }); } catch { }
+    try { Mandapp.activity.record("shadow"); } catch { }
+    if (PASS.on && PASS.ids.includes(id) && !PASS.done.includes(id)) { PASS.done.push(id); renderDots(); }
+  }
+  DB.put("kv", HIST, "shhist").catch(() => { });
 }
 // shadow a given list of sentence ids (e.g. native sentences with a grammar pattern)
-async function startList(ids, title) {
-  await READY; ids = (ids || []).filter(id => ITEMS.some(i => i.id === id));
-  if (!ids.length) { toast(T("No native sentences contain these words yet")); return; }
-  Object.assign(PASS, { on: true, kind: "topic", ids, done: [], title: title || T("Topic"), requeued: {} });
-  location.hash = "ova"; await selectItem(ids[0]); renderDots();
-}
 function countWith(word) { if (!word) return 0; return sentencePool().filter(i => i.zh.includes(word) && i.zh !== word).length; }
 async function startTopic(words, title) {
   await READY;
   const pool = sentencePool(); const scored = pool.map(i => [words.filter(w => w && i.zh.includes(w)).length, i]).filter(x => x[0] > 0).sort((a, b) => b[0] - a[0]);
   const ids = scored.slice(0, 15).map(x => x[1].id);
   if (!ids.length) { toast(T("No native sentences contain these words yet")); return; }
-  Object.assign(PASS, { on: true, kind: "topic", ids, done: [], title: title || T("Topic"), requeued: {} });
-  location.hash = "ova"; await selectItem(ids[0]); renderDots();
+  startList(ids, title || T("Topic"));
 }
 function renderDots() {
-  const box = $("#passDots"); if (!box) return; box.replaceChildren();
-  if (!PASS.on) { box.append(h("span", { class: "note" }, T("Explore"))); return; }
-  const n = PASS.ids.length;
-  if (n > 24) { box.append(h("span", { class: "note" }, PASS.title + " · " + T("{a} of {b}", { a: PASS.done.length, b: n }))); return; }
-  PASS.ids.forEach(id => box.append(h("i", { class: PASS.done.includes(id) ? "d" : CUR && CUR.id === id ? "n" : "" })));
-  box.setAttribute("aria-label", PASS.title + ": " + T("{a} of {b} done", { a: PASS.done.length, b: n }));
+  const box = $("#passDots"); if (!box) return; box.replaceChildren(); box.removeAttribute("aria-label");
+  const nav = $("#navRow"); if (nav) nav.hidden = !PASS.on;
+  if (!PASS.on) { box.append(h("span", { class: "note" }, T("Free practice"))); return; }
+  const n = PASS.ids.length; const i = CUR ? PASS.ids.indexOf(CUR.id) : -1;
+  const pos = $("#navPos"); if (pos) pos.textContent = T("{a} of {b}", { a: i + 1, b: n });
+  const nx = $("#navNext"); if (nx) nx.textContent = i >= n - 1 ? T("Done") : T("Next ›");
+  const pv = $("#navPrev"); if (pv) pv.disabled = i <= 0;
+  if (n > 24) { box.append(h("span", { class: "note" }, PASS.title + " · " + T("{a} of {b}", { a: i + 1, b: n }))); return; }
+  PASS.ids.forEach(id => box.append(h("i", { class: CUR && CUR.id === id ? "n" : PASS.done.includes(id) ? "d" : "" })));
+  box.setAttribute("aria-label", PASS.title + ": " + T("{a} of {b}", { a: i + 1, b: n }));
 }
-async function rate(g) {
-  if (!CUR) return;
+// in a list you move on when you want to: ‹ and Next ›; nothing is graded
+async function passStep(d) {
+  if (!PASS.on || !CUR) return;
   if (CONT.on) contStop(); if (REC.on) stopRec();
-  const t = new Date(); const prev = SRS[CUR.id] ? dataToCard(SRS[CUR.id]) : dataToCard(newCardData());
-  const rating = g === 1 ? R.Again : g === 4 ? R.Easy : R.Good;
-  SRS[CUR.id] = cardToData(F.next(prev, t, rating).card); SRS[CUR.id].g = g;
-  DB.put("kv", SRS, "srs").catch(() => { });
-  try { Store.appendLog({ k: "shadow", h: CUR.zh, r: g, t: +t }); } catch { }
-  Mandapp.activity.record("shadow");
-  if (PASS.on) {
-    if (!PASS.done.includes(CUR.id)) PASS.done.push(CUR.id);
-    if (g === 1 && !PASS.requeued[CUR.id] && PASS.kind !== "day") { PASS.requeued[CUR.id] = 1; PASS.done.splice(PASS.done.indexOf(CUR.id), 1); PASS.ids.push(CUR.id); }
-    if (PASS.kind === "day" && DAYPASS) { DAYPASS.done = PASS.done; DB.put("kv", DAYPASS, "daypass").catch(() => { }); }
-    const i = PASS.ids.indexOf(CUR.id); const next = PASS.ids.slice(i + 1).concat(PASS.ids.slice(0, i)).find(id => !PASS.done.includes(id));
-    if (next) { await selectItem(next); renderDots(); return; }
-    PASS.on = false; toast(PASS.kind === "day" ? T("Today's session is done") : T("Done: {t}", { t: PASS.title })); location.hash = "skugga"; return;
-  }
-  $("#nextItem").click();
+  const i = PASS.ids.indexOf(CUR.id); const k = i + d;
+  if (k < 0) return;
+  if (k >= PASS.ids.length) { PASS.on = false; toast(T("Done: {t}", { t: PASS.title })); location.hash = "skugga"; return; }
+  await selectItem(PASS.ids[k]); renderDots();
 }
-document.querySelectorAll("#rateRow button").forEach(b => b.onclick = () => rate(+b.dataset.g));
-// Shadow start: three tabs so it is always clear what you are shadowing.
-//   Review = today's session (FSRS-due sentences, your words, your latest topic, new ones at your level)
-//   Saved = your own lists: hard last time, your texts (own, generated, scene dialogues), your phrases, topics, words
+$("#navPrev").onclick = () => passStep(-1);
+$("#navNext").onclick = () => passStep(1);
+// Shadow start: two tabs. Pick one thing and practise it as long as you like; nothing is scheduled or graded.
+//   Saved = your own lists: recently practised, your texts (own, generated, scene dialogues), your phrases, topics, words
 //   Explore = anything: write or generate a text (Azure voice), or search and pick among the native recordings
-let SHTAB = "today"; try { SHTAB = localStorage.getItem("shadow-tab") || "today"; } catch { }
+let SHTAB = "mine"; try { SHTAB = localStorage.getItem("shadow-tab") || "mine"; } catch { }
 function renderStart() {
-  if (!["today", "mine", "free"].includes(SHTAB)) SHTAB = "today";
+  if (!["mine", "free"].includes(SHTAB)) SHTAB = "mine";
   document.querySelectorAll("#shTabs .chip").forEach(b => { const on = b.dataset.t === SHTAB; b.classList.toggle("on", on); b.setAttribute("aria-selected", on ? "true" : "false"); });
-  $("#shToday").hidden = SHTAB !== "today"; $("#shMine").hidden = SHTAB !== "mine"; $("#shFree").hidden = SHTAB !== "free";
-  if (SHTAB === "today") renderHome();
+  $("#shMine").hidden = SHTAB !== "mine"; $("#shFree").hidden = SHTAB !== "free";
   if (SHTAB === "mine") renderMine();
   if (SHTAB === "free") { if (window.Mandapp && Mandapp.shadowTexts) Mandapp.shadowTexts.render(); renderFree(); }
 }
 document.querySelectorAll("#shTabs .chip").forEach(b => b.onclick = () => { SHTAB = b.dataset.t; try { localStorage.setItem("shadow-tab", SHTAB); } catch { } renderStart(); });
-function startList(ids, title, first) {
-  ids = ids.filter(id => ITEMS.some(i => i.id === id)); if (!ids.length) return;
-  Object.assign(PASS, { on: true, kind: "list", ids: ids.slice(), done: [], title, requeued: {} });
-  location.hash = "ova"; selectItem(first && ids.includes(first) ? first : ids[0]).then(renderDots); prefetch(ids.slice(1).map(id => ITEMS.find(i => i.id === id)).filter(Boolean));
+async function startList(ids, title, first) {
+  await READY; ids = (ids || []).filter(id => ITEMS.some(i => i.id === id));
+  if (!ids.length) { toast(T("No native sentences contain these words yet")); return; }
+  Object.assign(PASS, { on: true, kind: "list", ids: ids.slice(), done: [], title });
+  location.hash = "ova"; await selectItem(first && ids.includes(first) ? first : ids[0]); renderDots(); prefetch(ids.slice(1).map(id => ITEMS.find(i => i.id === id)).filter(Boolean));
 }
 function freeItem(it) { if (!it) return; PASS.on = false; location.hash = "ova"; selectItem(it.id).then(renderDots); }
 function listRow(icon, name, sub, n, go, extra) {
   return h("div", { class: "hrow2" }, h("button", { type: "button", class: "hrowbtn", style: "display:flex;align-items:center;gap:8px", onclick: go }, h("span", { class: "zh", style: "color:var(--accent);font-family:var(--han)", "data-noi18n": "" }, icon), h("span", { style: "min-width:0;overflow:hidden;text-overflow:ellipsis" }, h("b", null, name), sub ? h("small", null, " · " + sub) : null), h("span", { class: "cnt", style: "margin-left:auto" }, String(n))), extra || null);
 }
 // Saved: one list of everything you have saved (phrases from scenes and the word bank, your own and generated texts,
-// sentences you rated Hard). Filter with the chips or the search box and tap any line to shadow it; ▶ plays the list in order.
+// sentences you practised recently). Filter with the chips or the search box and tap any line to shadow it; ▶ plays the list in order.
 let SAVED_F = "all", SAVED_Q = "";
 function savedGroups() {
   const byAdded = a => a.sort((x, y) => (y.added || 0) - (x.added || 0));
-  const hardIds = new Set(Object.entries(SRS).filter(([, c]) => c.g === 1).map(x => x[0]));
+  const byId = new Map(ITEMS.map(i => [i.id, i]));
+  const recent = Object.entries(HIST).filter(([id, o]) => o.t && byId.has(id)).sort((a, b) => b[1].t - a[1].t).slice(0, 50).map(([id]) => byId.get(id));
   const g = [
     { k: "all", label: T("All"), items: [] },
     { k: "phrases", label: T("My phrases"), items: byAdded(ITEMS.filter(i => i.source === "mandapp" || i.source === "manuell")) },
-    { k: "hard", label: T("Hard last time"), items: ITEMS.filter(i => hardIds.has(i.id)) }
+    { k: "recent", label: T("Recently practised"), items: recent }
   ];
   for (const t of textSets(20)) g.push({ k: "set:" + t.set, label: t.title, set: t.set, items: t.items.slice().sort((a, b) => a.added - b.added) });
   const seen = new Set(); for (const x of g.slice(1)) for (const it of x.items) if (!seen.has(it.id)) { seen.add(it.id); g[0].items.push(it); }
@@ -1348,7 +1326,7 @@ function renderMine() {
   if (!SK_READY) { box.append(h("div", { class: "note" }, "Loading sentences…")); return; }
   const groups = savedGroups(); let cur = groups.find(x => x.k === SAVED_F) || groups[0]; SAVED_F = cur.k; const title = cur.k === "all" ? T("Saved") : cur.label;
   if (!groups[0].items.length) {
-    box.append(h("div", { class: "card note" }, "Nothing saved yet. Phrases from scenes and the word bank, texts you write or generate under Explore, and sentences you rate Hard show up here."));
+    box.append(h("div", { class: "card note" }, "Nothing saved yet. Phrases from scenes and the word bank, texts you write or generate under Explore, and sentences you practise show up here."));
   } else {
     const chips = h("div", { class: "row savedchips" }, groups.map(x => h("button", { type: "button", class: "chip" + (x.k === SAVED_F ? " on" : ""), "aria-pressed": x.k === SAVED_F ? "true" : "false", onclick: () => { SAVED_F = x.k; renderMine(); } }, h("span", { "data-noi18n": x.set ? "" : null }, x.label), " ", h("small", null, String(x.items.length)))));
     const q = h("input", { type: "search", value: SAVED_Q, placeholder: T("Search your saved phrases"), "aria-label": T("Search your saved phrases"), style: "flex:1;min-width:0" });
@@ -1359,7 +1337,7 @@ function renderMine() {
       list.replaceChildren();
       if (!items.length) { list.append(h("div", { class: "note" }, T("No saved phrases match"))); return; }
       items.slice(0, 200).forEach((it, k) => list.append(h("button", { type: "button", class: "srow", onclick: () => startList(items.map(x => x.id), title, it.id) },
-        rb(it.zh, it.pinyin), h("small", null, (it.sv || "") + (SRS[it.id] && SRS[it.id].g === 1 ? " · " + T("Hard") : "")))));
+        rb(it.zh, it.pinyin), h("small", null, (it.sv || "") + (HIST[it.id] && HIST[it.id].n ? " · " + T.n("practised {n} time", "practised {n} times", HIST[it.id].n) : "")))));
       play.disabled = !items.length; play.onclick = () => startList(items.map(x => x.id), title);
     };
     q.oninput = () => { SAVED_Q = q.value; draw(); };
@@ -1377,23 +1355,8 @@ function renderFree() {
   const hits = h("div", { class: "stack", style: "gap:4px" });
   const run = () => { const v = q.value.trim(); hits.replaceChildren(); if (!v) return; const r = nativeItems().filter(i => i.zh.includes(v) && isSentence(i)).slice(0, 20); if (!r.length) { hits.append(h("div", { class: "note" }, T("No native sentences contain this yet"))); return; } r.forEach(it => hits.append(h("button", { type: "button", class: "hrowbtn", style: "text-align:left", onclick: () => freeItem(it) }, h("span", { class: "zh" }, it.zh), it.sv ? h("small", null, " · " + it.sv) : null))); };
   q.oninput = () => { clearTimeout(q._t); q._t = setTimeout(run, 200); };
-  const rnd = h("button", { class: "btn", type: "button", onclick: () => { const P = sentencePool(); freeItem(P[Math.floor(Math.random() * P.length)]); } }, "Random native");
+  const rnd = h("button", { class: "btn", type: "button", onclick: () => { const lv = window.Mandapp && Mandapp.level; const all = sentencePool(); const fit = lv ? all.filter(i => lv.fits(i.zh)) : []; const P = fit.length ? fit : all; freeItem(P[Math.floor(Math.random() * P.length)]); } }, "Random native");
   box.replaceChildren(h("span", { class: "lbl" }, T("Native recordings ({n})", { n: sentencePool().length })), h("div", { class: "row" }, q, rnd), hits);
-}
-async function renderHome() {
-  const card = $("#passCard"); if (!card) return;
-  if (!SK_READY || !ITEMS.length) { card.replaceChildren(h("div", { class: "pass" }, h("span", { class: "lbl" }, "Today's session"), h("h3", null, "Loading sentences…"))); return; }
-  const P = await getDayPass(); const n = P.ids.length, d = P.done.filter(id => P.ids.includes(id)).length; const m = P.meta || {};
-  const sizeSel = h("select", { "aria-label": T("Number of sentences in the session"), onchange: async e => { try { localStorage.setItem("pass-size", e.target.value); } catch { } await getDayPass(true); renderHome(); } }, [8, 12, 20].map(v => h("option", { value: v }, T.n("{n} sentence", "{n} sentences", v))));
-  sizeSel.value = String(passSize());
-  const goTxt = !d ? T("Start") : d >= n ? T("Run a new session") : T("Continue ({a} of {b})", { a: d, b: n });
-  card.replaceChildren(h("div", { class: "pass" },
-    h("span", { class: "lbl" }, "Today's session"),
-    h("h3", null, T.n("{n} sentence", "{n} sentences", n) + " · " + T("about {m} min", { m: Math.max(1, Math.round(n * 0.67)) })),
-    h("div", { class: "meta" }, m.hard ? h("span", null, T("{n} to review", { n: m.hard })) : null, m.words ? h("span", null, T("{n} with your words", { n: m.words })) : null, m.topic ? h("span", null, T("{n} from your latest topic", { n: m.topic })) : null, m.grammar ? h("span", null, T("{n} with this week's grammar", { n: m.grammar })) : null, m.fresh ? h("span", null, T("{n} new", { n: m.fresh })) : null),
-    h("div", { class: "pbar" }, h("i", { style: "width:" + (n ? Math.round(d / n * 100) : 0) + "%" })),
-    h("button", { class: "go", type: "button", onclick: () => startDayPass(d >= n) }, goTxt),
-    h("div", { class: "alt" }, h("button", { class: "vpill", type: "button", onclick: openVoiceSheet, style: "background:transparent;color:inherit;border-color:rgba(255,255,255,.4)" }, h("span", { class: "dot" }), h("span", { class: "voiceLbl" }, voiceLabel()), " ▾"), sizeSel)));
 }
 function renderTopicLists(lists) {
   let hist = []; try { hist = (STATE.profile.todayHistory || []).slice(0, 3); } catch { }
@@ -1443,7 +1406,7 @@ async function shadowTexts(lines, o) {
   const items = await makeTextItems(lines, o);
   if (!items.length) { toast(T("There is no Chinese text to shadow")); return []; }
   const title = o.title || T("Your text");
-  Object.assign(PASS, { on: true, kind: "text", ids: items.map(i => i.id), done: [], title, requeued: {} });
+  Object.assign(PASS, { on: true, kind: "text", ids: items.map(i => i.id), done: [], title });
   location.hash = "ova"; await selectItem(items[0].id); renderDots(); prefetch(items.slice(1));
   return items;
 }
@@ -1454,13 +1417,11 @@ function textSets(n) {
   return [...m.values()].sort((a, b) => b.added - a.added).slice(0, n || 6);
 }
 async function deleteSet(set) { for (const it of ITEMS.filter(i => i.set === set)) await DB.del("items", it.id); await loadItems(); renderItemSel(); }
-function startSet(set) { const g = textSets(99).find(x => x.set === set); if (!g) return; Object.assign(PASS, { on: true, kind: "text", ids: g.items.sort((a, b) => a.added - b.added).map(i => i.id), done: [], title: g.title, requeued: {} }); location.hash = "ova"; selectItem(PASS.ids[0]).then(renderDots); prefetch(g.items.slice(1)); }
+function startSet(set) { const g = textSets(99).find(x => x.set === set); if (!g) return; Object.assign(PASS, { on: true, kind: "text", ids: g.items.sort((a, b) => a.added - b.added).map(i => i.id), done: [], title: g.title }); location.hash = "ova"; selectItem(PASS.ids[0]).then(renderDots); prefetch(g.items.slice(1)); }
 window.SK = { show, countWith, topicCount, startTopic, startList, syncPron, importText: t => importText(t), ready: () => SK_READY, shadowTexts, textSets, startSet, deleteSet,
   // for modules (e.g. the placement test): sentences with native audio, and their audio as a Blob
   sentences: () => ITEMS.filter(isNative), whenReady: () => READY, audio: async it => { await ensureAudio(it); return it.audio || null; },
   results: () => results() };
-// the placement test rebuilds today's session after setting a new level
-window.SK.rebuildDayPass = () => getDayPass(true);
 // A compact summary of how the learner did in the shadow part, for the teacher (get_results): weakest first.
 async function results() {
   await READY; const pct = o => o && o.n ? Math.round(o.ok / o.n * 100) : null;
@@ -1475,7 +1436,7 @@ async function results() {
     tonePairs: { note: "Listening test: hear a two-syllable word, pick both tones. Weakest pairs first.", pairs: tp.slice(0, 20), commonMixups: top(L.tpConf, 6), notTriedYet: 20 - tp.length },
     singleTones: { note: "Ear training: pick the tone of each syllable.", tones: rows(L.tones, "tone").map(r => Object.assign(r, { tone: r.tone === "5" ? "neutral" : r.tone })), commonMixups: top(L.conf, 5), link: "#hor" },
     soundContrasts: { note: "Ear training: tell similar syllables apart.", contrasts: rows(L.pairs, "contrast"), link: "#hor" },
-    shadowing: { note: "Self-rated after shadowing a native sentence (Hard / OK / Easy).", sentencesPractised: Object.keys(SRS).length, dueNow: Object.values(SRS).filter(c => c.due <= now).length, lastGrades: gradeCount(SRS, { 1: "hard", 3: "ok", 4: "easy" }), hardest: sent(SRS, 8, c => c.g === 1 || (c.lapses || 0) > 0), link: "#skugga" },
+    shadowing: { note: "Free practice: the learner picks a recording or text and practises it as long as they like. No grades and no schedule, so there is nothing to say about how well it went; this is only what they practised.", sentencesPractised: Object.values(HIST).filter(o => o.n).length, recordingsMade: Object.values(HIST).reduce((a, o) => a + (o.takes || 0), 0), recent: Object.entries(HIST).filter(([id, o]) => o.t && byId.has(id)).sort((a, b) => b[1].t - a[1].t).slice(0, 10).map(([id, o]) => ({ zh: byId.get(id).zh, lastPractised: new Date(o.t).toISOString().slice(0, 10), times: o.n || 0 })), link: "#skugga" },
     listenFirst: { note: "Listening comprehension: hear a sentence, then rate how much you understood (Again / Hard / Good / Easy).", sentencesHeard: Object.keys(LSR).length, lastGrades: gradeCount(LSR, { 1: "again", 2: "hard", 3: "good", 4: "easy" }), hardest: sent(LSR, 8, c => (c.g || 9) <= 2), link: "#lyssna" }
   };
 }
@@ -1685,7 +1646,7 @@ async function lsNext() {
 }
 function lsToShadow(ids, title) {
   if (!ids.length) return; lsEl.pause();
-  Object.assign(PASS, { on: true, kind: "topic", ids: ids.slice(), done: [], title, requeued: {} });
+  Object.assign(PASS, { on: true, kind: "topic", ids: ids.slice(), done: [], title });
   location.hash = "ova"; selectItem(ids[0]).then(renderDots);
 }
 function lsSummary() {
@@ -1741,7 +1702,7 @@ let READY_RES; const READY = new Promise(r => READY_RES = r);
   await selectItem(lastIt ? lastIt.id : (practiceItems()[0] || ITEMS[0] || {}).id);
   seedSentences().then(n => { READY_RES(); if (curView() === "skugga") renderStart(); if (n) { toast(T("{n} sentences with native audio added", { n })); if (!CUR || !(CUR.audio || CUR.audioPath)) { const P = practiceItems(); if (P[0]) selectItem(P[0].id); } else renderItemSel(); } fillNative(); });
   try { const t = localStorage.getItem("mandapp-to-studio"); if (t) { localStorage.removeItem("mandapp-to-studio"); importText(t); } } catch { }
-  SRS = (await DB.get("kv", "srs")) || {};
+  HIST = (await DB.get("kv", "shhist")) || {};
   if (!window.isSecureContext) $("#recNote").textContent = T("The microphone requires https.");
   renderVoiceSel(); SK_READY = true; if (curView() === "skugga") renderStart(); if (curView() === "ova") renderDots();
 })();
