@@ -33,6 +33,10 @@ const STARTER = [
   ["四十四", "si4 shi2 si4", "forty-four"], ["吃饭了吗？", "chi1 fan4 le5 ma5", "have you eaten?"], ["一起去", "yi1 qi3 qu4", "go together"]
 ];
 let ITEMS = [], CUR = null;
+// Studio state: focus store (kv "pfocus", core/pron-focus.js), the selected syllable, the syllables a focus drill is about,
+// and the optional steps for the current sentence (0 listen, 1 with text, 2 without text, 3 cold take; -1 = not used)
+let FOC = { obs: {}, marks: [], done: {} }, SEL_K = null, FOCUS_KS = null, FOCUS_MAP = {};
+const STEP = { id: null, cur: -1, done: [] };
 async function loadItems() {
   ITEMS = await DB.all("items");
   if (!ITEMS.length && !(await DB.get("kv", "seeded"))) {
@@ -136,6 +140,8 @@ async function seedSentences() {
     let pack = []; try { const r = await fetch(P.file); if (r.ok) pack = await r.json(); } catch { }
     if (P.voices && pack && pack.voices) { VOICES = pack.voices; renderVoiceSel(); }
     if (!Array.isArray(pack)) pack = (pack && pack.items) || [];
+    // corrected translations in the pack reach sentences that are already in the library
+    if (P.name === "tatoeba") for (const x of pack) { const old = byZh.get(x.zh); if (old && old.source === "tatoeba" && x.en && old.sv !== x.en) { old.sv = x.en; await DB.put("items", old); } }
     const key = "seeded-" + P.name + "-" + pack.length; if (!pack.length || await DB.get("kv", key)) continue;
     for (const x of pack) {
       if (P.voices && have.has(x.zh)) { const old = byZh.get(x.zh); if (old && old.source !== P.name) { Object.assign(old, { audio: null, audioPath: P.dir + x.audio, speaker: x.speaker, voice: x.voice, source: P.name, credit: P.credit(x) }); await DB.put("items", old); n++; } continue; }
@@ -174,7 +180,8 @@ function renderItem() {
   $("#result").replaceChildren(); TAKES.length = 0; TAKE_SEL = -1; NATIVE = null; renderTakes(); drawMimic(); AB.a = AB.b = null; AB.loop = false; $("#loopBtn").classList.remove("on"); updAB();
   if (!CUR) { $("#oZh").textContent = T("The library is empty"); $("#oPy").textContent = ""; $("#oSv").textContent = ""; $("#breakdown").replaceChildren(); $("#modelRow").replaceChildren(); return; }
   const syls = itemSyls(CUR); const sd = MA.sandhi(syls, CUR.zh);
-  $("#oZh").replaceChildren(rb(CUR.zh, CUR.pinyin, { mode: "show", tones: sd.tones })); $("#oPy").replaceChildren(); $("#oSv").textContent = CUR.sv || ""; $("#oVoice").textContent = isTts(CUR) ? (CUR.audio && CUR.ttsVoice && window.Mandapp && Mandapp.voice ? T("Azure voice: {v}", { v: Mandapp.voice.name(CUR.ttsVoice) }) : T("Device voice")) : vLabel(CUR.voice);
+  $("#oZh").replaceChildren(rb(CUR.zh, CUR.pinyin, { mode: "show", tones: sd.tones })); $("#oZh").dataset.len = [...CUR.zh].filter(c => /[㐀-鿿]/.test(c)).length > 9 ? "long" : "";
+  SEL_K = null; FOCUS_KS = PASS.on && PASS.focus && FOCUS_MAP[CUR.id] ? FOCUS_MAP[CUR.id] : null; renderFocusNote(syls, sd.tones); resetSteps(); renderDiff(); $("#oPy").replaceChildren(); $("#oSv").textContent = CUR.sv || ""; $("#oVoice").textContent = isTts(CUR) ? (CUR.audio && CUR.ttsVoice && window.Mandapp && Mandapp.voice ? T("Azure voice: {v}", { v: Mandapp.voice.name(CUR.ttsVoice) }) : T("Device voice")) : vLabel(CUR.voice);
   const natLbl = $("#playNative").lastChild; if (natLbl && natLbl.nodeType === 3) natLbl.textContent = isTts(CUR) ? T("Voice") : T("Native");
   $("#playSeq").textContent = isTts(CUR) ? T("Voice → me") : T("Native → me");
   // breakdown
@@ -325,11 +332,12 @@ function beep(kind) {
 async function addTake(blob, x) {
   const pt = MA.pitchTrack(x);
   if (!pt) return null;
-  const take = { blob, x, pt, url: URL.createObjectURL(blob), t: Date.now(), n: (TAKES.length ? TAKES[TAKES.length - 1].n : 0) + 1 };
+  const take = { blob, x, pt, itemId: CUR ? CUR.id : null, url: URL.createObjectURL(blob), t: Date.now(), n: (TAKES.length ? TAKES[TAKES.length - 1].n : 0) + 1 };
   TAKES.push(take); if (TAKES.length > 6) { const old = TAKES.shift(); URL.revokeObjectURL(old.url); }
   noteTake(take);
   TAKE_SEL = TAKES.length - 1; $("#result").replaceChildren(); renderTakes(); drawMimic(); applyText();
-  if (SYL.on) runSeg(take.pt, x);
+  if (SYL.on) runSeg(take.pt, x); else renderDiff();
+  stepAfterTake();
   const att = { id: uid(), itemId: CUR.id, zh: CUR.zh, t: take.t, audio: blob };
   take.attId = att.id; DB.put("attempts", att).then(() => { pruneAttempts(CUR.id); renderHistory(); });
   return take;
@@ -368,7 +376,7 @@ async function contCycle() {
   if (!CONT.on) return;
   const g = CONT.gen, live = () => CONT.on && CONT.gen === g;
   CONT.state = "busy";
-  if ($("#contNative").checked) { setMain("listen"); contStatus(T("Listen…")); await playNativeP(); await new Promise(r => setTimeout(r, 150)); }
+  if ($("#contNative").checked && !(STEP.cur === 3 && !STEP.done.includes(3))) { setMain("listen"); contStatus(T("Listen…")); await playNativeP(); await new Promise(r => setTimeout(r, 150)); }
   if (!live()) return;
   await beep("ready");
   if (!live()) return;
@@ -416,7 +424,7 @@ async function contFinish() {
     }
   } catch (e) { console.error(e); if (live()) contStatus(T("Error: {e}", { e: e.message || e })); }
   if (!live()) return;
-  if (CONT.once) { const n = TAKES.length ? TAKES[TAKES.length - 1].n : 0; contStop(n ? T("Take {n}. Tap for another try, or rate it below.", { n }) : T("Heard too little. Tap to try again.")); }
+  if (CONT.once) { const n = TAKES.length ? TAKES[TAKES.length - 1].n : 0; contStop(n ? T("Take {n}. Tap for another try.", { n }) : T("Heard too little. Tap to try again.")); }
   else contCycle();
 }
 $("#contBtn").onclick = () => { audioEl.pause(); meEl.pause(); beep("init"); CONT.on ? contStop() : contStart(false); };
@@ -431,15 +439,16 @@ function renderTakes() {
   const row = $("#takesRow"); row.replaceChildren();
   const has = TAKE_SEL >= 0; ["#playMe", "#playBoth", "#playSeq"].forEach(s => $(s).disabled = !has);
   $("#takeInfo").textContent = TAKES.length ? T.n("{n} take", "{n} takes", TAKES.length) : "";
-  if (TAKES.length > 1) { row.append(h("span", { class: "note" }, T("Takes:"))); TAKES.forEach((t, i) => row.append(h("button", { class: "chip" + (i === TAKE_SEL ? " on" : ""), onclick: () => { TAKE_SEL = i; renderTakes(); drawMimic(); } }, String(t.n)))); }
+  if (TAKES.length > 1) { row.append(h("span", { class: "note" }, T("Takes:"))); TAKES.forEach((t, i) => row.append(h("button", { class: "chip" + (i === TAKE_SEL ? " on" : ""), onclick: () => { TAKE_SEL = i; renderTakes(); drawMimic(); updateMeasure(); } }, String(t.n)))); }
 }
 // Two views of the same analysis (analysis.js: pYIN, gaps filled, Chao scale 1–5 from each speaker's own range):
 // "Shape" = one stylised curve per syllable in equal slots (only the model voice and you, no ideal tone shapes);
 // "Curve" = the continuous curve, stretched syllable by syllable onto the native timing;
 // "Overlay" = native on its own timeline with your curve warped onto it frame by frame (DTW) and the gap shaded. No verdicts.
-let CURVE_VIEW = "shape";
-try { CURVE_VIEW = localStorage.getItem("studio-curve") || "shape"; } catch { }
-function setCurveView(v) { CURVE_VIEW = v; try { localStorage.setItem("studio-curve", v); } catch { } $("#cvShape").classList.toggle("on", v === "shape"); $("#cvCurve").classList.toggle("on", v === "curve"); $("#cvOverlay").classList.toggle("on", v === "overlay"); drawMimic(); }
+// Overlay is the default: both curves on one scale and one time axis is what the eye compares most exactly.
+let CURVE_VIEW = "overlay";
+try { CURVE_VIEW = localStorage.getItem("studio-curve2") || "overlay"; } catch { }
+function setCurveView(v) { CURVE_VIEW = v; try { localStorage.setItem("studio-curve2", v); } catch { } $("#cvShape").classList.toggle("on", v === "shape"); $("#cvCurve").classList.toggle("on", v === "curve"); $("#cvOverlay").classList.toggle("on", v === "overlay"); drawMimic(); }
 const curT = () => { const syls = CUR ? itemSyls(CUR) : []; return { syls, tones: CUR ? MA.sandhi(syls, CUR.zh).tones : [], chars: CUR ? [...CUR.zh].filter(c => /[㐀-鿿]/.test(c)) : [] }; };
 // syllable boundaries in seconds: the model's when Syllables is on, otherwise energy valleys (native) / DTW onto native (you)
 function boundsFor(pt, n, ref) {
@@ -447,9 +456,9 @@ function boundsFor(pt, n, ref) {
   if (SYL.on && pt.seg && pt.seg.bounds.length === n + 1) return pt.seg.bounds;
   if (ref && ref !== pt) {
     const rb = boundsFor(ref, n, null); if (!rb) return null;
-    if (!pt.map || pt.mapRef !== ref) { pt.map = MA.dtwMap(ref, pt); pt.mapRef = ref; }
-    if (pt.map) {
-      const toUser = tb => { const i = Math.max(0, Math.min(ref.ch.length - 1, Math.round((tb - ref.startSec - ref.off) / ref.hop))); return pt.startSec + pt.map[i] * pt.hop + pt.off; };
+    if (!pt.dmap || pt.dmapRef !== ref) { pt.dmap = MA.dtwMap(ref, pt); pt.dmapRef = ref; }
+    if (pt.dmap) {
+      const toUser = tb => { const i = Math.max(0, Math.min(ref.ch.length - 1, Math.round((tb - ref.startSec - ref.off) / ref.hop))); return pt.startSec + pt.dmap[i] * pt.hop + pt.off; };
       const b = rb.map(toUser); b[0] = Math.min(b[0], pt.startSec + pt.off); b[n] = Math.max(b[n], pt.startSec + (pt.ch.length - 1) * pt.hop + pt.off + 0.01);
       for (let k = 1; k <= n; k++) if (b[k] <= b[k - 1]) b[k] = b[k - 1] + 0.01;
       return b;
@@ -464,7 +473,9 @@ function drawMimic(live) {
   const top = n ? 32 : 8, pad = 8, yC = v => H - pad - (Math.max(0.6, Math.min(5.4, v)) - 0.6) / 4.8 * (H - pad - top);
   // Chao grid: 5 = top of your range, 1 = bottom
   g.strokeStyle = css("--line"); g.lineWidth = 1; g.fillStyle = css("--muted"); g.font = "9px " + css("--mono"); g.textBaseline = "middle";
-  for (let v = 1; v <= 5; v++) { const y = yC(v); g.globalAlpha = v === 3 ? 0.9 : 0.45; g.beginPath(); g.moveTo(12, y); g.lineTo(W, y); g.stroke(); g.globalAlpha = 0.8; g.fillText(String(v), 2, y); }
+  for (let v = 1; v <= 5; v++) { const y = yC(v); g.globalAlpha = v === 3 ? 0.9 : 0.45; g.beginPath(); g.moveTo(12, y); g.lineTo(W, y); g.stroke(); }
+  // high / low of each voice's own range (the Chao 1–5 scale), instead of numbers
+  g.globalAlpha = 0.75; g.fillText(T("high"), 2, yC(5) - 7); g.fillText(T("low"), 2, yC(1) + 7);
   g.globalAlpha = 1; g.textBaseline = "alphabetic";
   const P = NATIVE, nb = boundsFor(P, n, null), tb = take ? boundsFor(take.pt, n, P || null) : null;
   // slots: equal width in Shape, native timing in Curve
@@ -477,6 +488,9 @@ function drawMimic(live) {
   const OV = CURVE_VIEW === "overlay" && !live && P && P.ch.length > 1;
   const xN = OV ? (t => { const a = P.startSec + P.off, e = a + (P.ch.length - 1) * P.hop; return L + Math.max(0, Math.min(1, (t - a) / (e - a || 1))) * (W - L); }) : null;
   if (OV && nb) slots = nb.slice(0, n).map((t, k) => [xN(t), Math.max(1, xN(nb[k + 1]) - xN(t))]);
+  // a focus drill shades the syllables it is about
+  if (slots && FOCUS_KS && FOCUS_KS.length) { g.save(); g.fillStyle = css("--warn-soft") || "rgba(255,200,0,.15)"; for (const k of FOCUS_KS) for (const j of (PASS.focus && PASS.focus[0] === "i" ? [k] : [k - 1, k])) if (slots[j]) g.fillRect(slots[j][0], top - 4, slots[j][1], H - top + 4); g.restore(); }
+  if (slots && SEL_K != null && slots[SEL_K]) { g.save(); g.strokeStyle = css("--accent"); g.globalAlpha = 0.5; g.lineWidth = 1.5; g.strokeRect(slots[SEL_K][0] + 1, top - 3, slots[SEL_K][1] - 2, H - top + 1); g.restore(); }
   if (slots) {
     g.save(); g.setLineDash([3, 4]); g.strokeStyle = css("--line"); for (let k = 1; k < n; k++) { g.beginPath(); g.moveTo(slots[k][0], top - 4); g.lineTo(slots[k][0], H); g.stroke(); } g.restore();
     g.textAlign = "center"; g.textBaseline = "top";
@@ -493,9 +507,17 @@ function drawMimic(live) {
   let inv = null;
   if (OV) {
     // your curve warped frame by frame onto the native timeline (DTW), drawn on top, with the gap between them shaded
-    curveRaw(g, P, null, null, n, yC, W, L, css("--muted"), 6, 0.85);
+    curveRaw(g, P, null, null, n, yC, W, L, css("--muted"), 6, 0.6);
     if (take) {
-      const U = take.pt; if (!U.map || U.mapRef !== P) { U.map = MA.dtwMap(P, U); U.mapRef = P; }
+      const U = take.pt;
+      // with exact syllables for both, line up syllable by syllable (the same boundaries the measurements use); otherwise DTW
+      const segOk = SYL.on && P.seg && U.seg && P.seg.bounds.length === n + 1 && U.seg.bounds.length === n + 1;
+      if (segOk && U.mapRef !== "seg") {
+        const nbS = P.seg.bounds, ubS = U.seg.bounds, map = new Float32Array(P.ch.length);
+        for (let i = 0; i < P.ch.length; i++) { const t = P.startSec + i * P.hop + P.off; let k = 0; while (k < n - 1 && t >= nbS[k + 1]) k++; const u = Math.max(0, Math.min(1, (t - nbS[k]) / (nbS[k + 1] - nbS[k] || 1))); const tu = ubS[k] + u * (ubS[k + 1] - ubS[k]); map[i] = Math.max(0, Math.min(U.ch.length - 1, (tu - U.startSec - U.off) / U.hop)); }
+        for (let i = 1; i < map.length; i++) if (map[i] < map[i - 1]) map[i] = map[i - 1];
+        U.map = map; U.mapRef = "seg";
+      } else if (!segOk && (!U.map || U.mapRef !== P)) { U.map = MA.dtwMap(P, U); U.mapRef = P; }
       if (U.map) {
         const N = P.ch.length, at = (arr, j) => { const lo = Math.floor(j), hi = Math.min(arr.length - 1, lo + 1), f = j - lo; const a = arr[lo], b = arr[hi]; return a == null ? b : b == null ? a : a + (b - a) * f; };
         const w = { ch: [], fill: new Uint8Array(N), en: new Array(N).fill(0), startSec: P.startSec, hop: P.hop, off: P.off };
@@ -504,7 +526,7 @@ function drawMimic(live) {
         g.save(); g.fillStyle = css("--accent"); g.globalAlpha = 0.16;
         for (let i = 0; i < N - 1; i++) { const a0 = P.ch[i], a1 = P.ch[i + 1], b0 = w.ch[i], b1 = w.ch[i + 1]; if ([a0, a1, b0, b1].some(v => v == null)) continue; g.beginPath(); g.moveTo(xi(i), yC(a0)); g.lineTo(xi(i + 1), yC(a1)); g.lineTo(xi(i + 1), yC(b1)); g.lineTo(xi(i), yC(b0)); g.closePath(); g.fill(); }
         g.restore();
-        curveRaw(g, w, null, null, n, yC, W, L, css("--accent"), 3, 1);
+        curveRaw(g, w, null, null, n, yC, W, L, css("--accent"), 3.5, 1);
         // your audio time → native frame (inverse of the monotone DTW map) → x
         inv = t => { const j = (t - U.startSec - U.off) / U.hop; let lo = 0, hi = N - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (U.map[m] < j) lo = m + 1; else hi = m; } return xi(lo); };
       }
@@ -512,7 +534,7 @@ function drawMimic(live) {
   } else if (CURVE_VIEW === "shape" && slots) {
     const one = (pt, b, color, lw) => { if (!pt || !b) return; for (let k = 0; k < n; k++) { const s = MA.stylize(pt, b[k], b[k + 1]); if (!s) continue; const [x, w] = slots[k], m = w * 0.16; line(s.pts, x + m, w - 2 * m, color, lw, s.conf < 0.35 ? 0.55 : 1, s.conf < 0.35 ? [2, 5] : null); } };
     one(P, nb, css("--muted"), 7);
-    if (take) one(take.pt, tb, css("--accent"), 3);
+    if (take) one(take.pt, tb, css("--accent"), 3.5);
   } else {
     if (P) curveRaw(g, P, nb, slots, n, yC, W, L, css("--muted"), 6, 0.85);
     if (take) curveRaw(g, take.pt, tb, slots, n, yC, W, L, css("--accent"), 3, 1);
@@ -587,14 +609,14 @@ async function runSeg(pt, x) {
     const seg = await MAL.segment(x, syls, tones);
     if (CUR !== it) return;
     if (!seg) { sylNote(T("Could not split into syllables. Showing the whole curve.")); return; }
-    seg.base = pt.startSec; pt.seg = seg; drawMimic();
+    seg.base = pt.startSec; pt.seg = seg; drawMimic(); updateMeasure();
   } catch (e) { console.warn(e); sylNote(T("The syllable model could not start ({e}).", { e: e.message || e })); }
 }
 function setSyl(on) {
   SYL.on = on; try { localStorage.setItem("studio-syl", on ? "1" : "0"); } catch { }
   $("#sylMode").checked = on;
   if (on) { if (NATIVE && !NATIVE.seg) runSeg(NATIVE); TAKES.forEach(t => { if (!t.pt.seg) runSeg(t.pt, t.x); }); } else sylNote("");
-  drawMimic();
+  drawMimic(); renderDiff();
 }
 /* ---------- test recordings: save now, mark later (ideally by a native speaker), upload to GitHub ---------- */
 const TEST_INI = ["b","p","m","f","d","t","n","l","g","k","h","j","q","x","zh","ch","sh","r","z","c","s","y","w"];
@@ -712,10 +734,10 @@ function drawTrace() {
   TRACE.pts.forEach(([x, y], i) => i ? g.lineTo(x * r.width, y * r.height) : g.moveTo(x * r.width, y * r.height)); g.stroke(); g.restore();
 }
 (function () {
-  const seg = $("#cvOverlay") && $("#cvOverlay").parentElement; const c = $("#live"); if (!seg || !c) return;
+  const seg = document.querySelector("#mimicCard .leg"); const c = $("#live"); if (!seg || !c) return;
   const b = h("button", { type: "button", class: "chip", id: "cvTrace", "aria-pressed": "false", title: T("Draw the melody with your finger while the model plays") }, "✍ " + T("Trace"));
   const lb = h("button", { type: "button", class: "chip", id: "cvTraceLoop", "aria-pressed": "false", hidden: true, title: T("Play the model again and again, with a short pause, until you turn it off") }, "↻ " + T("Loop"));
-  seg.after(b); b.after(lb);
+  seg.append(b); b.after(lb);
   // loop: play, short pause, clear the drawing, play again, until Loop or Trace is turned off
   const stopLoop = () => { TRACE.loop = false; TRACE.run++; lb.classList.remove("on"); lb.setAttribute("aria-pressed", "false"); try { audioEl.pause(); } catch { } };
   const runLoop = async () => {
@@ -1210,7 +1232,8 @@ function txtMode() {
 function applyText() {
   const card = document.querySelector("#v-ova .sentcard"); if (!card) return;
   const m = txtMode(); const n = TAKES.length;
-  const eff = TXT_PEEK || !CUR ? "all" : m === "steps" ? (n === 0 ? "hide" : n === 1 ? "zhsv" : "all") : m;
+  const ov = STEP.cur === 1 ? "all" : STEP.cur >= 2 ? "hide" : null;
+  const eff = TXT_PEEK || !CUR ? "all" : ov || (m === "steps" ? (n === 0 ? "hide" : n === 1 ? "zhsv" : "all") : m);
   card.dataset.txt = eff;
   const c = $("#txtChip"); if (c) { const lbl = (TXT_MODES.find(x => x[0] === m) || TXT_MODES[4])[1]; c.textContent = T(lbl); c.classList.toggle("on", m !== "all"); c.setAttribute("aria-label", T("{m}, tap to change", { m: T(lbl) })); }
 }
@@ -1224,6 +1247,139 @@ async function renderRelated() {
   const hits = sentencesWith(CUR.zh).slice(0, 6); if (!hits.length) return;
   box.append(h("details", { class: "card" }, h("summary", null, T.n("{n} sentence with {w}", "{n} sentences with {w}", hits.length, { w: CUR.zh }) + " (native)"), h("div", { class: "stack", style: "margin-top:8px" }, hits.map(sentRow))));
 }
+
+/* ---------- studio: steps, measurements per syllable, focus list ---------- */
+// Optional steps for one sentence (staged shadowing): listen without text, shadow with text, without text, and a cold take
+// without hearing the voice first. Tapping a step turns it on; each take moves on to the next step. Nothing is graded.
+const STEPS = [["Listen", "Listen twice without text"], ["With text", "Shadow with the text"], ["Without text", "Shadow without the text"], ["Cold take", "Say it without hearing the voice first"]];
+function resetSteps() { if (!CUR || STEP.id !== CUR.id) Object.assign(STEP, { id: CUR ? CUR.id : null, cur: -1, done: [] }); renderSteps(); }
+function renderSteps() {
+  const row = $("#stepRow"); if (!row) return; row.replaceChildren();
+  STEPS.forEach(([lbl, tip], i) => row.append(h("button", { type: "button", class: "chip" + (STEP.cur === i ? " cur" : "") + (STEP.done.includes(i) ? " done" : ""), title: T(tip), "aria-pressed": STEP.cur === i ? "true" : "false", onclick: () => setStep(i) }, (i + 1) + " " + T(lbl))));
+}
+async function setStep(i) {
+  if (STEP.cur === i) { STEP.cur = -1; renderSteps(); applyText(); return; }
+  STEP.cur = i; renderSteps(); applyText();
+  if (i === 0) {
+    if (CONT.on) contStop(); for (let r = 0; r < 2 && STEP.cur === 0; r++) { await playNativeP(); await new Promise(z => setTimeout(z, 500)); }
+    if (STEP.cur === 0) { STEP.done.push(0); STEP.cur = 1; renderSteps(); applyText(); }
+  }
+  if (i === 3) contStatus(T("Cold take: the voice does not play first. Tap and say it from memory."));
+}
+function stepAfterTake() {
+  if (STEP.cur < 1) return;
+  if (!STEP.done.includes(STEP.cur)) STEP.done.push(STEP.cur);
+  if (STEP.cur < 3) STEP.cur++;
+  renderSteps(); applyText();
+}
+function renderFocusNote(syls, tones) {
+  const e = $("#focusNote"); if (!e) return;
+  if (!FOCUS_KS || !FOCUS_KS.length) { e.hidden = true; return; }
+  const chars = [...CUR.zh].filter(c => /[㐀-鿿]/.test(c)); const k = FOCUS_KS[0];
+  const part = j => (chars[j] || "") + " " + MA.marked(syls[j].syl, tones[j]);
+  e.textContent = T("Focus: {f}", { f: PF.label(PASS.focus) }) + " · " + (k > 0 && PASS.focus[0] !== "i" ? part(k - 1) + " → " : "") + part(k);
+  e.hidden = false;
+}
+const saveFocus = () => DB.put("kv", FOC, "pfocus").catch(() => { });
+// measure the selected take against the voice, per syllable; needs exact syllables for both
+function updateMeasure() {
+  const take = TAKES[TAKE_SEL];
+  if (take && NATIVE && SYL.on && NATIVE.seg && take.pt.seg && CUR) {
+    const { syls, tones } = curT();
+    if (!take.m) take.m = PF.measure(NATIVE, NATIVE.seg.bounds, take.pt, take.pt.seg.bounds, tones);
+    if (take.m && !take.observed && take.itemId === CUR.id) { take.observed = true; PF.observe(FOC, syls, tones, take.m); saveFocus(); }
+  }
+  renderDiff();
+}
+const semi = v => v == null ? "–" : (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(Math.round(v)) ;
+function moveWords(v) { if (v == null) return T("could not be measured"); const r = Math.round(Math.abs(v)); if (r < 2) return T("stayed level"); return v > 0 ? T.n("rose {n} semitone", "rose {n} semitones", r) : T.n("fell {n} semitone", "fell {n} semitones", r); }
+const heightWord = v => v == null ? "–" : v >= 3.7 ? T("high") : v <= 2.3 ? T("low") : T("middle");
+function renderDiff() {
+  const box = $("#diffBox"); if (!box) return; box.replaceChildren();
+  const take = TAKES[TAKE_SEL]; if (!CUR || !take) return;
+  if (!SYL.on) {
+    let no = false; try { no = sessionStorage.getItem("pf-noask") === "1"; } catch { }
+    if (!no) box.append(h("div", { class: "diffline" }, T("Exact syllables give you measurements per syllable and fill your focus list. The model downloads once (116 MB)."),
+      h("div", { class: "row", style: "margin-top:6px" }, h("button", { type: "button", class: "btn primary", onclick: () => setSyl(true) }, T("Turn on exact syllables")), h("button", { type: "button", class: "btn", onclick: () => { try { sessionStorage.setItem("pf-noask", "1"); } catch { } renderDiff(); } }, T("Not now")))));
+    return;
+  }
+  if (!take.m) { box.append(h("div", { class: "diffline" }, h("small", null, NATIVE ? T("Measuring syllable by syllable…") : T("There is no voice to compare with.")))); return; }
+  const { syls, tones, chars } = curT(); const big = PF.biggest(take.m);
+  if (big) {
+    const k = big.k;
+    box.append(h("button", { type: "button", class: "diffline big", onclick: () => openSyl(k) },
+      h("small", null, T("Biggest difference")),
+      h("span", null, h("b", { class: "zh" }, chars[k] || ""), " ", h("span", { class: "t" + tones[k] }, MA.marked(syls[k].syl, tones[k])), ": " + T("you {a}, the voice {b}.", { a: moveWords(big.moveU), b: moveWords(big.moveN) })),
+      h("small", null, T("A measurement, not a verdict. Tap for details."))));
+  } else box.append(h("div", { class: "diffline" }, T("No large pitch differences in this take."), h("small", null, T("Tap a syllable for details."))));
+  box.append(h("div", { class: "sylchips", role: "group", "aria-label": T("Syllables") }, take.m.map(s => h("button", { type: "button", class: (SEL_K === s.k ? "on" : "") + (s.ok && s.rms >= PF.BIG ? " far" : ""), "aria-pressed": SEL_K === s.k ? "true" : "false", onclick: () => openSyl(s.k) }, chars[s.k] || "·"))));
+  if (SEL_K != null && take.m[SEL_K]) box.append(sylDetail(take.m[SEL_K], syls, tones, chars));
+}
+function openSyl(k) { SEL_K = SEL_K === k ? null : k; renderDiff(); drawMimic(); }
+function sylDetail(s, syls, tones, chars) {
+  const k = s.k, info = MA.sylInfo(syls[k].syl, tones[k]);
+  const toneName = tones[k] === 5 ? T("neutral tone") : T("tone {n}", { n: tones[k] });
+  const prev = k > 0 ? T("After {c} {p}", { c: chars[k - 1] || "", p: MA.marked(syls[k - 1].syl, tones[k - 1]) }) : T("First syllable");
+  const row = (l, a, b) => h("tr", null, h("td", null, l), h("td", null, a), h("td", null, b));
+  const keys = PF.keysFor(syls, tones, k); const drill = keys.find(x => x[0] === "x") || keys.find(x => x[0] === "t") || keys.find(x => x[0] === "i");
+  return h("div", { class: "card syldet stack", style: "gap:6px" },
+    h("div", null, h("b", { class: "zh", style: "font-size:1.3rem" }, chars[k] || ""), " ", h("b", { class: "t" + tones[k] }, MA.marked(syls[k].syl, tones[k])), " · " + toneName),
+    h("div", { class: "note" }, prev),
+    h("table", null, h("thead", null, h("tr", null, h("th", null, ""), h("th", null, T("You")), h("th", null, T("Voice")))),
+      h("tbody", null,
+        row(T("Pitch movement"), moveWords(s.moveU), moveWords(s.moveN)),
+        row(T("Height in the voice's range"), heightWord(s.levelU), heightWord(s.levelN)),
+        row(T("Length"), s.durU + " ms", s.durN + " ms"))),
+    s.ok ? h("div", { class: "note" }, T("Difference between the two curves: {d} (about 0.7 is typical for syllables a native speaker heard as right).", { d: (Math.round(s.rms * 10) / 10).toString() })) : null,
+    info.iniTip ? h("div", { class: "note" }, info.ini + ": " + T(info.iniTip)) : null,
+    info.traps && info.traps.length ? h("div", null, info.traps.map(x => h("span", { class: "tag warn" }, T(x)))) : null,
+    h("div", { class: "row" },
+      h("button", { type: "button", class: "btn", onclick: () => markSyl(k) }, T("Felt wrong → focus list")),
+      drill ? h("button", { type: "button", class: "btn", onclick: () => startFocus(drill) }, T("Practise this transition")) : null));
+}
+function markSyl(k) {
+  if (!CUR) return; const { syls, tones } = curT(); const keys = PF.keysFor(syls, tones, k); if (!keys.length) { toast(T("Nothing to add for this syllable")); return; }
+  FOC.marks = (FOC.marks || []).concat([{ t: Date.now(), keys, zh: CUR.zh, syl: MA.marked(syls[k].syl, tones[k]), k }]).slice(-300); saveFocus();
+  toast(T("Added to your focus list"));
+}
+// a short drill for one key: native sentences that contain it (exact first, then the broader tone pair)
+async function startFocus(key) {
+  await READY; const lv = window.Mandapp && Mandapp.level; const fits = lv ? zh => { try { return lv.fits(zh); } catch { return true; } } : null;
+  let hits = PF.findSentences(sentencePool(), key, fits);
+  if (hits.length < 4 && PF.broader(key)) { const seen = new Set(hits.map(x => x.item.id)); hits = hits.concat(PF.findSentences(sentencePool(), PF.broader(key), fits).filter(x => !seen.has(x.item.id))); }
+  hits = hits.slice(0, 8); if (!hits.length) { toast(T("No native sentences contain this yet")); return; }
+  FOCUS_MAP = {}; for (const x of hits) FOCUS_MAP[x.item.id] = x.ks;
+  startList(hits.map(x => x.item.id), PF.label(key), null, key);
+}
+async function renderFocus() {
+  const box = $("#shFocus"); if (!box) return;
+  if (!SK_READY) { box.replaceChildren(h("div", { class: "note" }, "Loading sentences…")); return; }
+  const tests = await getTests(); const list = PF.focusList(FOC, tests, 6); box.replaceChildren();
+  const why = f => [f.self ? T.n("you marked it {n} time", "you marked it {n} times", f.self) : null, f.nat ? T("native check: {a} of {b} wrong", { a: f.nat, b: f.natN }) : null, f.n >= 10 ? T("large pitch difference in {a} of {b} syllables", { a: f.big, b: f.n }) : null].filter(Boolean).join(" · ");
+  const tag = f => h("span", { class: "ftag " + f.src }, T(f.src === "self" ? "yours" : f.src === "native" ? "checked" : "measured"));
+  const count = f => { let n = PF.findSentences(sentencePool(), f.key).length; if (n < 4 && PF.broader(f.key)) n += PF.findSentences(sentencePool(), PF.broader(f.key)).length; return n; };
+  if (!list.length) {
+    box.append(h("div", { class: "card stack" }, h("b", null, T("Your focus list is empty")),
+      h("div", { class: "note" }, T("It fills up as you practise: syllables you mark as felt wrong, your native-checked test recordings, and pitch differences measured over many takes. Single takes are never judged; only what keeps coming back ends up here.")),
+      !SYL.on ? h("button", { type: "button", class: "btn", onclick: () => { setSyl(true); renderFocus(); } }, T("Turn on exact syllables")) : null));
+  } else {
+    const f = list[0]; const n = count(f);
+    box.append(h("div", { class: "card focushero stack", style: "gap:6px" }, h("small", { class: "note" }, T("Next exercise · from your focus list")),
+      h("div", { class: "frow" }, h("b", { class: "grow", style: "font-size:1.1rem", "data-noi18n": "" }, f.label), tag(f)),
+      h("div", { class: "note" }, why(f)),
+      h("button", { type: "button", class: "btn primary block", onclick: () => startFocus(f.key) }, T.n("Start · {n} native sentence", "Start · {n} native sentences", Math.min(8, n)))));
+    if (list.length > 1) box.append(h("span", { class: "lbl" }, T("Focus list")));
+    for (const g of list.slice(1)) box.append(h("div", { class: "card frow" }, h("div", { class: "grow" }, h("b", { "data-noi18n": "" }, g.label), h("div", { class: "note" }, why(g))), tag(g),
+      h("button", { type: "button", class: "chip", onclick: () => startFocus(g.key) }, T("Practise")),
+      h("button", { type: "button", class: "chip", "aria-label": T("Done with this"), title: T("Done with this: hide it until it comes back"), onclick: () => { FOC.done = FOC.done || {}; FOC.done[g.key] = Date.now(); if (FOC.obs) delete FOC.obs[g.key]; saveFocus(); renderFocus(); } }, "✓")));
+  }
+  box.append(h("div", { class: "note", style: "padding:0 4px" }, T("Pick a recording or a text under Saved or Explore and practise it as long as you like. Tap once in the player: the voice plays, a beep, you speak, and it stops when you go quiet.")));
+}
+// tap a syllable on the curve for its measurements (not while tracing)
+$("#live").addEventListener("click", e => {
+  if (typeof TRACE !== "undefined" && TRACE.on) return; const M = MIMIC; const take = TAKES[TAKE_SEL]; if (!M || !M.slots || !take || !take.m) return;
+  const r = e.currentTarget.getBoundingClientRect(), x = e.clientX - r.left; const k = M.slots.findIndex(([a, w]) => x >= a && x < a + w); if (k >= 0) openSyl(k);
+});
 
 /* ---------- free practice and history ---------- */
 // Shadow is free practice: you pick a recording or a text and practise it as long as you like. There is no grade and no
@@ -1286,22 +1442,23 @@ $("#navNext").onclick = () => passStep(1);
 // Shadow start: two tabs. Pick one thing and practise it as long as you like; nothing is scheduled or graded.
 //   Saved = your own lists: recently practised, your texts (own, generated, scene dialogues), your phrases, topics, words
 //   Explore = anything: write or generate a text (Azure voice), or search and pick among the native recordings
-let SHTAB = "mine"; try { SHTAB = localStorage.getItem("shadow-tab") || "mine"; } catch { }
+let SHTAB = "focus"; try { SHTAB = localStorage.getItem("shadow-tab2") || "focus"; } catch { }
 function renderStart() {
-  if (!["mine", "free"].includes(SHTAB)) SHTAB = "mine";
+  if (!["focus", "mine", "free"].includes(SHTAB)) SHTAB = "focus";
   document.querySelectorAll("#shTabs .chip").forEach(b => { const on = b.dataset.t === SHTAB; b.classList.toggle("on", on); b.setAttribute("aria-selected", on ? "true" : "false"); });
-  $("#shMine").hidden = SHTAB !== "mine"; $("#shFree").hidden = SHTAB !== "free";
+  $("#shFocus").hidden = SHTAB !== "focus"; $("#shMine").hidden = SHTAB !== "mine"; $("#shFree").hidden = SHTAB !== "free";
+  if (SHTAB === "focus") renderFocus();
   if (SHTAB === "mine") renderMine();
   if (SHTAB === "free") { if (window.Mandapp && Mandapp.shadowTexts) Mandapp.shadowTexts.render(); renderFree(); }
 }
-document.querySelectorAll("#shTabs .chip").forEach(b => b.onclick = () => { SHTAB = b.dataset.t; try { localStorage.setItem("shadow-tab", SHTAB); } catch { } renderStart(); });
-async function startList(ids, title, first) {
+document.querySelectorAll("#shTabs .chip").forEach(b => b.onclick = () => { SHTAB = b.dataset.t; try { localStorage.setItem("shadow-tab2", SHTAB); } catch { } renderStart(); });
+async function startList(ids, title, first, focus) {
   await READY; ids = (ids || []).filter(id => ITEMS.some(i => i.id === id));
   if (!ids.length) { toast(T("No native sentences contain these words yet")); return; }
-  Object.assign(PASS, { on: true, kind: "list", ids: ids.slice(), done: [], title });
+  Object.assign(PASS, { on: true, kind: "list", ids: ids.slice(), done: [], title, focus: focus || null });
   location.hash = "ova"; await selectItem(first && ids.includes(first) ? first : ids[0]); renderDots(); prefetch(ids.slice(1).map(id => ITEMS.find(i => i.id === id)).filter(Boolean));
 }
-function freeItem(it) { if (!it) return; PASS.on = false; location.hash = "ova"; selectItem(it.id).then(renderDots); }
+function freeItem(it) { if (!it) return; PASS.on = false; PASS.focus = null; location.hash = "ova"; selectItem(it.id).then(renderDots); }
 function listRow(icon, name, sub, n, go, extra) {
   return h("div", { class: "hrow2" }, h("button", { type: "button", class: "hrowbtn", style: "display:flex;align-items:center;gap:8px", onclick: go }, h("span", { class: "zh", style: "color:var(--accent);font-family:var(--han)", "data-noi18n": "" }, icon), h("span", { style: "min-width:0;overflow:hidden;text-overflow:ellipsis" }, h("b", null, name), sub ? h("small", null, " · " + sub) : null), h("span", { class: "cnt", style: "margin-left:auto" }, String(n))), extra || null);
 }
@@ -1703,6 +1860,7 @@ let READY_RES; const READY = new Promise(r => READY_RES = r);
   seedSentences().then(n => { READY_RES(); if (curView() === "skugga") renderStart(); if (n) { toast(T("{n} sentences with native audio added", { n })); if (!CUR || !(CUR.audio || CUR.audioPath)) { const P = practiceItems(); if (P[0]) selectItem(P[0].id); } else renderItemSel(); } fillNative(); });
   try { const t = localStorage.getItem("mandapp-to-studio"); if (t) { localStorage.removeItem("mandapp-to-studio"); importText(t); } } catch { }
   HIST = (await DB.get("kv", "shhist")) || {};
+  FOC = (await DB.get("kv", "pfocus")) || { obs: {}, marks: [], done: {} };
   if (!window.isSecureContext) $("#recNote").textContent = T("The microphone requires https.");
   renderVoiceSel(); SK_READY = true; if (curView() === "skugga") renderStart(); if (curView() === "ova") renderDots();
 })();
