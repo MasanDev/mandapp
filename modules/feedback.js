@@ -77,8 +77,8 @@
     if (window.modernScreenshot) return Promise.resolve(window.modernScreenshot);
     return msLoad || (msLoad = new Promise((res, rej) => { const s = document.createElement("script"); s.src = "vendor/modern-screenshot-4.7.0.min.js"; s.onload = () => res(window.modernScreenshot); s.onerror = () => { msLoad = null; rej(new Error("screenshot library")); }; document.head.append(s); }));
   }
-  // the visible part of the page with a red ring where the tester pointed (x, y in viewport pixels); null if it fails
-  async function screenshot(x, y) {
+  // the visible part of the page as a JPEG Blob (the tester draws on it afterwards in annotate()); null if it fails
+  async function screenshot() {
     try {
       const ms = await loadShot();
       const full = await ms.domToCanvas(document.body, { scale: 1, backgroundColor: getComputedStyle(document.body).backgroundColor || "#fff",
@@ -87,8 +87,7 @@
       const w = Math.min(innerWidth, full.width), hh = Math.min(innerHeight, full.height - oy);
       const k = Math.min(1, 900 / w); const c = document.createElement("canvas"); c.width = Math.round(w * k); c.height = Math.round(hh * k);
       const g = c.getContext("2d"); g.drawImage(full, ox, oy, w, hh, 0, 0, c.width, c.height);
-      if (x != null) { g.strokeStyle = "#E53935"; g.lineWidth = 4; g.beginPath(); g.arc(x * k, y * k, 22, 0, Math.PI * 2); g.stroke(); }
-      return await new Promise(res => c.toBlob(res, "image/jpeg", 0.82));
+      return await new Promise(res => c.toBlob(res, "image/jpeg", 0.88));
     } catch (e) { console.warn("feedback screenshot", e); return null; }
   }
 
@@ -110,12 +109,91 @@
       const el = x == null ? null : under(x, y);
       [layer, bar].forEach(n => n.remove()); hl.classList.add("fb-hold");
       const target = el ? { selector: selectorOf(el), text: textOf(el) } : null;
-      const shot = await screenshot(x, y);
+      const shot = await screenshot();
       hl.remove(); if (fab) fab.hidden = false;
-      compose({ target, shot, at: x == null ? null : { x: Math.round(x), y: Math.round(y) } });
+      const cap = { target, base: shot, shot, at: x == null ? null : { x: Math.round(x), y: Math.round(y) } };
+      // the tap starts as a ring the tester can keep, undo or add to (tester feedback: draw, arrows and text instead of only a ring)
+      cap.shapes = cap.at ? [{ t: "ring", c: "#E53935", x: cap.at.x / innerWidth, y: cap.at.y / innerHeight }] : [];
+      if (shot) annotate(cap, () => compose(cap)); else compose(cap);
     }
     if (fab) fab.hidden = true;
     document.body.append(layer, hl, bar); hl.hidden = true;
+  }
+
+  /* ---------- drawing on the screenshot: pen, arrow, box, text, undo ----------
+     Shapes are kept in image fractions (0–1) in cap.shapes, so the drawing can be opened again from the comment.
+     cap.base = the clean screenshot, cap.shot = the screenshot with the drawing (what is sent). */
+  const COLORS = ["#E53935", "#FFB300", "#1E88E5", "#111111"];
+  function annotate(cap, then) {
+    const url = URL.createObjectURL(cap.base); const img = new Image();
+    let tool = "pen", color = COLORS[0], cur = null; const shapes = (cap.shapes || []).slice();
+    const cv = h("canvas", { class: "fb-cv" }); const g = cv.getContext("2d");
+    const wrap = h("div", { class: "fb-ed fb-skip" });
+    const toolBtn = (k, l) => h("button", { class: "chip" + (k === tool ? " on" : ""), type: "button", "data-tool": k, onclick: () => { tool = k; wrap.querySelectorAll("[data-tool]").forEach(b => b.classList.toggle("on", b.dataset.tool === k)); } }, l);
+    const colorBtn = c => h("button", { class: "fb-col" + (c === color ? " on" : ""), type: "button", "data-col": c, style: "background:" + c, "aria-label": t("Colour"), onclick: () => { color = c; wrap.querySelectorAll("[data-col]").forEach(b => b.classList.toggle("on", b.dataset.col === c)); } });
+    const top = h("div", { class: "fb-edbar" },
+      toolBtn("pen", "✏ " + t("Draw")), toolBtn("arrow", "➜ " + t("Arrow")), toolBtn("box", "▭ " + t("Box")), toolBtn("text", "T " + t("Text")),
+      h("span", { style: "display:inline-flex;gap:6px" }, ...COLORS.map(colorBtn)),
+      h("button", { class: "chip", type: "button", onclick: () => { shapes.pop(); draw(); } }, "↶ " + t("Undo")),
+      h("button", { class: "chip", type: "button", onclick: () => { shapes.length = 0; draw(); } }, t("Clear")));
+    const bottom = h("div", { class: "fb-edbar" },
+      h("span", { class: "small", style: "flex:1;min-width:10em" }, t("Draw, add arrows or boxes, or tap with T to write on the picture.")),
+      h("button", { class: "btn", type: "button", onclick: () => finish(false) }, t("Skip")),
+      h("button", { class: "btn primary", type: "button", onclick: () => finish(true) }, t("Done")));
+    const stage = h("div", { class: "fb-edstage" }, cv);
+    wrap.append(top, stage, bottom); document.body.append(wrap);
+    if (fab) fab.hidden = true;
+    // drawing a shape at canvas scale s (1 = image pixels)
+    function paint(ctx2, W, H, sh) {
+      const lw = Math.max(3, W / 160); ctx2.strokeStyle = ctx2.fillStyle = sh.c; ctx2.lineWidth = lw; ctx2.lineCap = ctx2.lineJoin = "round";
+      if (sh.t === "pen") { ctx2.beginPath(); sh.p.forEach(([x, y], i) => i ? ctx2.lineTo(x * W, y * H) : ctx2.moveTo(x * W, y * H)); ctx2.stroke(); }
+      else if (sh.t === "ring") { ctx2.beginPath(); ctx2.arc(sh.x * W, sh.y * H, W / 16, 0, Math.PI * 2); ctx2.stroke(); }
+      else if (sh.t === "box") { ctx2.strokeRect(Math.min(sh.x, sh.x2) * W, Math.min(sh.y, sh.y2) * H, Math.abs(sh.x2 - sh.x) * W, Math.abs(sh.y2 - sh.y) * H); }
+      else if (sh.t === "arrow") {
+        const x1 = sh.x * W, y1 = sh.y * H, x2 = sh.x2 * W, y2 = sh.y2 * H, a = Math.atan2(y2 - y1, x2 - x1), hd = lw * 4.5;
+        ctx2.beginPath(); ctx2.moveTo(x1, y1); ctx2.lineTo(x2, y2); ctx2.stroke();
+        ctx2.beginPath(); ctx2.moveTo(x2, y2); ctx2.lineTo(x2 - hd * Math.cos(a - 0.45), y2 - hd * Math.sin(a - 0.45)); ctx2.lineTo(x2 - hd * Math.cos(a + 0.45), y2 - hd * Math.sin(a + 0.45)); ctx2.closePath(); ctx2.fill();
+      } else if (sh.t === "text") {
+        const fs = Math.round(W / 18); ctx2.font = "700 " + fs + "px system-ui, sans-serif"; ctx2.textBaseline = "top";
+        const lines = String(sh.s).split("\n"); const tw = Math.max(...lines.map(l => ctx2.measureText(l).width)) + fs * 0.6;
+        ctx2.fillStyle = "rgba(255,255,255,.88)"; ctx2.fillRect(sh.x * W - fs * 0.3, sh.y * H - fs * 0.2, tw, lines.length * fs * 1.25 + fs * 0.3);
+        ctx2.fillStyle = sh.c; lines.forEach((l, i) => ctx2.fillText(l, sh.x * W, sh.y * H + i * fs * 1.25));
+      }
+    }
+    function draw() { g.clearRect(0, 0, cv.width, cv.height); g.drawImage(img, 0, 0, cv.width, cv.height); shapes.concat(cur ? [cur] : []).forEach(sh => paint(g, cv.width, cv.height, sh)); }
+    function fit() {
+      const r = stage.getBoundingClientRect(); const k = Math.min(r.width / img.width, r.height / img.height);
+      const dpr = Math.min(2, devicePixelRatio || 1);
+      cv.style.width = Math.round(img.width * k) + "px"; cv.style.height = Math.round(img.height * k) + "px";
+      cv.width = Math.round(img.width * k * dpr); cv.height = Math.round(img.height * k * dpr); draw();
+    }
+    const pos = e => { const r = cv.getBoundingClientRect(); return [Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), Math.max(0, Math.min(1, (e.clientY - r.top) / r.height))]; };
+    cv.addEventListener("pointerdown", e => {
+      e.preventDefault(); const [x, y] = pos(e);
+      if (tool === "text") { textAt(e, x, y); return; }
+      cv.setPointerCapture(e.pointerId);
+      cur = tool === "pen" ? { t: "pen", c: color, p: [[x, y]] } : { t: tool, c: color, x, y, x2: x, y2: y };
+    });
+    cv.addEventListener("pointermove", e => { if (!cur) return; const [x, y] = pos(e); if (cur.t === "pen") cur.p.push([x, y]); else { cur.x2 = x; cur.y2 = y; } draw(); });
+    const end = () => { if (!cur) return; const tiny = cur.t !== "pen" && Math.hypot(cur.x2 - cur.x, cur.y2 - cur.y) < 0.02; if (!tiny || cur.t === "pen") shapes.push(cur); cur = null; draw(); };
+    cv.addEventListener("pointerup", end); cv.addEventListener("pointercancel", end);
+    function textAt(e, x, y) {
+      const inp = h("textarea", { rows: 2, class: "fb-txt", placeholder: t("Write here"), style: "left:" + Math.max(8, Math.min(e.clientX, innerWidth - 276)) + "px;top:" + Math.min(e.clientY, innerHeight - 140) + "px;color:" + color });
+      const ok = () => { const v = inp.value.trim(); inp.remove(); okb.remove(); if (v) { shapes.push({ t: "text", c: color, x, y, s: v }); draw(); } };
+      const okb = h("button", { class: "btn primary fb-txtok", type: "button", style: "left:" + Math.max(8, Math.min(e.clientX, innerWidth - 276)) + "px;top:" + (Math.min(e.clientY, innerHeight - 140) + 64) + "px", onclick: ok }, t("OK"));
+      wrap.append(inp, okb); setTimeout(() => inp.focus(), 30);
+    }
+    function finish(keep) {
+      removeEventListener("resize", fit);
+      if (!keep) { wrap.remove(); URL.revokeObjectURL(url); if (fab) fab.hidden = false; then(); return; }
+      cap.shapes = shapes;
+      const out = document.createElement("canvas"); out.width = img.width; out.height = img.height; const o = out.getContext("2d");
+      o.drawImage(img, 0, 0); shapes.forEach(sh => paint(o, out.width, out.height, sh));
+      out.toBlob(b => { cap.shot = b || cap.base; wrap.remove(); URL.revokeObjectURL(url); if (fab) fab.hidden = false; then(); }, "image/jpeg", 0.85);
+    }
+    img.onload = () => { fit(); addEventListener("resize", fit); };
+    img.onerror = () => finish(false);
+    img.src = url;
   }
 
   /* ---------- voice to text (Web Speech API, where the browser has it) ---------- */
@@ -145,6 +223,8 @@
     const kinds = h("div", { class: "row", style: "gap:6px;flex-wrap:wrap" }, KINDS.map(([k, l]) => h("button", { class: "chip" + (k === kind ? " on" : ""), type: "button", "data-k": k, onclick: e => { kind = k; kinds.querySelectorAll(".chip").forEach(c => c.classList.toggle("on", c.dataset.k === k)); } }, t(l))));
     const useShot = h("input", { type: "checkbox", checked: !!cap.shot });
     const img = cap.shot ? h("img", { src: URL.createObjectURL(cap.shot), alt: t("Screenshot"), style: "width:100%;border-radius:10px;border:1px solid var(--line)" }) : null;
+    // open the drawing again; the text written so far is kept
+    const redraw = cap.base ? h("button", { class: "btn", type: "button", onclick: () => { const keep = { text: area.value, kind, name: name.value }; ctx.closeSheet(); annotate(cap, () => { compose(cap); const a = document.querySelector(".sheet textarea"); if (a) a.value = keep.text; }); } }, "✏ " + t("Draw on the picture")) : null;
     const note = h("div", { class: "note" });
     const mic = micButton(area);
     const send = h("button", { class: "btn primary", type: "button" }, t("Send"));
@@ -163,7 +243,7 @@
       h("div", { class: "note" }, t("Screen: {v}", { v: (document.getElementById("pageTitle") || {}).textContent || location.hash || "#hem" }) + (cap.target && cap.target.text ? " · “" + cap.target.text.slice(0, 60) + "”" : "")),
       kinds, area,
       h("div", { class: "row", style: "gap:8px;align-items:center" }, mic, h("span", { class: "note", style: "flex:1" }, mic ? t("Or use the microphone on the keyboard.") : t("Tip: the microphone on the keyboard dictates."))),
-      img ? h("label", { class: "row small", style: "gap:6px;align-items:center" }, useShot, t("Attach the screenshot")) : h("div", { class: "note" }, t("No screenshot could be taken here.")), img,
+      img ? h("div", { class: "row", style: "gap:8px;align-items:center;flex-wrap:wrap" }, h("label", { class: "row small", style: "gap:6px;align-items:center;flex:1" }, useShot, t("Attach the screenshot")), redraw) : h("div", { class: "note" }, t("No screenshot could be taken here.")), img,
       h("div", { class: "row", style: "gap:8px;align-items:center" }, h("span", { class: "small" }, t("Name")), name),
       h("div", { class: "row" }, send, h("a", { class: "btn", href: "#feedback", onclick: () => ctx.closeSheet() }, t("My comments"))), note));
     setTimeout(() => area.focus(), 50);
@@ -342,6 +422,11 @@
     + ".fb-dot{width:10px;height:10px;border-radius:50%;background:var(--good);flex:none;margin-top:6px}"
     + ".fb-c{padding:8px 10px;border-radius:10px;background:var(--sunk)}.fb-c.me{background:var(--accent-soft)}"
     + ".fb-flash{outline:3px solid #E53935 !important;outline-offset:3px;transition:outline-color .3s}"
+    + ".fb-ed{position:fixed;inset:0;z-index:1003;display:flex;flex-direction:column;background:rgba(10,14,22,.94);padding:calc(8px + env(safe-area-inset-top, 0px)) 8px calc(8px + env(safe-area-inset-bottom, 0px));box-sizing:border-box;gap:8px}"
+    + ".fb-edbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;color:#fff}.fb-edbar .chip{background:#2a3242;color:#fff}.fb-edbar .chip.on{background:#fff;color:#111}"
+    + ".fb-edstage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}.fb-cv{touch-action:none;border-radius:8px;box-shadow:0 0 0 1px rgba(255,255,255,.25);background:#fff}"
+    + ".fb-col{width:26px;height:26px;border-radius:50%;border:2px solid rgba(255,255,255,.5);padding:0;cursor:pointer}.fb-col.on{border-color:#fff;box-shadow:0 0 0 2px #fff}"
+    + ".fb-txt{position:fixed;z-index:1004;width:min(70vw,260px);transform:translate(-4px,-4px);font:700 16px system-ui,sans-serif;padding:6px 8px;border-radius:8px;border:2px solid currentColor;background:#fff}.fb-txtok{position:fixed;z-index:1004;padding:6px 14px}"
     + ".tag.good{background:var(--good-soft);color:var(--good)}.tag.warn{background:var(--warn-soft);color:var(--warn)}";
   document.head.append(css);
 
@@ -360,6 +445,8 @@
   });
 
   I18N.add("zh", {
+    "Draw": "画", "Arrow": "箭头", "Box": "方框", "Undo": "撤销", "Clear": "清除", "Skip": "跳过", "Done": "完成", "Colour": "颜色", "Write here": "在这里写", "OK": "好",
+    "Draw, add arrows or boxes, or tap with T to write on the picture.": "可以画线、加箭头或方框，或用 T 点一下在图上写字。", "Draw on the picture": "在图上画",
     "Tester feedback": "测试反馈", "Tap what you want to comment on": "点一下你想评论的地方", "Whole screen": "整个屏幕", "Cancel": "取消",
     "Dictate": "语音输入", "Stop": "停止", "The microphone is blocked for this page.": "此页面的麦克风被禁用了。",
     "Bug": "错误", "Design": "设计", "Text": "文字", "Idea": "想法", "What is wrong, or what would be better?": "哪里有问题，或者怎样会更好？",
