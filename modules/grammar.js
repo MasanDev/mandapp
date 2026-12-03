@@ -214,12 +214,12 @@ Answer only with JSON: {"correct":true,"usedPattern":true,"hint":"","corrected":
       a.textContent = t("Grammar");
     });
     const hub = document.querySelector("#v-listen .stack");
-    if (hub && !hub.querySelector('a[href="#grammar-hear"]')) {
-      const a = document.createElement("a"); a.className = "tile2 wide"; a.href = "#grammar-hear";
+    if (hub && !hub.querySelector('a[href="#grammar-hear?from=listen"]')) {
+      const a = document.createElement("a"); a.className = "tile2 wide"; a.href = "#grammar-hear?from=listen";   // back goes to Listen (tester feedback #5)
       const i = document.createElement("i"); i.textContent = "语"; const sp = document.createElement("span"); const b = document.createElement("b"); const sm = document.createElement("small");
       sp.append(b, sm); a.append(i, sp); hub.append(a);
     }
-    const tile = hub && hub.querySelector('a[href="#grammar-hear"]');
+    const tile = hub && hub.querySelector('a[href="#grammar-hear?from=listen"]');
     if (tile) { tile.querySelector("b").textContent = t("Hear the grammar"); tile.querySelector("small").textContent = t("Sentences where the grammar decides the meaning"); }
   }
   const STEPS = [["understand", "Understand"], ["notice", "Notice"], ["retrieve", "Retrieve"], ["use", "Use"]];
@@ -417,7 +417,8 @@ Answer only with JSON: {"correct":true,"usedPattern":true,"hint":"","corrected":
   async function hearView(el, qs, c) {
     ctx = c; await load(); const h = c.h; el.classList.add("stack");
     const ids = sessionIds(qs); const key = ids.join(",");
-    const top = [back(c, new URLSearchParams(qs || "").get("q") ? "#grammar-p?q=" + ids[0] : "#grammar", "Grammar")];
+    const fromListen = new URLSearchParams(qs || "").get("from") === "listen";
+    const top = [fromListen ? back(c, "#listen", "Listen") : back(c, new URLSearchParams(qs || "").get("q") ? "#grammar-p?q=" + ids[0] : "#grammar", "Grammar")];
     if (!ids.length) { el.replaceChildren(...top, h("div", { class: "card note" }, "Start a grammar pattern first."), h("a", { class: "btn", href: "#grammar" }, "Choose patterns")); return; }
     if (HS.key !== key || !HS.items.length) {
       Object.assign(HS, { items: [], i: 0, right: 0, done: false, key });

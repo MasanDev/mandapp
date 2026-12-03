@@ -69,6 +69,8 @@ Answer only with JSON: {"title":"...","premise":"...","people":["王丽 – a nu
 
   async function render(el, qs, c) {
     ctx = c; await load(); const h = c.h; el.classList.add("stack");
+    // a new series, episode or page starts at the top (tester feedback #13: a new episode opened at the bottom)
+    if (el.dataset.qs !== String(qs || "")) { el.dataset.qs = String(qs || ""); window.scrollTo(0, 0); }
     const p = new URLSearchParams(qs || ""); const id = p.get("q"), epN = +p.get("ep") || 0;
     const se = id && S.find(x => x.id === id);
     if (se && epN) return episodeView(el, c, se, se.eps.find(e => e.n === epN));
@@ -86,6 +88,7 @@ Answer only with JSON: {"title":"...","premise":"...","people":["王丽 – a nu
       catch (e) { note.textContent = c.sampleMsg(e); go.disabled = false; }
     } }, "Start a new series");
     el.replaceChildren(...[
+      h("div", { class: "subhead" }, h("a", { href: "#listen" }, "‹ " + t("Listen"))),
       h("div", { class: "note" }, "Easy stories in episodes, written for the words you know (about 98 % known), so you can read a lot without a dictionary. Hear each episode first, then read it. Reading a lot of easy text is how vocabulary and reading speed grow."),
       h("div", { class: "tiles2" }, h("div", { class: "tile" }, h("b", null, String(R.week)), t("characters read this week")), h("div", { class: "tile" }, h("b", null, String(R.all)), t("characters read in total"))),
       S.length ? h("div", { class: "lbl" }, "Your series") : null,
@@ -100,6 +103,7 @@ Answer only with JSON: {"title":"...","premise":"...","people":["王丽 – a nu
     const h = c.h; const note = h("div", { class: "note" });
     const more = h("button", { class: "btn primary", type: "button", disabled: !c.hasClaude() || null, onclick: async () => { more.disabled = true; await c.loadDict().catch(() => { }); try { const e = await addEpisode(se, note); location.hash = "#stories?q=" + se.id + "&ep=" + e.n; } catch (e) { note.textContent = c.sampleMsg(e); more.disabled = false; } } }, t("Write episode {n}", { n: se.eps.length + 1 }));
     el.replaceChildren(
+      h("div", { class: "subhead" }, h("a", { href: "#stories" }, "‹ " + t("Stories"))),
       h("div", { class: "card stack", style: "gap:4px" }, h("b", { class: "zh", style: "font-size:1.3rem", "data-noi18n": "" }, se.title), h("div", { class: "note", "data-noi18n": "" }, se.premise), se.people.length ? h("div", { class: "small", "data-noi18n": "" }, se.people.join(" · ")) : null, se.topic ? h("div", { class: "note" }, t("Topic: {t}", { t: se.topic })) : null),
       h("div", { class: "card", style: "padding:4px 14px" }, se.eps.map(e => h("a", { class: "scrow hrow", href: "#stories?q=" + se.id + "&ep=" + e.n, style: "padding:10px 0" },
         h("div", { style: "min-width:0;flex:1" }, h("span", null, e.read ? "✓ " : ""), h("b", null, t("Episode {n}", { n: e.n })), " ", h("span", { class: "zh", "data-noi18n": "" }, e.title), h("div", { class: "note" }, han(e.zh) + " " + t("characters") + (e.cov != null ? " · " + t("{p} % known when written", { p: e.cov }) : ""))), h("span", { class: "muted" }, "›")))),
@@ -109,23 +113,35 @@ Answer only with JSON: {"title":"...","premise":"...","people":["王丽 – a nu
   function episodeView(el, c, se, ep) {
     const h = c.h; if (!ep) { location.hash = "#stories?q=" + se.id; return; }
     let stage = ep.read ? "read" : (localStorage.getItem("story-skip-listen") === "1" ? "read" : "listen");
+    const skipOn = () => { try { return localStorage.getItem("story-skip-listen") === "1"; } catch { return false; } };
     const draw = () => {
+      // the three steps of an episode; Listen and Read can always be opened again (tester feedback #11, #12)
+      const stepBtn = (k, i) => {
+        const label = (i + 1) + " " + t({ listen: "Listen", read: "Read", done: "Done" }[k]) + (k === "done" && ep.read ? " ✓" : "");
+        const can = k !== "done" || ep.read;
+        return can && k !== stage ? h("button", { class: "chip", type: "button", onclick: () => { stage = k === "done" ? "read" : k; draw(); window.scrollTo(0, 0); } }, label) : h("span", { class: "chip" + (k === stage ? " on" : ""), style: can ? "" : "opacity:.55" }, label);
+      };
       const head = h("div", { class: "card stack", style: "gap:4px" }, h("div", { class: "lbl" }, h("span", { "data-noi18n": "" }, se.title), " · " + t("Episode {n}", { n: ep.n })), h("b", { class: "zh", style: "font-size:1.2rem", "data-noi18n": "" }, ep.title),
-        h("div", { class: "row", style: "gap:4px;flex-wrap:wrap;align-items:center" }, ["listen", "read", "done"].map((k, i) => h("span", { class: "chip" + (k === stage ? " on" : "") }, (i + 1) + " " + t({ listen: "Listen", read: "Read", done: "Done" }[k])))));
+        h("div", { class: "row", style: "gap:4px;flex-wrap:wrap;align-items:center" }, h("span", { class: "small muted" }, t("Steps:")), ...["listen", "read", "done"].map(stepBtn)),
+        h("div", { class: "note" }, t("First hear the whole episode, then read it, then mark it as read. Tap a step to go back to it.")));
+      const topBack = h("div", { class: "subhead" }, h("a", { href: "#stories?q=" + se.id }, "‹ " + t("All episodes")));
+      const pauseBtn = () => h("button", { class: "btn", type: "button", onclick: ev => { const V = Mandapp.voice; let ok = false; if (V && V.pauseToggle) ok = V.pauseToggle(); else { try { if (speechSynthesis.speaking) { speechSynthesis.paused ? speechSynthesis.resume() : speechSynthesis.pause(); ok = true; } } catch { } }
+        if (ok) { const paused = V && V.isPaused ? V.isPaused() : speechSynthesis.paused; ev.currentTarget.textContent = paused ? "▶ " + t("Resume") : "❚❚ " + t("Pause"); } } }, "❚❚ " + t("Pause"));
       const body = [];
       if (stage === "listen") {
         body.push(h("div", { class: "card stack" },
           h("div", { class: "note" }, t("Listen to the whole episode without the text ({n} characters, about {m} min). Try to follow the story; it is fine to miss words.", { n: han(ep.zh), m: Math.max(1, Math.round(han(ep.zh) / 200)) })),
-          h("div", { class: "row" }, h("button", { class: "btn primary", type: "button", onclick: () => { c.speak(ep.zh); ep.heard = (ep.heard || 0) + 1; save(); } }, "▶ " + t("Play the episode")), h("button", { class: "btn", type: "button", onclick: () => { try { speechSynthesis.cancel(); } catch { } try { Mandapp.voice && Mandapp.voice.stop(); } catch { } } }, "■ " + t("Stop"))),
+          h("div", { class: "row" }, h("button", { class: "btn primary", type: "button", onclick: () => { c.speak(ep.zh); ep.heard = (ep.heard || 0) + 1; save(); } }, "▶ " + t("Play the episode")), pauseBtn(), h("button", { class: "btn", type: "button", onclick: () => { try { speechSynthesis.cancel(); } catch { } try { Mandapp.voice && Mandapp.voice.stop(); } catch { } } }, "■ " + t("Stop"))),
           h("div", { class: "lbl" }, "How much did you follow?"),
           h("div", { class: "row", style: "flex-wrap:wrap;gap:6px" }, [[1, "Almost nothing"], [2, "Some of it"], [3, "The main story"], [4, "Nearly all"]].map(([r, l]) => h("button", { class: "chip", type: "button", onclick: () => { ep.follow = r; save(); try { ctx.Store.appendLog({ k: "story", h: se.title + " " + ep.n, r, t: Date.now() }); } catch { } stage = "read"; draw(); } }, l))),
-          h("label", { class: "small", style: "display:flex;gap:8px;align-items:center" }, h("input", { type: "checkbox", onchange: e => { try { localStorage.setItem("story-skip-listen", e.target.checked ? "1" : "0"); } catch { } } }), h("span", null, "Skip listening and start with the text next time"))));
+          h("label", { class: "small", style: "display:flex;gap:8px;align-items:center" }, h("input", { type: "checkbox", checked: skipOn() || null, onchange: e => { try { localStorage.setItem("story-skip-listen", e.target.checked ? "1" : "0"); } catch { } } }), h("span", null, "Skip listening and start with the text next time"))));
       } else {
         const tr = h("details", { class: "ctx" }, h("summary", { class: "small" }, "English translation"), h("div", { class: "small", "data-noi18n": "", style: "white-space:pre-wrap" }, ep.sv));
         body.push(h("div", { class: "card stack" },
+          !ep.read && skipOn() ? h("div", { class: "note" }, t("Listening first is turned off."), " ", h("button", { class: "chip", type: "button", onclick: () => { try { localStorage.setItem("story-skip-listen", "0"); } catch { } stage = "listen"; draw(); } }, t("Turn it back on"))) : null,
+          h("div", { class: "row" }, h("button", { class: "chip", type: "button", onclick: () => c.speak(ep.zh) }, "▶ " + t("Play")), h("button", { class: "chip", type: "button", onclick: () => { const V = Mandapp.voice; if (V && V.pauseToggle) V.pauseToggle(); else { try { speechSynthesis.paused ? speechSynthesis.resume() : speechSynthesis.pause(); } catch { } } } }, "❚❚ " + t("Pause")), c.SK && c.SK() && c.SK().shadowTexts && Mandapp.shadowTexts ? h("button", { class: "chip", type: "button", onclick: () => c.SK().shadowTexts(Mandapp.shadowTexts.split(ep.zh).map(zh => ({ zh })), { title: se.title.slice(0, 20) + " " + ep.n, source: "gen" }) }, "说 " + t("Shadow it")) : null),
           h("div", { class: "note" }, "Tap a word you do not know to look it up. Try to read on without stopping; guess from context."),
           h("div", { class: "storytext", lang: "zh-CN" }, ...String(ep.zh).split(/\n+/).map(par => h("p", null, c.zhText(par)))),
-          h("div", { class: "row" }, h("button", { class: "chip", type: "button", onclick: () => c.speak(ep.zh) }, "▶ " + t("Play")), c.SK && c.SK() && c.SK().shadowTexts && Mandapp.shadowTexts ? h("button", { class: "chip", type: "button", onclick: () => c.SK().shadowTexts(Mandapp.shadowTexts.split(ep.zh).map(zh => ({ zh })), { title: se.title.slice(0, 20) + " " + ep.n, source: "gen" }) }, "说 " + t("Shadow it")) : null),
           tr, Mandapp.coverage ? Mandapp.coverage.block(ep.zh, 0.98, names(se)) : null));
         if (!ep.read) body.push(h("button", { class: "btn primary block", type: "button", onclick: async () => {
           ep.read = Date.now(); await save();
@@ -140,7 +156,7 @@ Answer only with JSON: {"title":"...","premise":"...","people":["王丽 – a nu
             : h("button", { class: "btn primary", type: "button", disabled: !c.hasClaude() || null, onclick: async ev => { ev.currentTarget.disabled = true; await c.loadDict().catch(() => { }); try { const e = await addEpisode(se, note); location.hash = "#stories?q=" + se.id + "&ep=" + e.n; } catch (e) { note.textContent = c.sampleMsg(e); ev.currentTarget.disabled = false; } } }, t("Write episode {n}", { n: ep.n + 1 })), note));
       }
       body.push(h("a", { class: "btn ghost", href: "#stories?q=" + se.id }, "‹ " + t("All episodes")));
-      el.replaceChildren(head, ...body);
+      el.replaceChildren(topBack, head, ...body);
     };
     draw();
   }
@@ -156,6 +172,8 @@ Answer only with JSON: {"title":"...","premise":"...","people":["王丽 – a nu
   css.textContent = ".storytext{font-size:1.25rem;line-height:2.1}.storytext p{margin:0 0 .6em}";
   document.head.append(css);
   I18N.add("zh", {
+    "Steps:": "步骤：", "First hear the whole episode, then read it, then mark it as read. Tap a step to go back to it.": "先听完整集，再阅读，最后标记为已读。点步骤可以回到那一步。",
+    "Pause": "暂停", "Resume": "继续", "Listening first is turned off.": "“先听”已关闭。", "Turn it back on": "重新打开",
     "Stories": "故事", "Stories (read an episode)": "故事（读一集）", "Everyday life": "日常生活", "Mystery": "悬疑", "Romance": "爱情", "Workplace": "职场", "Science fiction": "科幻", "History": "历史", "Food and travel": "美食和旅行", "Comedy": "喜剧",
     "Easy stories in episodes, written for the words you know (about 98 % known), so you can read a lot without a dictionary. Hear each episode first, then read it. Reading a lot of easy text is how vocabulary and reading speed grow.": "按你认识的词写的分集简单故事（约 98% 认识），不用词典也能多读。每集先听再读。多读简单的文字，词汇量和阅读速度才会增长。",
     "characters read this week": "本周读的字数", "characters read in total": "总共读的字数", "Your series": "你的系列", "{n} episodes": "{n} 集", "next: episode {n}": "下一集：第 {n} 集", "all read": "都读完了",
