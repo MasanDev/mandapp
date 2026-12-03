@@ -4,7 +4,7 @@
    of English, so for Mandarin they are rough guides.
 
    Known = a word in the word bank that has been reviewed at least once (or marked as known), or an HSK word up to the
-   band the placement test says is mastered (floor of θ), a single character found in two or more known words, a number,
+   learner's level or one below (setting "HSK words that count as known", knownTop()), a single character found in two or more known words, a number,
    a common function character, or a compound made only of known words (你们, 一个).
    Mandapp.coverage.of(zh)              → { pct, total, known, unknown: [word], ready }   (ready = false until the dictionary is loaded)
    Mandapp.coverage.block(zh, target)   → an element: "Known words: 93 % (aim 98 %)" and the unknown words with glosses
@@ -25,13 +25,29 @@
   const HAN = /[㐀-鿿]/;
   const FUNC = new Set("的了是在我你他她它们不也都很就和吗呢吧啊着过一个这那有没但".split(""));
   let ctx = null, kCache = null, kAt = 0;
+  // Which HSK words count as known without being in the word bank (Mattias' choice, a setting under 我):
+  // "level" = all HSK words up to the learner's level (HSK 4 → HSK 1–4), "below" = up to one level below (HSK 1–3,
+  // for when you are still training on your level). The level is Mandapp.level.get().band (placement test or profile).
+  const HKEY = "mandapp-known-hsk";
+  const hskMode = () => { try { return localStorage.getItem(HKEY) === "below" ? "below" : "level"; } catch { return "level"; } };
+  const setHskMode = v => { try { localStorage.setItem(HKEY, v === "below" ? "below" : "level"); } catch { } kCache = null; };
+  function knownTop() { let band = 4; try { band = Mandapp.level.get().band; } catch { } return Math.max(0, Math.min(6, band - (hskMode() === "below" ? 1 : 0))); }
+  // a sentence for Claude prompts
+  const promptLine = () => { const n = knownTop(); return n >= 1 ? `Treat every HSK 1${n > 1 ? "–" + n : ""} word as known to the learner, as well as the words in their word bank` : ""; };
+  function settings() {
+    const h = ctx.h; const n = () => knownTop();
+    const sel = h("select", { id: "sKnownHsk" }, h("option", { value: "level" }, t("Up to my level")), h("option", { value: "below" }, t("Up to one level below mine")));
+    const note = h("div", { class: "note" });
+    const draw = () => { const k = n(); note.textContent = (k >= 1 ? t("Now: HSK 1–{n} words count as known, plus your word bank.", { n: k }) : t("Now: only your word bank counts as known.")) + " " + t("Used for known-word coverage, which sentences you hear in Listen first, and what Claude writes for you."); };
+    sel.value = hskMode(); sel.onchange = () => { setHskMode(sel.value); draw(); ctx.toast(t("Saved")); }; draw();
+    return h("div", { class: "stack", style: "gap:4px" }, h("label", { class: "lbl", for: "sKnownHsk" }, t("HSK words that count as known")), sel, note);
+  }
   // cached for a few seconds: measuring a whole sentence bank calls this thousands of times
   function knownSet() {
     if (kCache && Date.now() - kAt < 4000) return kCache;
     const set = new Set();
     for (const w of ctx.words()) if (!w.suspended && (w.known || (w.card && w.card.state && w.card.state !== 0) || (w.card && w.card.reps > 0))) set.add(w.hanzi);
-    // the placement test's scale: θ = n means the HSK n vocabulary is mastered, so HSK words up to floor(θ) count as known
-    let top = 3; try { const L = Mandapp.level.get(); top = Math.floor(L.theta != null ? L.theta : L.band - 1); } catch { }
+    const top = knownTop();
     // hsk.json lists a few paired connectives as one entry ("因为……所以……"); each half counts as a word of that band
     const H = ctx.hsk(); for (const k in H) if (H[k] <= top) { if (k.includes("…")) k.split(/…+/).forEach(x => x && set.add(x)); else set.add(k); }
     // the HSK list has few single characters (天, 后, 前, 事); one that occurs in at least two known words counts as known
@@ -107,10 +123,13 @@
     return Object.assign(out.map(r => r.x), { share: out.share });
   }
 
-  Mandapp.coverage = { of, block, avoidLine, FLOOR, listenTarget, listenOk, pickSession, invalidate: () => { kCache = null; } };
+  Mandapp.coverage = { of, block, avoidLine, FLOOR, knownTop, hskMode, setHskMode, promptLine, settings, listenTarget, listenOk, pickSession, invalidate: () => { kCache = null; } };
   Mandapp.modules.register({ id: "coverage", init(c) { ctx = c; } });
   I18N.add("zh", {
     "Known words: {p} %": "认识的词：{p}%", "aim about {a} % for reading": "阅读目标约 {a}%", "aim about {a} % for listening": "听力目标约 {a}%",
-    "Words you may not know ({n})": "你可能不认识的词（{n}）", "not in the dictionary": "词典里没有"
+    "Words you may not know ({n})": "你可能不认识的词（{n}）",
+    "HSK words that count as known": "算作认识的 HSK 词", "Up to my level": "到我的级别为止", "Up to one level below mine": "到比我低一级为止",
+    "Now: HSK 1–{n} words count as known, plus your word bank.": "现在：HSK 1–{n} 的词算作认识，再加上你的词库。", "Now: only your word bank counts as known.": "现在：只有你的词库算作认识。",
+    "Used for known-word coverage, which sentences you hear in Listen first, and what Claude writes for you.": "用于认识词比例、先听后读里给你哪些句子，以及 Claude 为你写的内容。", "not in the dictionary": "词典里没有"
   });
 })();
