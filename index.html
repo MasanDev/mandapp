@@ -1070,6 +1070,7 @@ function profileSummary() {
   if (p.focus && p.focus.length) parts.push("Focus: " + p.focus.join(", "));
   const hard = [...STATE.words.values()].filter(w => (w.card?.lapses || 0) >= 2).sort((a, b) => b.card.lapses - a.card.lapses).slice(0, 8).map(w => w.hanzi);
   if (hard.length) parts.push("Words the learner often forgets: " + hard.join("、"));
+  { const kn = window.Mandapp && Mandapp.coverage && Mandapp.coverage.promptLine ? Mandapp.coverage.promptLine() : ""; if (kn) parts.push(kn); }
   { const l1 = window.Mandapp && Mandapp.l1 ? Mandapp.l1.prompt() : ""; if (l1) parts.push(l1); }
   const notes = window.Mandapp && Mandapp.memory ? Mandapp.memory.summary() : ""; if (notes) parts.push("Teacher's notes about the learner: " + notes);
   return parts.join(". ");
@@ -2035,6 +2036,7 @@ function openSettings() {
     h("h2", { style: "margin-top:0" }, "Settings and memory"),
     h("label", { class: "lbl", for: "sLang" }, "Language / 语言"), langSel, explainRow,
     window.Ruby ? Ruby.settings() : null,
+    Mandapp.coverage && Mandapp.coverage.settings ? Mandapp.coverage.settings() : null,
     Mandapp.l1 ? Mandapp.l1.settings() : null,
     h("label", { class: "lbl", for: "sKey" }, "Anthropic API key"), keyIn,
     h("div", { class: "row" }, keyTest, keyDel), keyNote,
