@@ -1,5 +1,5 @@
 /* Teacher tab: chat with Claude as your teacher. Claude calls tools that look at your profile, activity, word bank,
-   the dictionary and the native sentences, so the answers are about you.
+   the dictionary and the sentence bank, so the answers are about you.
    Tools come from a registry (Mandapp.teacherTools.register): read tools run at once; tools marked write: true change
    something and only run after you press Approve on a card in the chat (see modules/teacher-write.js).
    The conversation is stored in this browser (localStorage) and sent to Claude with each new question (prompt-cached).
@@ -13,14 +13,14 @@
   let ctx = null, el = null, busy = false, status = "";
 
   const SYSTEM = `You are the learner's Chinese teacher inside Mandapp, a study app for Mandarin (simplified characters, pinyin with tone marks).
-You can look at the learner's data with tools: their profile and placement result, what they studied (activity log and this week's plan), how they did in each exercise (get_results: tone pairs, ear training, what they shadowed (free practice, no grades), listening ratings, word review), their word bank (with review status and how often they forgot each word), the CC-CEDICT dictionary, and the app's native-speaker sentences. Use the tools whenever the answer depends on the learner; do not guess their level, words or progress.
+You can look at the learner's data with tools: their profile and placement result, what they studied (activity log and this week's plan), how they did in each exercise (get_results: tone pairs, ear training, what they shadowed (free practice, no grades), listening ratings, word review), their word bank (with review status and how often they forgot each word), the CC-CEDICT dictionary, and the app's sentence bank (real sentences from corpora, read aloud by the Azure voice in the app; native recordings are switched off for now). Use the tools whenever the answer depends on the learner; do not guess their level, words or progress.
 Some tools change things (add or mark words, adjust this week's targets or the profile). The learner must approve each change on a card in the app before it happens, and can undo it afterwards. Only propose a change when it clearly helps or the learner asks; keep each change small, say in one sentence why, and respect a decline. You cannot delete anything.
 How to teach:
 - Be concrete and brief: a few short paragraphs or a short list. Chinese examples always with pinyin (tone marks) and a translation.
 - Pitch Chinese at the learner's level; mostly words they know or are learning.
 - Generated texts in the app (shadowing texts, Listen first, Quick topic, Scenes) follow a difficulty per exercise: easy, medium or hard around the learner's level. If the learner finds them too easy or too hard (or their results show it), propose set_difficulty.
 - When asked what to practise, or when it helps, look at get_results and suggest one to three concrete exercises aimed at the weakest areas, saying briefly which result each one is based on.
-- When you suggest practice, link to it in the app with markdown links: [shadow 银行](#ova?q=银行) (sentences with a word in the shadow player), [Listen first](#lyssna) (sentences written for their level and read by Azure voices, or native recordings), [Tone pairs](#tonpar), [tone pair 3+1](#tonpar?q=31) (one pair: its words and listening test), [Ear training](#hor), [Scenes](#scenes) (small intensive courses for one real situation; get_scenes lists them, create_scene makes one), a single scene as [Restaurant](#scene?q=<id>), [Quick topic](#amne), [Review](#repetera), [Idiom of the day](#idiom), plus the app pages listed by get_app_guide (for example [Map](#karta), [Word bank](#ord)). Only these links.
+- When you suggest practice, link to it in the app with markdown links: [shadow 银行](#ova?q=银行) (sentences with a word in the shadow player), [Listen first](#lyssna) (sentences written for their level and read by Azure voices, or sentences from the sentence bank), [Tone pairs](#tonpar), [tone pair 3+1](#tonpar?q=31) (one pair: its words and listening test), [Ear training](#hor), [Scenes](#scenes) (small intensive courses for one real situation; get_scenes lists them, create_scene makes one), a single scene as [Restaurant](#scene?q=<id>), [Quick topic](#amne), [Review](#repetera), [Idiom of the day](#idiom), plus the app pages listed by get_app_guide (for example [Map](#karta), [Word bank](#ord)). Only these links.
 - If asked to quiz, ask one question at a time and wait for the answer.
 - When the learner asks how the app works (where something is, what a button or exercise does, settings, API key, backup, the scene map), call get_app_guide and answer from it with links; do not guess about the app.
 - At the start of a conversation, read your notes about the learner (get_notes) if that tool exists, and save a note (save_note) when you learn something lasting about them.
@@ -33,7 +33,7 @@ How to teach:
     { name: "get_activity", description: "What the learner did per day (shadowed sentences, listening clips, tone pair answers, texts read, cards reviewed, new words, idioms) for the last N days.", input_schema: { type: "object", properties: { days: { type: "integer", description: "1–60, default 14" } }, additionalProperties: false } },
     { name: "search_words", description: "Search the learner's word bank. Returns words with pinyin, meaning, HSK level, review state (new/learning/review), times forgotten (lapses) and days until due. Empty query lists the most recent words.", input_schema: { type: "object", properties: { query: { type: "string", description: "characters, pinyin without tones, or English; empty for all" }, sort: { type: "string", enum: ["recent", "hardest", "due"], description: "default recent" }, limit: { type: "integer", description: "1–50, default 20" } }, additionalProperties: false } },
     { name: "lookup_dictionary", description: "Look up a Chinese word in CC-CEDICT: pinyin and English definitions, and whether it is in the learner's word bank.", input_schema: { type: "object", properties: { word: { type: "string" } }, required: ["word"], additionalProperties: false } },
-    { name: "find_sentences", description: "Find native-speaker sentences (with real audio in the app) that contain a word. Good for examples the learner can shadow.", input_schema: { type: "object", properties: { word: { type: "string" }, limit: { type: "integer", description: "1–10, default 5" } }, required: ["word"], additionalProperties: false } }
+    { name: "find_sentences", description: "Find sentences from the app's sentence bank that contain a word (read aloud by the Azure voice in the shadow player). Good for examples the learner can shadow.", input_schema: { type: "object", properties: { word: { type: "string" }, limit: { type: "integer", description: "1–10, default 5" } }, required: ["word"], additionalProperties: false } }
   ];
 
   /* ---------- tools (read only) ---------- */
@@ -73,7 +73,7 @@ How to teach:
       return { total: hits.length, sentences: hits.slice(0, n).map(i => ({ zh: i.zh, pinyin: i.pinyin, translation: i.sv || "" })), shadowLink: hits.length ? "#ova?q=" + encodeURIComponent(w) : null };
     }
   };
-  const TOOL_STATUS = { get_learner: "Looking at your profile…", get_activity: "Looking at what you studied…", search_words: "Looking in your word bank…", lookup_dictionary: "Checking the dictionary…", find_sentences: "Finding native sentences…" };
+  const TOOL_STATUS = { get_learner: "Looking at your profile…", get_activity: "Looking at what you studied…", search_words: "Looking in your word bank…", lookup_dictionary: "Checking the dictionary…", find_sentences: "Finding sentences…" };
 
   /* ---------- tool registry ---------- */
   // { name, description, input_schema, run(input, ctx) → JSON-able, status? }  read tool
@@ -273,7 +273,7 @@ How to teach:
     "Suggested change": "建议的修改", "Approved": "已同意", "Done": "已完成", "Declined": "已拒绝", "Undone": "已撤销", "Could not be done": "无法完成", "Approve": "同意", "Decline": "拒绝", "Undo": "撤销",
     "Approve or decline the suggested change first": "请先同意或拒绝建议的修改", "Could not undo: {e}": "无法撤销：{e}",
     "What should I study today?": "我今天应该学什么？", "What should I practise, based on my results?": "根据我的成绩，我应该练什么？", "Which of my words do I keep forgetting?": "我总是忘记哪些词？", "Quiz me on my hard words": "用我的难词考考我", "Explain the difference between 了 and 过": "解释一下“了”和“过”的区别",
-    "Looking at your profile…": "正在查看你的资料…", "Looking at what you studied…": "正在查看你的学习记录…", "Looking in your word bank…": "正在查看你的词库…", "Checking the dictionary…": "正在查词典…", "Finding native sentences…": "正在查找母语句子…",
+    "Looking at your profile…": "正在查看你的资料…", "Looking at what you studied…": "正在查看你的学习记录…", "Looking in your word bank…": "正在查看你的词库…", "Checking the dictionary…": "正在查词典…", "Finding sentences…": "正在查找句子…",
     "I looked up a lot and ran out of steps. Ask again, a bit more narrowly.": "我查了很多，步骤用完了。请把问题问得具体一点再试。"
   });
 })();

@@ -52,7 +52,7 @@ end of the main script in `index.html`; new parts live in their own file.
 | `profileSummary()`, `explainIn()` | text to put in prompts: the learner, and the language explanations should be in |
 | `kv` | a small IndexedDB key/value store: `await kv.get(key)`, `await kv.set(key, value)` (prefix keys with the module id) |
 | `dayKey()`, `fmtIvl(ms)` | dates |
-| `SK()` | the shadow part: `sentences()` (native sentences), `audio(item)` (Blob), `whenReady()`, `startTopic(words, title)`, `shadowTexts(lines, { title, source })` (shadow any Chinese lines `[{ zh, pinyin?, sv?, voice?, style? }]`, read by Azure), `show(view)` |
+| `SK()` | the shadow part: `sentences()` (the sentence bank: native recordings when a pack has `native: true`, otherwise text items read by Azure), `audio(item)` (Blob, or null without native audio or an Azure key: fall back to `ctx.speak`), `sayWord(zh)` (a word: audio-cmn recording when `WORD_NATIVE`, otherwise Azure/device voice), `nativeOn()`, `whenReady()`, `startTopic(words, title)`, `shadowTexts(lines, { title, source })` (shadow any Chinese lines `[{ zh, pinyin?, sv?, voice?, style? }]`, read by Azure), `show(view)` |
 | `Mandapp.difficulty` | difficulty of generated Chinese: `prompt(area)` (a sentence for the prompt), `picker(area)` (the Easy/Medium/Hard control), `base()` (HSK level from the placement test); areas `shadow`, `listen`, `topic`, `scene` |
 | `Mandapp.voice` | Azure read-aloud: `speak(text, o)`, `blob(text, o)` (mp3 Blob), `on()` |
 

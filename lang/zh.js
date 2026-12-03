@@ -81,7 +81,7 @@ I18N.add("zh", {
   "Voice {n}": "声音 {n}", "female": "女", "male": "男", "{a} yrs": "{a} 岁", "north": "北方", "south": "南方",
 
   // tone pairs, ear training, library
-  "All 20 tone pairs with real recordings of common words. Tap a pair to listen, shadow or take a listening test. The colour shows how sure you are (speaking and hearing).": "全部 20 种声调组合，配有常用词的真人录音。点一个组合来听、跟读或做听力测试。颜色表示你的熟练程度（说和听）。",
+  "All 20 tone pairs with common words. Tap a pair to listen, shadow or take a listening test. The colour shows how sure you are (speaking and hearing).": "全部 20 种声调组合，配有常用词。点一个组合来听、跟读或做听力测试。颜色表示你的熟练程度（说和听）。",
   "Listening test: mixed tone pairs": "听力测试：混合声调组合", "Recordings: Yue Tan via": "录音：Yue Tan，来自", ", CC BY-SA. Pairs follow the written tone; 3+3 is pronounced 2+3.": "，CC BY-SA。组合按书面声调排列；3+3 读作 2+3。",
   "Tone pair {k}": "声调组合 {k}", "Tone {n}": "第{n}声", "(pronounced 2+3)": "（读作 2+3）", "Listening test for the pair": "这个组合的听力测试",
   "{n} word in the library": "素材库中有 {n} 个词", "{n} words in the library": "素材库中有 {n} 个词", "Shadow all": "全部跟读",
@@ -96,7 +96,7 @@ I18N.add("zh", {
   "Update the pronunciation part under Words → Progress with the latest numbers.": "用最新数据更新“词汇 → 进度”中的发音部分。", "Update Progress": "更新进度",
   "Save file": "保存文件", "Could not send": "无法发送", "Could not copy": "无法复制", "Got a real recording": "获取到真人录音",
   "From your word bank": "来自你的词库",
-  "Adds words you marked with Shadow or ★ (otherwise the latest 30) and their example sentences. They get native audio if a real recording exists.": "添加你标记为“跟读”或 ★ 的词（否则是最近的 30 个）及其例句。如果有真人录音，就配上母语音频。",
+  "Adds words you marked with Shadow or ★ (otherwise the latest 30) and their example sentences.": "添加你标记为“跟读”或 ★ 的词（否则是最近的 30 个）及其例句。",
   "Get from word bank": "从词库获取", "Choose file": "选择文件", "Paste": "粘贴", "Paste JSON": "粘贴 JSON", "Add a phrase": "添加短语",
   "Characters, e.g. 我想开一个账户": "汉字，如 我想开一个账户", "Pinyin, e.g. wo3 xiang3 kai1 yi2 ge4 zhang4 hu4 or wǒ xiǎng…": "拼音，如 wo3 xiang3 kai1 yi2 ge4 zhang4 hu4 或 wǒ xiǎng…",
   "Meaning (optional)": "意思（可选）", "Native audio (audio file, optional)": "母语音频（音频文件，可选）", "Add": "添加",
@@ -327,5 +327,15 @@ I18N.add("zh", {
   "yours": "你标的", "checked": "已检查", "measured": "测量",
   "you marked it {n} time": "你标了 {n} 次", "you marked it {n} times": "你标了 {n} 次", "native check: {a} of {b} wrong": "母语者检查：{b} 次中 {a} 次不对", "large pitch difference in {a} of {b} syllables": "{b} 个音节中有 {a} 个音高差别大",
   "Pick a recording or a text under Saved or Explore and practise it as long as you like. Tap once in the player: the voice plays, a beep, you speak, and it stops when you go quiet.": "在“收藏”或“自选”里选一段录音或文字，想练多久就练多久。在播放器里点一下：先播放录音，然后“嘀”一声，你说话，停下来就自动结束。",
-  "View:": "视图：", "Text:": "文字："
+  "View:": "视图：", "Text:": "文字：",
+  // native audio switched off: the sentence bank is read by the Azure voice
+  "Search the sentence bank, e.g. 银行": "搜索句子库，例如 银行", "Search the sentence bank": "搜索句子库", "Random sentence": "随机句子",
+  "Sentence bank ({n})": "句子库（{n}）", "Sentence bank": "句子库", "Read by the Azure voice, or the device voice without an Azure key.": "由 Azure 语音朗读；没有 Azure 密钥时用设备语音。",
+  "No sentences contain this yet": "还没有包含它的句子", "No sentences contain these words yet": "还没有包含这些词的句子", "No sentences contain {w}": "没有含「{w}」的句子",
+  "Start · {n} sentence": "开始 · {n} 个句子", "Start · {n} sentences": "开始 · {n} 个句子", "reading the voice…": "正在读取语音…", "voice": "语音", "native": "母语录音",
+  "Sentences for your level need an Anthropic API key (Settings, 我). Until then sentences from the sentence bank are used.": "按水平生成句子需要 Anthropic API 密钥（设置，我）。在那之前使用句子库里的句子。",
+  "{n} sentences in the sentence bank fit the length": "句子库里有 {n} 句符合长度", "{n} sentences added to the sentence bank": "已向句子库添加 {n} 句",
+  "{n} sentence contains the words": "{n} 句含这些词", "{n} sentences contain the words": "{n} 句含这些词", "No sentences contain the words yet": "还没有含这些词的句子",
+  "Sentences with the word": "含这个词的句子", "Read by the Azure voice.": "由 Azure 语音朗读。", "Read by the device voice. Add an Azure key under 我 for a natural voice.": "由设备语音朗读。在“我”里添加 Azure 密钥可以听到自然的语音。",
+  "The words are read by the Azure voice, or the device voice without an Azure key. Pairs follow the written tone; 3+3 is pronounced 2+3.": "这些词由 Azure 语音朗读；没有 Azure 密钥时用设备语音。组合按书面声调排列；3+3 读作 2+3。"
 });
