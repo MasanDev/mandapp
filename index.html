@@ -211,7 +211,30 @@ body:has(.grades.pinned) .fbfab{bottom:calc(210px + env(safe-area-inset-bottom, 
 .sentcard[data-txt=hide] .pzh,.sentcard[data-txt=hide] .pyl,.sentcard[data-txt=hide] .svl,.sentcard[data-txt=zh] .pyl,.sentcard[data-txt=zh] .svl,.sentcard[data-txt=zhsv] .pyl{display:none}
 .sentcard[data-txt=zh] .pzh .rc:not(.on) .rt,.sentcard[data-txt=zhsv] .pzh .rc:not(.on) .rt{visibility:hidden}
 .pzh .rt{font-size:max(.42em,12px)}
-.pzh{font-family:var(--han);font-size:clamp(1.55rem,7.5vw,2.2rem);font-weight:700;letter-spacing:.05em;line-height:1.25}
+.pzh{font-family:var(--han);font-size:clamp(1.55rem,7.5vw,2.2rem);font-weight:700;letter-spacing:.05em;line-height:1.25;text-wrap:balance}
+.pzh[data-len=long]{font-size:clamp(1.3rem,6vw,1.8rem)}
+.focusnote{font-size:.85rem;color:var(--muted);margin-top:4px}
+.steprow{display:flex;gap:4px;justify-content:center;flex-wrap:wrap;margin-top:6px}
+.steprow .chip{font-size:.78rem;padding:4px 10px;background:var(--surface);border:1px solid var(--line)}
+.steprow .chip.cur{border-color:var(--accent);color:var(--accent);font-weight:600}
+.steprow .chip.done::before{content:"✓ ";color:var(--good)}
+.diffbox{display:flex;flex-direction:column;gap:6px}
+.diffbox:empty{display:none}
+.diffline{font:inherit;letter-spacing:normal;word-break:normal;overflow-wrap:break-word;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:.92rem;text-align:left;width:100%;color:var(--fg)}
+.diffline.big{border-color:var(--accent)}
+.diffline small{display:block;color:var(--muted);font-size:.78rem}
+.sylchips{display:flex;gap:4px;flex-wrap:wrap;justify-content:center}
+.sylchips button{font-family:var(--han);min-width:36px;padding:4px 8px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--fg)}
+.sylchips button.on{border-color:var(--accent);background:var(--accent-soft,var(--surface))}
+.sylchips button.far{border-color:var(--warn,#d97706)}
+.syldet table{width:100%;font-size:.85rem;border-collapse:collapse}
+.syldet td,.syldet th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left}
+.focushero{border:1px solid var(--accent)}
+.frow{display:flex;gap:8px;align-items:center}
+.frow .grow{flex:1;min-width:0}
+.ftag{font-size:.72rem;border-radius:999px;padding:1px 8px;border:1px solid var(--line);white-space:nowrap}
+.ftag.self{color:var(--accent);border-color:var(--accent)}
+.ftag.native{color:var(--good);border-color:var(--good)}
 .pyl{font:600 1.1rem var(--body);letter-spacing:.02em}
 .svl{color:var(--muted)}
 .curvebox{display:flex;flex-direction:column;gap:4px}
@@ -399,9 +422,9 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 8px);background:var(--
   <!-- SHADOW: HOME -->
   <section class="view" id="v-skugga">
     <div class="segctl shtabs" id="shTabs" role="tablist" aria-label="What to shadow">
-      <button type="button" class="chip" role="tab" data-t="mine">Saved</button><button type="button" class="chip" role="tab" data-t="free">Explore</button>
+      <button type="button" class="chip" role="tab" data-t="focus">Focus</button><button type="button" class="chip" role="tab" data-t="mine">Saved</button><button type="button" class="chip" role="tab" data-t="free">Explore</button>
     </div>
-    <div class="note" style="padding:0 4px">Pick a recording or a text and practise it as long as you like. Tap once in the player: the voice plays, a beep, you speak, and it stops when you go quiet. Then you hear the voice and yourself.</div>
+    <div id="shFocus" class="stack" hidden></div>
     <div id="shMine" class="stack"><div id="homeLists" class="stack"></div></div>
     <div id="shFree" class="stack" hidden><div id="srcCard"></div><div id="freeSearch" class="card stack"></div></div>
   </section>
@@ -419,20 +442,21 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 8px);background:var(--
       <div class="svl" id="oSv"></div>
       <div class="note" id="oVoice"></div>
       <div class="txthid">Text hidden: listen and shadow first. Tap to peek.</div>
+      <div class="focusnote" id="focusNote" hidden></div>
     </div>
     <div class="pchips">
       <button class="vpill" id="voiceBtn" type="button" aria-label="Choose voice"><span class="dot"></span><span id="voiceLbl">Voice</span> ▾</button>
       <button type="button" class="chip" id="speedChip" aria-label="Speed">1×</button>
-      <button type="button" class="chip" id="txtChip">Text: everything</button>
       <button type="button" class="chip" id="handsBtn" aria-pressed="false" title="Repeat the loop by itself until you tap the button">Hands-free</button>
     </div>
+    <div class="steprow" id="stepRow" role="group" aria-label="Steps for this sentence"></div>
     <div class="curvebox" id="mimicCard">
       <canvas id="live" data-ratio="0.42" aria-label="Pitch curves for native and you"></canvas>
       <div class="leg"><span><span>━ native</span> &nbsp; <span style="color:var(--accent)">━ you</span> &nbsp; <span class="mono" id="takeInfo"></span></span>
-        <span class="cvseg" role="group" aria-label="Curve view"><button type="button" id="cvShape" title="One simplified shape per syllable on a 1–5 scale of each voice's own range">Shape</button><button type="button" id="cvCurve" title="The whole pitch curve, stretched syllable by syllable onto the native timing">Curve</button><button type="button" id="cvOverlay" title="Your curve on top of the native one on the same time axis, lined up sound by sound; the gap between them is shaded">Overlay</button></span>
       </div>
       <div class="note" id="sylNote" hidden></div>
     </div>
+    <div class="diffbox" id="diffBox" aria-live="polite"></div>
     <div class="bigrec">
       <div class="recrow">
       <div class="pside" id="playRow">
@@ -471,6 +495,8 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 8px);background:var(--
         <span class="mono note" id="abInfo"></span>
       </div>
       <div class="lbl">Curve</div>
+      <div class="row small"><span>View:</span><span class="cvseg" role="group" aria-label="Curve view"><button type="button" id="cvShape" title="One simplified shape per syllable on a 1–5 scale of each voice's own range">Shape</button><button type="button" id="cvCurve" title="The whole pitch curve, stretched syllable by syllable onto the native timing">Curve</button><button type="button" id="cvOverlay" title="Your curve on top of the native one on the same time axis, lined up sound by sound; the gap between them is shaded">Overlay</button></span></div>
+      <div class="row small"><span>Text:</span><button type="button" class="chip" id="txtChip">Text: everything</button></div>
       <label class="row small" title="Exact syllable boundaries from a model that runs in the browser (116 MB, downloaded once). Without it the boundaries are estimated. No judgement."><input type="checkbox" id="sylMode"> Exact syllables (116 MB model, downloaded once)</label>
     <details class="card" id="pickBox">
       <summary>Change sentence</summary>
@@ -679,6 +705,7 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 8px);background:var(--
 <script src="core/ruby.js"></script>
 <script src="core/answer.js"></script>
 <script src="align.js"></script>
+<script src="core/pron-focus.js"></script>
 <script src="skugga.js"></script>
 <script>
 "use strict";
