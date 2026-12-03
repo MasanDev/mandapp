@@ -1081,13 +1081,15 @@ function knownSample(n) {
   const ws = [...STATE.words.values()].filter(w => w.card && w.card.state === 2 && !w.suspended).map(w => w.hanzi);
   return shuffle(ws).slice(0, n);
 }
-async function genSentences(w) {
+async function genSentences(w, n) {
+  n = n || 5; const one = n === 1;
+  const have = (w.sentences || []).slice(-15).map(s => s.zh).filter(Boolean);
   if (!STATE.sample) throw { code: "not_granted" };
   const known = knownSample(120);
   const prompt =
 `You are helping someone learn Mandarin Chinese. ${profileSummary()}.
 Target word: ${w.hanzi} (${pinyinText(w.pinyin) || w.pinyinMarked || ""}; ${w.defs || w.sv}).
-Write 5 natural, varied example sentences in Simplified Chinese that use the target word in different common situations. Each sentence 8–22 characters. Otherwise use mainly HSK 1–4 words${known.length ? ", and if possible some of these words the learner already knows: " + known.join("、") : ""}. Fit the content to the learner's interests where you can.
+${one ? "Write 1 natural example sentence in Simplified Chinese that uses the target word in a common situation" : "Write 5 natural, varied example sentences in Simplified Chinese that use the target word in different common situations"}${have.length ? ", different from these sentences the learner has already seen: " + have.join(" / ") : ""}. Each sentence 8–22 characters. Otherwise use mainly HSK 1–4 words${known.length ? ", and if possible some of these words the learner already knows: " + known.join("、") : ""}. Fit the content to the learner's interests where you can.
 Also give 2–4 common collocations with the target word, a short English meaning of the target word, and a short note in ${explainIn()} (at most 2 sentences) on nuance, register or how it differs from a similar word.
 Answer only with JSON in exactly this shape:
 {"gloss":"short English meaning","sentences":[{"zh":"...","sv":"English translation"}],"collocations":["..."],"note":"..."}`;
@@ -1264,12 +1266,14 @@ function nextCard() {
   if (nxt && (!nxt.sentences || !nxt.sentences.length)) ensureSentences(nxt, true);
 }
 const pendingSent = new Map();
-function ensureSentences(w, silent) {
+// n = how many sentences to ask for (5 for a fresh card, 1 for the ↻ New button)
+function ensureSentences(w, silent, n) {
   if (!STATE.sample) return Promise.resolve(null);
   if (pendingSent.has(w.id)) return pendingSent.get(w.id);
-  const p = genSentences(w).then(async r => {
+  const p = genSentences(w, n).then(async r => {
     const fresh = STATE.words.get(w.id) || w;
     fresh.sentences = [...(fresh.sentences || []), ...r.sentences.filter(s => s && s.zh).map(s => ({ zh: String(s.zh), sv: String(s.sv || "") }))].slice(-15);
+    if (n === 1) { fresh.sentIdx = fresh.sentences.length - 1; await Store.saveWord(fresh).catch(handleDbError); return fresh; }
     if (r.collocations) fresh.collocations = r.collocations.map(String).slice(0, 5);
     if (r.note) fresh.note = String(r.note);
     { const g = r.gloss || r.sv; if (g && !fresh.sv) fresh.sv = String(g); }
@@ -1304,9 +1308,6 @@ function renderReview() {
       h("div", { class: "row", style: "justify-content:center;margin-top:14px" }, h("a", { class: "btn", href: "#lagg-till", style: "text-decoration:none" }, "Add words"), h("button", { class: "btn", type: "button", onclick: () => { RV.sessionStarted = false; RV.done = 0; renderReview(); } }, "Back"))));
     return;
   }
-  const total = RV.done + RV.queue.length;
-  area.append(h("div", { class: "progress" }, h("span", null, t("{n} left", { n: RV.queue.length })), statusPill(w)));
-  area.append(h("div", { class: "bar" }, h("i", { style: "width:" + (total ? Math.round(RV.done / total * 100) : 0) + "%" })));
   const card = h("div", { class: "card rcard" });
   if (RV.prod) { card.append(h("div", { class: "row", style: "justify-content:center" }, h("span", { class: "chip" }, "English → Chinese"))); renderProdCard(w, card); area.append(card); return; }
   const audioFront = !RV.revealed && w.card.state !== 0 && (RV.mode === "ljud" || (RV.mode === "blandat" && RV.curAudio));
@@ -1338,8 +1339,8 @@ function reveal() { RV.revealed = true; RV.revealMs = now() - RV.shownAt; render
 function sentenceBox(w) {
   const box = h("div", { class: "ctx" });
   const list = w.sentences || [];
-  const lbl = h("div", { class: "lblrow" }, h("span", null, list.length ? t("Example sentence {i}/{n}", { i: (w.sentIdx || 0) % list.length + 1, n: list.length }) : t("Example sentence")));
-  if (STATE.sample) lbl.append(h("button", { class: "chip", type: "button", onclick: async ev => { ev.target.disabled = true; ev.target.textContent = "…"; try { const f = await ensureSentences(w, false); if (f) { f.sentIdx = (f.sentences.length - 5); RV.cur = f; renderReview(); } } catch (e) { toast(sampleMsg(e)); ev.target.disabled = false; ev.target.textContent = t("↻ New"); } } }, "↻ New"));
+  const lbl = h("div", { class: "lblrow" }, h("span", null, t("Example sentence")));
+  if (STATE.sample) lbl.append(h("button", { class: "chip", type: "button", onclick: async ev => { ev.target.disabled = true; ev.target.textContent = "…"; try { const f = await ensureSentences(w, false, 1); if (f) { RV.cur = f; renderReview(); } } catch (e) { toast(sampleMsg(e)); ev.target.disabled = false; ev.target.textContent = t("↻ New"); } } }, "↻ New"));
   box.append(lbl);
   if (list.length) { const s = list[(w.sentIdx || 0) % list.length]; box.append(zhText(s.zh, w.hanzi), h("div", { class: "sv" }, s.sv), h("div", { class: "row", style: "margin-top:4px" }, speakBtn(s.zh))); }
   else box.append(h("div", { class: "thinking", id: "sentNote" }, STATE.sample ? "Claude is writing sentences…" : "Example sentences need an API key (我 Settings)."));
