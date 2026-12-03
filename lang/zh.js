@@ -334,7 +334,10 @@ I18N.add("zh", {
   "No sentences contain this yet": "还没有包含它的句子", "No sentences contain these words yet": "还没有包含这些词的句子", "No sentences contain {w}": "没有含「{w}」的句子",
   "Start · {n} sentence": "开始 · {n} 个句子", "Start · {n} sentences": "开始 · {n} 个句子", "reading the voice…": "正在读取语音…", "voice": "语音", "native": "母语录音",
   "Sentences for your level need an Anthropic API key (Settings, 我). Until then sentences from the sentence bank are used.": "按水平生成句子需要 Anthropic API 密钥（设置，我）。在那之前使用句子库里的句子。",
-  "{n} sentences in the sentence bank fit the length": "句子库里有 {n} 句符合长度", "{n} sentences added to the sentence bank": "已向句子库添加 {n} 句",
+  "{n} sentences in the sentence bank fit the length": "句子库里有 {n} 句符合长度", "{n} sentences in the sentence bank fit the length and your words": "句子库里有 {n} 句符合长度和你认识的词",
+  "Every sentence has more than 90 % words you know; all together about {p} % (Easy 98, Medium 95, Hard 90).": "每句话里你认识的词都超过 90%；整组合计约 {p}%（简单 98，中等 95，难 90）。",
+  "No sentence in the sentence bank has more than 90 % words you know yet. Add words in Words, or use sentences written for your level.": "句子库里还没有你认识超过 90% 词的句子。请在“词汇”里添加词，或使用为你的水平写的句子。",
+  "Claude's sentences had too many words you don't know. Try again, or choose Easy.": "Claude 写的句子里生词太多。再试一次，或选“简单”。", "{n} sentences added to the sentence bank": "已向句子库添加 {n} 句",
   "{n} sentence contains the words": "{n} 句含这些词", "{n} sentences contain the words": "{n} 句含这些词", "No sentences contain the words yet": "还没有含这些词的句子",
   "Sentences with the word": "含这个词的句子", "Read by the Azure voice.": "由 Azure 语音朗读。", "Read by the device voice. Add an Azure key under 我 for a natural voice.": "由设备语音朗读。在“我”里添加 Azure 密钥可以听到自然的语音。",
   "The words are read by the Azure voice, or the device voice without an Azure key. Pairs follow the written tone; 3+3 is pronounced 2+3.": "这些词由 Azure 语音朗读；没有 Azure 密钥时用设备语音。组合按书面声调排列；3+3 读作 2+3。"
