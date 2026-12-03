@@ -122,6 +122,13 @@
     });
   }
   function stop() { if (audio) { try { audio.pause(); } catch { } } if (stopCur) stopCur(); }
+  // pause/resume what is playing now (Azure audio or the device voice); true when something was paused or resumed
+  function pauseToggle() {
+    if (audio && stopCur) { if (audio.paused) audio.play().catch(() => { }); else audio.pause(); return true; }
+    try { if (speechSynthesis.speaking) { if (speechSynthesis.paused) speechSynthesis.resume(); else speechSynthesis.pause(); return true; } } catch { }
+    return false;
+  }
+  const isPaused = () => (audio && stopCur) ? audio.paused : (() => { try { return speechSynthesis.paused; } catch { return false; } })();
   // which voice and style to use for a piece of text
   function choose(o) {
     o = o || {}; const op = opts();
@@ -195,7 +202,7 @@
   }
 
   const name = id => (byId(id) || { n: id }).n;
-  Mandapp.voice = { on, speak, blob, varied, preview, stop, cast, learnerVoice, settings, choose, msg: e => t(MSG[e && e.code] || MSG.azure_http), name, narrator: () => opts().narrator, STYLES, VOICES };
+  Mandapp.voice = { on, speak, blob, varied, preview, stop, pauseToggle, isPaused, cast, learnerVoice, settings, choose, msg: e => t(MSG[e && e.code] || MSG.azure_http), name, narrator: () => opts().narrator, STYLES, VOICES };
   Mandapp.modules.register({ id: "voice", init(c) { ctx = c; } });
   I18N.add("zh", {
     "Chinese voice (Azure, optional)": "中文朗读声音（Azure，可选）", "Azure Speech key": "Azure 语音密钥", "Region": "区域", "Voice for texts": "短文的声音", "Voice for your own lines": "你自己台词的声音",
