@@ -1,6 +1,6 @@
 /* Voice: natural Chinese read-aloud with Azure Neural TTS (the learner's own Azure Speech key, stored only in this browser).
-   Without a key the app keeps using the device voice. Shadowing uses native recordings, or (for your own or generated
-   texts) an Azure voice; Listen first, Scenes and Quick topic are read by Azure.
+   Without a key the app keeps using the device voice. Shadowing uses an Azure voice (native recordings are switched off for now,
+   see SENT_PACKS in skugga.js); Listen first, Scenes and Quick topic are read by Azure.
    - Mandapp.voice.speak(text, { person, style, role }) → Promise that resolves when playback ends (or is stopped).
      person = { gender: "m"|"f", age, region, voice } from a scene persona; role "learner" = the learner's own lines.
    - Mandapp.voice.cast(people) gives every person in a dialogue a distinct voice (stored on the person as .voice).

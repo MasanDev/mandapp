@@ -451,8 +451,8 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 8px);background:var(--
     </div>
     <div class="steprow" id="stepRow" role="group" aria-label="Steps for this sentence"></div>
     <div class="curvebox" id="mimicCard">
-      <canvas id="live" data-ratio="0.42" aria-label="Pitch curves for native and you"></canvas>
-      <div class="leg"><span><span>━ native</span> &nbsp; <span style="color:var(--accent)">━ you</span> &nbsp; <span class="mono" id="takeInfo"></span></span>
+      <canvas id="live" data-ratio="0.42" aria-label="Pitch curves for the voice and you"></canvas>
+      <div class="leg"><span><span id="legModel">━ voice</span> &nbsp; <span style="color:var(--accent)">━ you</span> &nbsp; <span class="mono" id="takeInfo"></span></span>
       </div>
       <div class="note" id="sylNote" hidden></div>
     </div>
@@ -561,11 +561,11 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 8px);background:var(--
   <!-- SHADOW: TONE PAIRS -->
   <section class="view" id="v-tonpar">
     <div class="subhead"><a href="#listen">‹ Listen</a></div>
-    <div class="note">All 20 tone pairs with real recordings of common words. Tap a pair to listen, shadow or take a listening test. The colour shows how sure you are (speaking and hearing).</div>
+    <div class="note">All 20 tone pairs with common words. Tap a pair to listen, shadow or take a listening test. The colour shows how sure you are (speaking and hearing).</div>
     <div class="tpgrid" id="tpGrid"></div>
     <div class="row"><button class="btn primary" id="tpMix" type="button">Listening test: mixed tone pairs</button><button class="btn" id="tpVoices" type="button">Many voices: tones in sentences</button></div>
     <div id="tpArea" class="stack"></div>
-    <div class="note">Recordings: Yue Tan via <a href="https://github.com/hugolpz/audio-cmn" target="_blank" rel="noopener">audio-cmn</a>, CC BY-SA. Pairs follow the written tone; 3+3 is pronounced 2+3.</div>
+    <div class="note" id="tpCredit">Recordings: Yue Tan via <a href="https://github.com/hugolpz/audio-cmn" target="_blank" rel="noopener">audio-cmn</a>, CC BY-SA. Pairs follow the written tone; 3+3 is pronounced 2+3.</div>
   </section>
 
   <!-- SHADOW: LIBRARY -->
@@ -573,7 +573,7 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 8px);background:var(--
     <div class="subhead"><a href="#skugga">‹ Shadow</a></div>
     <div class="card stack">
       <label class="lbl">From your word bank</label>
-      <div class="note">Adds words you marked with Shadow or ★ (otherwise the latest 30) and their example sentences. They get native audio if a real recording exists.</div>
+      <div class="note">Adds words you marked with Shadow or ★ (otherwise the latest 30) and their example sentences.</div>
       <div class="row"><button class="btn primary" id="fromBank" type="button">Get from word bank</button><label class="btn">Choose file<input type="file" id="impFile" accept=".json,application/json,text/plain" hidden></label><button class="btn" id="impPasteBtn" type="button">Paste</button></div>
       <textarea id="impPaste" placeholder="Paste JSON" hidden></textarea>
     </div>
@@ -585,7 +585,7 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 8px);background:var(--
       <label class="small">Native audio (audio file, optional) <input type="file" id="nAudio" accept="audio/*,video/*"></label>
       <button class="btn primary" id="nAdd" type="button">Add</button>
     </div>
-    <div class="card stack">
+    <div class="card stack" id="tqCard" hidden>
       <label class="lbl">Sentences with audio (Tatoeba)</label>
       <div class="row"><input type="text" id="tqQ" placeholder="Search a word, e.g. 银行" style="flex:1;min-width:0"><button class="btn" id="tqBtn" type="button">Search</button></div>
       <div class="note" id="tqNote"></div>
@@ -1640,7 +1640,7 @@ function wordRow(w, i) {
   return h("div", { class: "wrow" },
     h("div", { style: "min-width:0" },
       h("div", { class: "w" }, h("span", { class: "hz", role: "button", tabindex: "0", onclick: () => openWordSheet(w.hanzi) }, Ruby.text(w.hanzi, w.pinyin || (be ? be.p : ""))),
-        c ? h("a", { class: "cnt", href: "#ova?q=" + encodeURIComponent(w.hanzi), title: "Native sentences with the word" }, t("{n} audio", { n: c })) : h("span", { class: "cnt z" }, t("{n} audio", { n: 0 }))),
+        c ? h("a", { class: "cnt", href: "#ova?q=" + encodeURIComponent(w.hanzi), title: "Sentences with the word" }, t.n("{n} sentence", "{n} sentences", c)) : h("span", { class: "cnt z" }, t.n("{n} sentence", "{n} sentences", 0))),
       h("small", null, w.sv + (w.note ? " · " + w.note : ""))),
     add, re);
 }
@@ -1673,7 +1673,7 @@ function renderGen() {
     const ready = AM.words.filter(w => !w.loading);
     out.append(h("button", { class: "btn block", type: "button", onclick: () => cram(ready) }, "Study the words now (10 min)"));
     const ws = ready.map(w => w.hanzi); const n = window.SK ? SK.topicCount(ws) : 0;
-    out.append(h("div", { class: "stickybar" }, h("button", { class: "btn block", type: "button", disabled: !n, onclick: () => SK.startTopic(ws, AM.topic) }, "Shadow the topic"), h("small", null, n ? t.n("{n} native sentence contains the words", "{n} native sentences contain the words", n) : t("No native sentences contain the words yet"))));
+    out.append(h("div", { class: "stickybar" }, h("button", { class: "btn block", type: "button", disabled: !n, onclick: () => SK.startTopic(ws, AM.topic) }, "Shadow the topic"), h("small", null, n ? t.n("{n} sentence contains the words", "{n} sentences contain the words", n) : t("No sentences contain the words yet"))));
   } else if (AM.tab === "phrases" || AM.tab === "dialogue") {
     AM[AM.tab].forEach((x, i) => body.append(lineRow(AM.tab, x, i))); out.append(body);
     if (AM.tab === "dialogue" && AM.people.length) out.append(h("div", { class: "note", "data-noi18n": "" }, AM.people.map(p => Mandapp.style.describe(p)).join(" / ")));
@@ -1720,7 +1720,7 @@ function cram(words) {
 
 /* ============ SHADOWING (export/import) ============ */
 const STUDIO_URL = "";
-// Sentences with native audio in the shadowing part (text only), for links from the word cards
+// Sentences in the shadowing part's sentence bank (text only), for links from the word cards
 let SHADOW_SENT = [];
 fetch("skuggmeningar.json").then(r => r.ok ? r.json() : []).then(a => { SHADOW_SENT = Array.isArray(a) ? a : []; }).catch(() => { });
 function shadowLink(word) {

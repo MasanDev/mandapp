@@ -11,7 +11,7 @@
    about you, can-do, vocabulary, listening, reading, grammar (fill in the gap, like HSK 选词填空), tones).
    "Start clean" erases progress (words, reviews, shadowing, scenes, teacher chat and notes) but keeps keys and settings.
    After the result the learner gets a starter pack: words at the edge of their level into Review, Listen first length
-   set, a fresh week plan. (Shadow is free practice; "Random native" in Explore picks sentences at the new level.)
+   set, a fresh week plan. (Shadow is free practice; the random button in Explore picks sentences at the new level.)
    Scores are computed locally; Claude is only used (optionally) for a comment on the result.
    Saved in the profile: profile.placement {date, mode, level, theta, sd, label, skills, summary, comment}, profile.level,
    and from Deep: minutesPerDay, daysPerWeek, focus, goals, goalDate, interests. */
@@ -68,7 +68,7 @@
   ];
   const FOCUS = [["listening", "Listening"], ["speaking", "Speaking and pronunciation"], ["reading", "Reading"], ["vocabulary", "Vocabulary"], ["tones", "Tones"], ["characters", "Characters"], ["grammar", "Grammar"]];
   const BAND_WORDS = { 1: 150, 2: 149, 3: 295, 4: 598, 5: 1300, 6: 2499 };
-  const PACKS = new Set(["tatoeba", "stcmds", "rost", "aishell"]);   // native sentence packs in Shadow (kept by Start clean)
+  const PACKS = new Set(["tatoeba", "stcmds", "rost", "aishell"]);   // sentence packs in Shadow, the sentence bank (kept by Start clean)
   const hanCount = s => [...s].filter(c => /[一-鿿]/.test(c)).length;
   const shuffle = a => a.map(x => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
   const pick = (a, n) => shuffle(a).slice(0, n);
@@ -168,7 +168,7 @@
         h("b", null, "This erases"),
         h("div", { class: "note" }, "Your word bank and reviews, shadowing history and recordings, Listen first, tone-pair and ear-training results, scenes, the activity log and week plan, the teacher's chat, comments and notes, idioms, and your profile and placement result."),
         h("b", null, "This is kept"),
-        h("div", { class: "note" }, "Your Anthropic and Azure keys, language, theme, voice settings, new words per day, the dictionary, the native sentence library and your test recordings for the pronunciation model."),
+        h("div", { class: "note" }, "Your Anthropic and Azure keys, language, theme, voice settings, new words per day, the dictionary, the sentence library and your test recordings for the pronunciation model."),
         h("div", { class: "note" }, "It cannot be undone. Export a backup first if you might want your data back."),
         ctx.exportData ? h("button", { class: "btn block", type: "button", onclick: () => ctx.exportData() }, "Export a backup first") : null,
         go),
@@ -180,7 +180,7 @@
     audio.pause();
     await ctx.resetAll();                          // words, logs and profile in the main store (keeps settings in the profile)
     await ctx.kv.set("scenes-v1", []);
-    await new Promise(res => {                     // shadowing progress in its own database; keep the native library and test recordings
+    await new Promise(res => {                     // shadowing progress in its own database; keep the sentence library and test recordings
       let r; try { r = indexedDB.open("mandapp-studio", 1); } catch { return res(); }
       r.onupgradeneeded = () => { try { r.transaction.abort(); } catch { } };   // never create it here
       r.onerror = () => res();
@@ -285,7 +285,7 @@
     vocabShow(x, deepHeader("Do you know this word?", 2, n / VOCAB_MAX), vocabNext);
   }
 
-  /* ---------- listening: hear a native sentence, pick the one you heard ---------- */
+  /* ---------- listening: hear a sentence from the sentence bank (native recording, Azure or device voice), pick the one you heard ---------- */
   const lenD = n => 0.5 + n * 0.22;
   function sentD(it) { const sb = Mandapp.level ? Mandapp.level.sentenceBand(it.zh) : null; const ld = lenD(hanCount(it.zh)); return sb == null ? ld : 0.5 * (Math.min(7, sb) - 0.5) + 0.5 * ld; }
   async function listenPool() {
@@ -307,7 +307,8 @@
   function listenShow(x, hdr, done) {
     S.used.add(x.it.id); let plays = 0;
     const play = async () => {
-      const b = await ctx.SK().audio(x.it); if (!b) { ctx.toast(t("The audio could not be fetched")); return; }
+      const b = await ctx.SK().audio(x.it);
+      if (!b) { audio.pause(); plays++; await ctx.speak(x.it.zh); return; }   // no native audio and no Azure key: the device voice reads it
       if (audioUrl) URL.revokeObjectURL(audioUrl); audioUrl = URL.createObjectURL(b); audio.src = audioUrl;
       try { await audio.play(); plays++; } catch { }
     };
@@ -406,7 +407,7 @@
   const pairLabel = k => k[0] + " + " + k[1];
   function tonesShow() {
     const T = S.tones; const x = T.items[T.i]; if (!x) return tonesDone();
-    const play = () => { audio.src = "audio/tonpar/" + encodeURIComponent(x.zh) + ".mp3"; audio.play().catch(() => ctx.toast(t("Could not play"))); };
+    const play = () => { const sk = ctx.SK && ctx.SK(); if (sk && sk.sayWord) { audio.pause(); return sk.sayWord(x.zh); } audio.src = "audio/tonpar/" + encodeURIComponent(x.zh) + ".mp3"; audio.play().catch(() => ctx.toast(t("Could not play"))); };
     const opts = shuffle([x.k].concat(pick(T.keys.filter(k => k !== x.k), 3)));
     const box = h("div", { class: "row", style: "flex-wrap:wrap;gap:8px;justify-content:center" }, opts.map(k => h("button", { type: "button", class: "btn", style: "min-width:90px", onclick: () => {
       const ok = k === x.k; T.ans.push({ k: x.k, said: k, ok });
@@ -547,7 +548,7 @@ Write a short, warm and concrete comment (3–4 sentences) in ${lang}: what the 
         pack.known.length ? h("label", { class: "row small", style: "align-items:flex-start;gap:8px;flex-wrap:nowrap" }, knownBox, h("span", null, t("Also save the {n} words you said you know as known (first review in about two months)", { n: pack.known.length }))) : null),
       h("div", { class: "card stack" },
         h("b", null, "Shadowing and listening"),
-        h("div", { class: "note" }, fitN ? t("In Shadow, Random native under Explore picks native sentences at your level ({n} sentences fit).", { n: fitN }) : t("In Shadow, Random native under Explore picks native sentences at your level.")),
+        h("div", { class: "note" }, fitN ? t("In Shadow, the random button under Explore picks sentences at your level ({n} sentences fit).", { n: fitN }) : t("In Shadow, the random button under Explore picks sentences at your level.")),
         h("div", { class: "note" }, P.level <= 3 ? "Listen first is set to medium-length sentences (8–11 characters)." : "Listen first is set to longer sentences (12+ characters).")),
       h("div", { class: "card stack" },
         h("b", null, "This week"),
@@ -633,7 +634,7 @@ Write a short, warm and concrete comment (3–4 sentences) in ${lang}: what the 
     "Tap again to erase everything": "再点一次即全部清除", "Erase my progress": "清除我的进度", "Erasing…": "正在清除…", "Could not erase everything": "无法全部清除",
     "This erases": "会清除", "This is kept": "会保留",
     "Your word bank and reviews, shadowing history and recordings, Listen first, tone-pair and ear-training results, scenes, the activity log and week plan, the teacher's chat, comments and notes, idioms, and your profile and placement result.": "词库和复习记录、跟读记录和录音、先听后读、声调组合和听辨结果、场景、活动记录和周计划、老师的聊天、点评和笔记、成语，以及你的个人资料和分级结果。",
-    "Your Anthropic and Azure keys, language, theme, voice settings, new words per day, the dictionary, the native sentence library and your test recordings for the pronunciation model.": "Anthropic 和 Azure 密钥、语言、主题、语音设置、每天新词数、词典、母语者句子库，以及为发音模型录的测试录音。",
+    "Your Anthropic and Azure keys, language, theme, voice settings, new words per day, the dictionary, the sentence library and your test recordings for the pronunciation model.": "Anthropic 和 Azure 密钥、语言、主题、语音设置、每天新词数、词典、句子库，以及为发音模型录的测试录音。",
     "It cannot be undone. Export a backup first if you might want your data back.": "此操作无法撤销。如果以后可能还需要这些数据，请先导出备份。",
     "Export a backup first": "先导出备份", "Back": "返回", "Everything is erased. Pick how to find your level.": "已全部清除。请选择如何测试你的水平。",
     "First a few questions about how you want to study. The week plan on the start screen is built from them.": "先回答几个关于学习方式的问题。首页的周计划会根据这些来安排。",
@@ -660,8 +661,8 @@ Write a short, warm and concrete comment (3–4 sentences) in ${lang}: what the 
     "Practise at your level": "按你的水平练习", "Your level: {l}. This is what the app sets up now:": "你的水平：{l}。应用现在会准备这些：", "New words for Review (HSK {n})": "复习用的新词（HSK {n}）",
     "Words at the edge of your level, starting with the ones you did not know in the test. They are introduced a few per day in Review (New words per day in Settings). Tap a word to leave it out.": "刚好在你水平边缘的词，先放测试中你不认识的。它们会在复习中每天出现几个（每天新词数在设置里）。点一个词可以去掉它。",
     "Tap to leave it out": "点击去掉", "Also save the {n} words you said you know as known (first review in about two months)": "把你说认识的 {n} 个词也存为已认识（大约两个月后第一次复习）",
-    "Shadowing and listening": "跟读和听力", "In Shadow, Random native under Explore picks native sentences at your level ({n} sentences fit).": "在跟读的“探索”里，“随机母语句子”会选适合你水平的句子（有 {n} 个句子合适）。",
-    "In Shadow, Random native under Explore picks native sentences at your level.": "在跟读的“探索”里，“随机母语句子”会选适合你水平的句子。",
+    "Shadowing and listening": "跟读和听力", "In Shadow, the random button under Explore picks sentences at your level ({n} sentences fit).": "在跟读的“探索”里，“随机”按钮会选适合你水平的句子（有 {n} 个句子合适）。",
+    "In Shadow, the random button under Explore picks sentences at your level.": "在跟读的“探索”里，“随机”按钮会选适合你水平的句子。",
     "Listen first is set to medium-length sentences (8–11 characters).": "“先听后读”设为中等长度的句子（8–11 个字）。", "Listen first is set to longer sentences (12+ characters).": "“先听后读”设为较长的句子（12 个字以上）。",
     "This week": "本周", "The week plan on the start screen is made again from your time and focus. Generated texts, example sentences and scenes now use this level.": "首页的周计划会根据你的时间和重点重新制定。生成的文章、例句和场景现在都会用这个水平。",
     "Add and start": "添加并开始", "Setting up…": "正在准备…", "Skip, go to the start screen": "跳过，回到首页",

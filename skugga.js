@@ -65,7 +65,7 @@ const AB = { a: null, b: null, loop: false };
 let VOICES = []; let VOICE = "sel"; try { VOICE = localStorage.getItem("studio-voice") || "sel"; } catch { }
 let GEN = "any", ACC = "any"; try { GEN = localStorage.getItem("studio-gen") || "any"; ACC = localStorage.getItem("studio-acc") || "any"; } catch { }
 const voiceList = () => VOICES.filter(v => (GEN === "any" || !v.gender || v.gender === GEN) && (ACC === "any" || !v.accent || v.accent === ACC));
-// Native = a real recording (sentence bank, audio-cmn or one you added). Everything else is read by an Azure voice (tts):
+// Native = a real recording (sentence bank or audio-cmn when switched on, or one you added). Everything else is read by an Azure voice (tts):
 // your own texts, generated texts, Listen first sentences and library phrases without a recording.
 const isTts = i => !!i && (i.tts || (!i.audio && !i.audioPath));
 const isNative = i => !!i && !i.tts && !!(i.audio || i.audioPath);
@@ -77,6 +77,9 @@ function voiceOk(i) {
 }
 const practiceItems = () => ITEMS.filter(i => (i.audio || i.audioPath || isTts(i)) && voiceOk(i));
 const nativeItems = () => practiceItems().filter(isNative);
+// The sentence bank: sentences from the packs (SENT_PACKS) plus any sentence with a real recording. With native audio switched
+// off the pack sentences are text items read by the Azure voice (or the device voice), so every exercise built on the bank still works.
+const bankItems = () => practiceItems().filter(i => isSentence(i) && (SENT_SRC.has(i.source) || isNative(i)));
 function voiceLabel() {
   const g = { any: "", male: "Male", female: "Female" }[GEN], a = { any: "", north: "North", south: "South" }[ACC];
   if (VOICE === "all") return T("All voices");
@@ -84,7 +87,7 @@ function voiceLabel() {
   return [g, a].filter(Boolean).map(x => T(x)).join(" · ") || T("All voices");
 }
 function renderVoiceSel() {
-  const L = voiceList();
+  const L = voiceList(); const vb = $("#voiceBtn"); if (vb) vb.hidden = !VOICES.length;   // the voice filter only exists for native packs with voices
   if (VOICES.length && !(VOICE === "all" || VOICE === "sel" || L.some(v => v.speaker === VOICE))) { VOICE = "sel"; try { localStorage.setItem("studio-voice", VOICE); } catch { } }
   document.querySelectorAll(".voiceLbl, #voiceLbl").forEach(e => e.textContent = voiceLabel());
 }
@@ -126,27 +129,48 @@ function renderItemSel() {
   if (CUR) sel.value = CUR.id;
   $("#missNote").textContent = "";
 }
-// Put all Tatoeba sentences with native audio in the library (once), so that there are sentences to shadow
+// Sentence packs: one JSON per corpus in audio/ (zh, pinyin, en, audio = file name in dir, credit fields; aishell also lists voices).
+// native: true  = the pack's recordings in dir are used (real voices, voice filter, Many voices, Tatoeba search in the library).
+// native: false = only the text is used; the sentences are read by the Azure voice, or the device voice without an Azure key.
+// Native audio is switched off for now (2026-12-03: the quality of these recordings was too poor), and the mp3 files are removed.
+// To bring native audio back: put the recordings in dir with the file names from the pack's "audio" field and set native: true.
+// On the next start the sentences already in the library get their recordings back (and switch back to text if set to false).
 const SENT_PACKS = [
-  { name: "tatoeba", file: "audio/tatoeba.json", dir: "audio/tatoeba/", credit: x => (x.author || "") + " " + (x.licence || "") + " " + (x.attribution || "") },
-  { name: "stcmds", file: "audio/stcmds.json", dir: "audio/stcmds/", credit: () => "Free ST Chinese Mandarin Corpus (OpenSLR 38), CC BY-NC-ND 4.0" },
-  { name: "rost", file: "audio/rost.json", dir: "audio/rost/", credit: x => x.voice + " · Free ST Chinese Mandarin Corpus (OpenSLR 38), CC BY-NC-ND 4.0" },
-  { name: "aishell", file: "audio/aishell.json", dir: "audio/aishell/", voices: true, credit: x => x.voice + " · AISHELL-3 (OpenSLR 93), Apache 2.0" }
+  { name: "tatoeba", native: false, file: "audio/tatoeba.json", dir: "audio/tatoeba/", credit: x => (x.author || "") + " " + (x.licence || "") + " " + (x.attribution || "") },
+  { name: "stcmds", native: false, file: "audio/stcmds.json", dir: "audio/stcmds/", credit: () => "Free ST Chinese Mandarin Corpus (OpenSLR 38), CC BY-NC-ND 4.0" },
+  { name: "rost", native: false, file: "audio/rost.json", dir: "audio/rost/", credit: x => x.voice + " · Free ST Chinese Mandarin Corpus (OpenSLR 38), CC BY-NC-ND 4.0" },
+  { name: "aishell", native: false, file: "audio/aishell.json", dir: "audio/aishell/", voices: true, credit: x => x.voice + " · AISHELL-3 (OpenSLR 93), Apache 2.0" }
 ];
-// Put all sentences with native audio in the library. The audio is fetched when the sentence is opened.
+const SENT_SRC = new Set(SENT_PACKS.map(P => P.name));
+const nativeOn = name => SENT_PACKS.some(P => P.native && (!name || P.name === name));
+// Put all sentences from the packs in the library. Native audio is fetched when the sentence is opened; text items get the Azure voice.
 async function seedSentences() {
   let n = 0; const have = new Set(ITEMS.map(i => i.zh)); const byZh = new Map(ITEMS.map(i => [i.zh, i]));
+  // words that got an audio-cmn recording become text items read by Azure while WORD_NATIVE is off (fillNative gives it back when on)
+  if (!WORD_NATIVE && !(await DB.get("kv", "words-text"))) { for (const it of ITEMS.filter(i => i.audioSrc === "audio-cmn")) { Object.assign(it, { audio: null, tts: true, audioSrc: null }); await DB.put("items", it); n++; } await DB.put("kv", true, "words-text"); }
+  if (WORD_NATIVE) await DB.del("kv", "words-text");
   for (const P of SENT_PACKS) {
     let pack = []; try { const r = await fetch(P.file); if (r.ok) pack = await r.json(); } catch { }
-    if (P.voices && pack && pack.voices) { VOICES = pack.voices; renderVoiceSel(); }
+    if (P.voices && P.native && pack && pack.voices) { VOICES = pack.voices; renderVoiceSel(); }
     if (!Array.isArray(pack)) pack = (pack && pack.items) || [];
     // corrected translations in the pack reach sentences that are already in the library
     if (P.name === "tatoeba") for (const x of pack) { const old = byZh.get(x.zh); if (old && old.source === "tatoeba" && x.en && old.sv !== x.en) { old.sv = x.en; await DB.put("items", old); } }
-    const key = "seeded-" + P.name + "-" + pack.length; if (!pack.length || await DB.get("kv", key)) continue;
+    const mode = P.native ? "native" : "text", key = "seeded-" + P.name + "-" + pack.length + "-" + mode; if (!pack.length || await DB.get("kv", key)) continue;
+    // switch the pack's sentences already in the library between native audio and text (once per change of P.native)
+    const packZh = new Map(pack.map(x => [x.zh, x]));
+    for (const it of ITEMS.filter(i => i.source === P.name)) {
+      const x = packZh.get(it.zh);
+      if (P.native) { if (x && x.audio && (!it.audioPath || it.tts)) { Object.assign(it, { audio: null, audioPath: P.dir + x.audio, tts: false, audioSrc: null, ttsVoice: null, speaker: x.speaker || null, voice: x.voice || null }); await DB.put("items", it); n++; } }
+      else if (it.audioPath || !it.tts) { Object.assign(it, { audio: null, audioPath: null, tts: true, audioSrc: null, speaker: null, voice: null }); await DB.put("items", it); n++; }
+    }
     for (const x of pack) {
-      if (P.voices && have.has(x.zh)) { const old = byZh.get(x.zh); if (old && old.source !== P.name) { Object.assign(old, { audio: null, audioPath: P.dir + x.audio, speaker: x.speaker, voice: x.voice, source: P.name, credit: P.credit(x) }); await DB.put("items", old); n++; } continue; }
-      if (have.has(x.zh)) continue; have.add(x.zh); const it = { id: uid(), zh: x.zh, pinyin: x.pinyin, sv: x.en || x.sv || "", audio: null, audioPath: P.dir + x.audio, added: Date.now() + n, source: P.name, credit: P.credit(x), speaker: x.speaker || null, voice: x.voice || null }; await DB.put("items", it); byZh.set(x.zh, it); n++; }
-    await DB.put("kv", true, key);
+      if (P.native && P.voices && have.has(x.zh)) { const old = byZh.get(x.zh); if (old && old.source !== P.name) { Object.assign(old, { audio: null, audioPath: P.dir + x.audio, tts: false, speaker: x.speaker, voice: x.voice, source: P.name, credit: P.credit(x) }); await DB.put("items", old); n++; } continue; }
+      if (have.has(x.zh)) continue; have.add(x.zh);
+      const it = P.native ? { id: uid(), zh: x.zh, pinyin: x.pinyin, sv: x.en || x.sv || "", audio: null, audioPath: P.dir + x.audio, added: Date.now() + n, source: P.name, credit: P.credit(x), speaker: x.speaker || null, voice: x.voice || null }
+        : { id: uid(), zh: x.zh, pinyin: x.pinyin, sv: x.en || x.sv || "", audio: null, audioPath: null, tts: true, added: Date.now() + n, source: P.name, credit: P.credit(x) };
+      await DB.put("items", it); byZh.set(x.zh, it); n++;
+    }
+    await DB.put("kv", true, key); await DB.del("kv", "seeded-" + P.name + "-" + pack.length + "-" + (P.native ? "text" : "native"));
   }
   if (n) await loadItems(); return n;
 }
@@ -184,6 +208,7 @@ function renderItem() {
   SEL_K = null; FOCUS_KS = PASS.on && PASS.focus && FOCUS_MAP[CUR.id] ? FOCUS_MAP[CUR.id] : null; renderFocusNote(syls, sd.tones); resetSteps(); renderDiff(); $("#oPy").replaceChildren(); $("#oSv").textContent = CUR.sv || ""; $("#oVoice").textContent = isTts(CUR) ? (CUR.audio && CUR.ttsVoice && window.Mandapp && Mandapp.voice ? T("Azure voice: {v}", { v: Mandapp.voice.name(CUR.ttsVoice) }) : T("Device voice")) : vLabel(CUR.voice);
   const natLbl = $("#playNative").lastChild; if (natLbl && natLbl.nodeType === 3) natLbl.textContent = isTts(CUR) ? T("Voice") : T("Native");
   $("#playSeq").textContent = isTts(CUR) ? T("Voice → me") : T("Native → me");
+  const leg = $("#legModel"); if (leg) leg.textContent = "━ " + (isTts(CUR) ? T("voice") : T("native"));
   // breakdown
   const tb = h("table", null, h("thead", null, h("tr", null, h("th", null, "Syllable"), h("th", null, "Initial"), h("th", null, "Final"), h("th", null, "Tone"))));
   const body = h("tbody"); const chars = [...CUR.zh].filter(c => /[㐀-鿿]/.test(c));
@@ -540,7 +565,7 @@ function drawMimic(live) {
     if (take) curveRaw(g, take.pt, tb, slots, n, yC, W, L, css("--accent"), 3, 1);
   }
   g.font = "11px " + css("--mono"); g.fillStyle = css("--muted");
-  if (!P && CUR && CUR.audio) g.fillText(T("reading native…"), 16, H - 12);
+  if (!P && CUR && CUR.audio) g.fillText(T(isTts(CUR) ? "reading the voice…" : "reading native…"), 16, H - 12);
   MIMIC = live ? null : { slots, nb, tb, n, W, H, top, L, P, take, xN, inv };
   if (!live && typeof TRACE !== "undefined" && TRACE && TRACE.pts.length) drawTrace();
   drawPlayhead();
@@ -820,9 +845,19 @@ $("#impFile").onchange = async e => { const f = e.target.files[0]; if (f) import
 $("#impPasteBtn").onclick = () => { const t = $("#impPaste"); if (t.hidden) { t.hidden = false; t.focus(); $("#impPasteBtn").textContent = T("Import"); } else { importText(t.value); t.value = ""; t.hidden = true; $("#impPasteBtn").textContent = T("Paste"); } };
 
 /* ---------- EAR TRAINING ---------- */
-// Native audio for ear training: words from audio-cmn (local for tone pairs, otherwise GitHub), syllables from audio-cmn's syllable set. Synthetic voice only as a fallback.
+// Word and syllable audio for tone pairs, ear training and the placement test. With WORD_NATIVE on: recordings from audio-cmn
+// (local audio/tonpar/*.mp3 for tone pairs, otherwise GitHub; syllables from audio-cmn's syllable set), synthetic voice as fallback.
+// Switched off for now (2026-12-03, together with the native sentences): the Azure voice reads the word, or the device voice
+// without an Azure key. To bring the recordings back: put the mp3 files in audio/tonpar/ (names as in audio/tonpar.json) and set
+// WORD_NATIVE = true; library words then get their audio-cmn recording again when opened.
+const WORD_NATIVE = false;
+async function sayWord(zh, rate) {
+  const V = window.Mandapp && Mandapp.voice;
+  if (V && V.on()) { try { return await V.speak(zh, { voice: V.narrator() }); } catch (e) { console.warn("azure", e); } }
+  return speak(zh, rate || 0.8);
+}
 const hearEl = new Audio();
-function playUrls(urls, fallback) { return new Promise(res => { let i = 0; const next = () => { if (i >= urls.length) { speak(fallback, 0.8).then(res); return; } hearEl.src = urls[i++]; hearEl.onended = res; hearEl.onerror = next; hearEl.play().catch(next); }; next(); }); }
+function playUrls(urls, fallback) { if (!WORD_NATIVE) return sayWord(fallback); return new Promise(res => { let i = 0; const next = () => { if (i >= urls.length) { speak(fallback, 0.8).then(res); return; } hearEl.src = urls[i++]; hearEl.onended = res; hearEl.onerror = next; hearEl.play().catch(next); }; next(); }); }
 function playWord(zh) { return playUrls(["audio/tonpar/" + encodeURIComponent(zh) + ".mp3", ACMN + encodeURIComponent(zh) + ".mp3"], zh); }
 function playSyl(py, zh) { return playUrls(["https://raw.githubusercontent.com/hugolpz/audio-cmn/master/64k/syllabs/cmn-" + py.toLowerCase().replace("u:", "v") + ".mp3"], zh); }
 const TONE_WORDS = [["银行","yin2 hang2"],["中国","zhong1 guo2"],["老师","lao3 shi1"],["电脑","dian4 nao3"],["咖啡","ka1 fei1"],["学生","xue2 sheng1"],["工作","gong1 zuo4"],["朋友","peng2 you5"],["可以","ke3 yi3"],["喜欢","xi3 huan5"],["音乐","yin1 yue4"],["时间","shi2 jian1"],["问题","wen4 ti2"],["医院","yi1 yuan4"],["机场","ji1 chang3"],["火车","huo3 che1"],["面包","mian4 bao1"],["米饭","mi3 fan4"],["方便","fang1 bian4"],["容易","rong2 yi4"],["价格","jia4 ge2"],["历史","li4 shi3"],["经济","jing1 ji4"],["文化","wen2 hua4"],["环境","huan2 jing4"],["比较","bi3 jiao4"],["地铁","di4 tie3"],["手机","shou3 ji1"],["干净","gan1 jing4"],["认真","ren4 zhen1"],["旅游","lv3 you2"],["城市","cheng2 shi4"],["打折","da3 zhe2"],["报纸","bao4 zhi3"],["飞机","fei1 ji1"],["厨房","chu2 fang2"]];
@@ -841,7 +876,8 @@ async function getListenStats() { return (await DB.get("kv", "listen")) || { ton
 async function bumpListen(fn) { const s = await getListenStats(); fn(s); await DB.put("kv", s, "listen"); }
 function nextListen() {
   const area = $("#hArea"); area.replaceChildren();
-  $("#hNote").textContent = T("Native recordings from audio-cmn (CC BY-SA).");
+  const hSrc = WORD_NATIVE ? T("Native recordings from audio-cmn (CC BY-SA).") : T(window.Mandapp && Mandapp.voice && Mandapp.voice.on() ? "Read by the Azure voice." : "Read by the device voice. Add an Azure key under 我 for a natural voice.");
+  $("#hNote").textContent = hSrc;
   if (hMode === "tones") {
     const lib = ITEMS.filter(i => MA.parsePinyin(i.pinyin).length === 2).map(i => [i.zh, i.pinyin]);
     const pool = TONE_WORDS.concat(lib); const [zh, py] = pool[Math.floor(Math.random() * pool.length)];
@@ -867,7 +903,7 @@ function nextListen() {
     const foc = window.Mandapp && Mandapp.l1 ? Mandapp.l1.focus() : []; const fp = PAIRS.filter(([c]) => foc.some(f => c.startsWith(f)));
     const src = fp.length && Math.random() < 0.6 ? fp : PAIRS;
     const [cat, opts] = src[Math.floor(Math.random() * src.length)];
-    if (fp.length) $("#hNote").textContent = T("Native recordings from audio-cmn (CC BY-SA).") + " " + T("More practice on contrasts that are hard for {l} speakers: {c}.", { l: T(Mandapp.l1.name()), c: foc.join(", ") });
+    if (fp.length) $("#hNote").textContent = hSrc + " " + T("More practice on contrasts that are hard for {l} speakers: {c}.", { l: T(Mandapp.l1.name()), c: foc.join(", ") });
     const target = opts[Math.floor(Math.random() * opts.length)];
     area.append(h("div", { class: "note" }, T("Contrast:") + " " + T(cat)), h("button", { class: "btn primary block", onclick: () => playSyl(target[1], target[0]) }, "▶ Listen"));
     const grid = h("div", { class: "pairs" }); let done = false;
@@ -937,6 +973,7 @@ async function hskIndex() { if (HSKIDX) return HSKIDX; try { HSKIDX = new Set(aw
 async function tonparData() { if (TP) return TP; TP = await (await fetch("audio/tonpar.json")).json(); return TP; }
 const triedNative = new Set();
 async function fetchNative(zh) {
+  if (!WORD_NATIVE) return null;
   const clean = zh.replace(/[，。！？、,.!? ]/g, "");
   const local = "audio/tonpar/" + encodeURIComponent(clean) + ".mp3";
   for (const url of [local, ACMN + encodeURIComponent(clean) + ".mp3"]) {
@@ -1004,7 +1041,7 @@ async function showPair(k) {
   }
 }
 const tpAudio = new Audio();
-function playTp(zh) { return new Promise(res => { tpAudio.src = "audio/tonpar/" + encodeURIComponent(zh) + ".mp3"; tpAudio.onended = res; tpAudio.onerror = () => { speak(zh).then(res); }; tpAudio.play().catch(() => speak(zh).then(res)); }); }
+function playTp(zh) { if (!WORD_NATIVE) return sayWord(zh, 0.85); return new Promise(res => { tpAudio.src = "audio/tonpar/" + encodeURIComponent(zh) + ".mp3"; tpAudio.onended = res; tpAudio.onerror = () => { speak(zh).then(res); }; tpAudio.play().catch(() => speak(zh).then(res)); }); }
 const ROUND = 10;   // words per listening round, so a round has a clear end
 async function pairQuiz(keys, only) {
   const tp = await tonparData(); const area = $("#tpArea"); area.replaceChildren();
@@ -1160,6 +1197,8 @@ async function voicesQuiz(only) {
   next();
 }
 $("#tpVoices").onclick = () => voicesQuiz();
+$("#tpVoices").hidden = !nativeOn();
+{ const n = $("#tpCredit"); if (n && !WORD_NATIVE) n.textContent = T("The words are read by the Azure voice, or the device voice without an Azure key. Pairs follow the written tone; 3+3 is pronounced 2+3."); }   // Many voices needs real recordings from many speakers
 
 /* ---------- Tatoeba ---------- */
 let TQ = null;
@@ -1204,14 +1243,15 @@ async function tqLive(q, list) {
     if (!n) list.append(h("div", { class: "note" }, "No more sentences with free audio were found."));
   } catch (e) { list.append(h("div", { class: "note" }, "Could not reach Tatoeba directly from the browser. The saved sentences still work.")); }
 }
+{ const card = $("#tqCard"); if (card) card.hidden = !nativeOn("tatoeba"); }   // the Tatoeba search adds sentences with their native audio
 $("#tqBtn").onclick = tqSearch; $("#tqQ").addEventListener("keydown", e => { if (e.key === "Enter") tqSearch(); });
 const isSentence = it => [...it.zh].filter(c => /[\u3400-\u9fff]/.test(c)).length > 4 || /[，。！？、,.!?]/.test(it.zh);
-function sentencesWith(q) { return nativeItems().filter(i => i.zh.includes(q) && i.zh !== q && isSentence(i)); }
+function sentencesWith(q) { return bankItems().filter(i => i.zh.includes(q) && i.zh !== q); }
 function sentRow(it) { return h("button", { class: "item", style: "text-align:left;width:100%", onclick: () => { selectItem(it.id); $("#sentHits").replaceChildren(); window.scrollTo({ top: 0, behavior: "smooth" }); } }, h("div", { style: "min-width:0;flex:1" }, h("div", null, rb(it.zh, it.pinyin)), it.sv ? h("div", { class: "note" }, it.sv) : null), h("span", { class: "chip" }, "Practice")); }
 function showSentHits(q) {
   const box = $("#sentHits"); box.replaceChildren(); if (!q) return;
   const hits = sentencesWith(q);
-  box.append(h("div", { class: "row", style: "justify-content:space-between" }, h("b", null, hits.length ? T.n("{n} sentence with {w}", "{n} sentences with {w}", hits.length, { w: q }) : T("No sentences with native audio contain {w}", { w: q })), h("button", { class: "chip", onclick: () => { box.replaceChildren(); $("#sentQ").value = ""; } }, "Close")));
+  box.append(h("div", { class: "row", style: "justify-content:space-between" }, h("b", null, hits.length ? T.n("{n} sentence with {w}", "{n} sentences with {w}", hits.length, { w: q }) : T("No sentences contain {w}", { w: q })), h("button", { class: "chip", onclick: () => { box.replaceChildren(); $("#sentQ").value = ""; } }, "Close")));
   hits.slice(0, 30).forEach(it => box.append(sentRow(it)));
 }
 $("#sentQ").addEventListener("input", () => { clearTimeout(window._sq); window._sq = setTimeout(() => showSentHits($("#sentQ").value.trim()), 250); });
@@ -1245,7 +1285,7 @@ $("#randSent").onclick = () => { const S = practiceItems().filter(isSentence); i
 async function renderRelated() {
   const box = $("#related"); box.replaceChildren(); if (!CUR || isSentence(CUR)) return;
   const hits = sentencesWith(CUR.zh).slice(0, 6); if (!hits.length) return;
-  box.append(h("details", { class: "card" }, h("summary", null, T.n("{n} sentence with {w}", "{n} sentences with {w}", hits.length, { w: CUR.zh }) + " (native)"), h("div", { class: "stack", style: "margin-top:8px" }, hits.map(sentRow))));
+  box.append(h("details", { class: "card" }, h("summary", null, T.n("{n} sentence with {w}", "{n} sentences with {w}", hits.length, { w: CUR.zh })), h("div", { class: "stack", style: "margin-top:8px" }, hits.map(sentRow))));
 }
 
 /* ---------- studio: steps, measurements per syllable, focus list ---------- */
@@ -1347,7 +1387,7 @@ async function startFocus(key) {
   await READY; const lv = window.Mandapp && Mandapp.level; const fits = lv ? zh => { try { return lv.fits(zh); } catch { return true; } } : null;
   let hits = PF.findSentences(sentencePool(), key, fits);
   if (hits.length < 4 && PF.broader(key)) { const seen = new Set(hits.map(x => x.item.id)); hits = hits.concat(PF.findSentences(sentencePool(), PF.broader(key), fits).filter(x => !seen.has(x.item.id))); }
-  hits = hits.slice(0, 8); if (!hits.length) { toast(T("No native sentences contain this yet")); return; }
+  hits = hits.slice(0, 8); if (!hits.length) { toast(T("No sentences contain this yet")); return; }
   FOCUS_MAP = {}; for (const x of hits) FOCUS_MAP[x.item.id] = x.ks;
   startList(hits.map(x => x.item.id), PF.label(key), null, key);
 }
@@ -1367,7 +1407,7 @@ async function renderFocus() {
     box.append(h("div", { class: "card focushero stack", style: "gap:6px" }, h("small", { class: "note" }, T("Next exercise · from your focus list")),
       h("div", { class: "frow" }, h("b", { class: "grow", style: "font-size:1.1rem", "data-noi18n": "" }, f.label), tag(f)),
       h("div", { class: "note" }, why(f)),
-      h("button", { type: "button", class: "btn primary block", onclick: () => startFocus(f.key) }, T.n("Start · {n} native sentence", "Start · {n} native sentences", Math.min(8, n)))));
+      h("button", { type: "button", class: "btn primary block", onclick: () => startFocus(f.key) }, T.n("Start · {n} sentence", "Start · {n} sentences", Math.min(8, n)))));
     if (list.length > 1) box.append(h("span", { class: "lbl" }, T("Focus list")));
     for (const g of list.slice(1)) box.append(h("div", { class: "card frow" }, h("div", { class: "grow" }, h("b", { "data-noi18n": "" }, g.label), h("div", { class: "note" }, why(g))), tag(g),
       h("button", { type: "button", class: "chip", onclick: () => startFocus(g.key) }, T("Practise")),
@@ -1390,7 +1430,7 @@ const PASS = { on: false, kind: "list", ids: [], done: [], title: "" };
 const curView = () => location.hash.slice(1).split("?")[0] || "skugga";
 const todayKey = () => { const d = new Date(); return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); };
 const endOfToday = () => { const d = new Date(); d.setHours(23, 59, 59, 999); return +d; };
-const sentencePool = () => nativeItems().filter(isSentence);
+const sentencePool = () => bankItems();
 function learningWords() {
   if (typeof STATE === "undefined") return [];
   return [...STATE.words.values()].filter(w => !w.suspended && w.card && (w.card.state === 1 || w.card.state === 3 || (w.card.state === 2 && (w.card.stability || 0) < 21))).map(w => w.hanzi).filter(Boolean);
@@ -1413,7 +1453,7 @@ async function startTopic(words, title) {
   await READY;
   const pool = sentencePool(); const scored = pool.map(i => [words.filter(w => w && i.zh.includes(w)).length, i]).filter(x => x[0] > 0).sort((a, b) => b[0] - a[0]);
   const ids = scored.slice(0, 15).map(x => x[1].id);
-  if (!ids.length) { toast(T("No native sentences contain these words yet")); return; }
+  if (!ids.length) { toast(T("No sentences contain these words yet")); return; }
   startList(ids, title || T("Topic"));
 }
 function renderDots() {
@@ -1441,7 +1481,7 @@ $("#navPrev").onclick = () => passStep(-1);
 $("#navNext").onclick = () => passStep(1);
 // Shadow start: two tabs. Pick one thing and practise it as long as you like; nothing is scheduled or graded.
 //   Saved = your own lists: recently practised, your texts (own, generated, scene dialogues), your phrases, topics, words
-//   Explore = anything: write or generate a text (Azure voice), or search and pick among the native recordings
+//   Explore = anything: write or generate a text (Azure voice), or search and pick in the sentence bank
 let SHTAB = "focus"; try { SHTAB = localStorage.getItem("shadow-tab2") || "focus"; } catch { }
 function renderStart() {
   if (!["focus", "mine", "free"].includes(SHTAB)) SHTAB = "focus";
@@ -1454,7 +1494,7 @@ function renderStart() {
 document.querySelectorAll("#shTabs .chip").forEach(b => b.onclick = () => { SHTAB = b.dataset.t; try { localStorage.setItem("shadow-tab2", SHTAB); } catch { } renderStart(); });
 async function startList(ids, title, first, focus) {
   await READY; ids = (ids || []).filter(id => ITEMS.some(i => i.id === id));
-  if (!ids.length) { toast(T("No native sentences contain these words yet")); return; }
+  if (!ids.length) { toast(T("No sentences contain these words yet")); return; }
   Object.assign(PASS, { on: true, kind: "list", ids: ids.slice(), done: [], title, focus: focus || null });
   location.hash = "ova"; await selectItem(first && ids.includes(first) ? first : ids[0]); renderDots(); prefetch(ids.slice(1).map(id => ITEMS.find(i => i.id === id)).filter(Boolean));
 }
@@ -1508,12 +1548,14 @@ function renderMine() {
 }
 function renderFree() {
   const box = $("#freeSearch"); if (!box) return;
-  const q = h("input", { type: "search", placeholder: T("Search the native recordings, e.g. 银行"), "aria-label": T("Search the native recordings"), style: "flex:1;min-width:0" });
+  const nat = nativeOn();
+  const q = h("input", { type: "search", placeholder: T(nat ? "Search the native recordings, e.g. 银行" : "Search the sentence bank, e.g. 银行"), "aria-label": T(nat ? "Search the native recordings" : "Search the sentence bank"), style: "flex:1;min-width:0" });
   const hits = h("div", { class: "stack", style: "gap:4px" });
-  const run = () => { const v = q.value.trim(); hits.replaceChildren(); if (!v) return; const r = nativeItems().filter(i => i.zh.includes(v) && isSentence(i)).slice(0, 20); if (!r.length) { hits.append(h("div", { class: "note" }, T("No native sentences contain this yet"))); return; } r.forEach(it => hits.append(h("button", { type: "button", class: "hrowbtn", style: "text-align:left", onclick: () => freeItem(it) }, h("span", { class: "zh" }, it.zh), it.sv ? h("small", null, " · " + it.sv) : null))); };
+  const run = () => { const v = q.value.trim(); hits.replaceChildren(); if (!v) return; const r = bankItems().filter(i => i.zh.includes(v)).slice(0, 20); if (!r.length) { hits.append(h("div", { class: "note" }, T("No sentences contain this yet"))); return; } r.forEach(it => hits.append(h("button", { type: "button", class: "hrowbtn", style: "text-align:left", onclick: () => freeItem(it) }, h("span", { class: "zh" }, it.zh), it.sv ? h("small", null, " · " + it.sv) : null))); };
   q.oninput = () => { clearTimeout(q._t); q._t = setTimeout(run, 200); };
-  const rnd = h("button", { class: "btn", type: "button", onclick: () => { const lv = window.Mandapp && Mandapp.level; const all = sentencePool(); const fit = lv ? all.filter(i => lv.fits(i.zh)) : []; const P = fit.length ? fit : all; freeItem(P[Math.floor(Math.random() * P.length)]); } }, "Random native");
-  box.replaceChildren(h("span", { class: "lbl" }, T("Native recordings ({n})", { n: sentencePool().length })), h("div", { class: "row" }, q, rnd), hits);
+  const rnd = h("button", { class: "btn", type: "button", onclick: () => { const lv = window.Mandapp && Mandapp.level; const all = sentencePool(); const fit = lv ? all.filter(i => lv.fits(i.zh)) : []; const P = fit.length ? fit : all; freeItem(P[Math.floor(Math.random() * P.length)]); } }, nat ? "Random native" : "Random sentence");
+  box.replaceChildren(h("span", { class: "lbl" }, T(nat ? "Native recordings ({n})" : "Sentence bank ({n})", { n: sentencePool().length })), h("div", { class: "row" }, q, rnd), hits,
+    nat ? null : h("div", { class: "note" }, T("Read by the Azure voice, or the device voice without an Azure key.")));
 }
 function renderTopicLists(lists) {
   let hist = []; try { hist = (STATE.profile.todayHistory || []).slice(0, 3); } catch { }
@@ -1576,8 +1618,10 @@ function textSets(n) {
 async function deleteSet(set) { for (const it of ITEMS.filter(i => i.set === set)) await DB.del("items", it.id); await loadItems(); renderItemSel(); }
 function startSet(set) { const g = textSets(99).find(x => x.set === set); if (!g) return; Object.assign(PASS, { on: true, kind: "text", ids: g.items.sort((a, b) => a.added - b.added).map(i => i.id), done: [], title: g.title }); location.hash = "ova"; selectItem(PASS.ids[0]).then(renderDots); prefetch(g.items.slice(1)); }
 window.SK = { show, countWith, topicCount, startTopic, startList, syncPron, importText: t => importText(t), ready: () => SK_READY, shadowTexts, textSets, startSet, deleteSet,
-  // for modules (e.g. the placement test): sentences with native audio, and their audio as a Blob
-  sentences: () => ITEMS.filter(isNative), whenReady: () => READY, audio: async it => { await ensureAudio(it); return it.audio || null; },
+  sayWord: (zh, rate) => playUrls(["audio/tonpar/" + encodeURIComponent(zh) + ".mp3"], zh), wordNative: () => WORD_NATIVE,
+  // for modules (e.g. the placement test, grammar): the sentence bank (native recordings when switched on, otherwise text items
+  // read by the Azure voice), and the audio as a Blob (null without native audio or an Azure key: then use the device voice)
+  sentences: () => ITEMS.filter(i => isNative(i) || SENT_SRC.has(i.source)), nativeOn: () => nativeOn(), whenReady: () => READY, audio: async it => { await ensureAudio(it); return it.audio || null; },
   results: () => results() };
 // A compact summary of how the learner did in the shadow part, for the teacher (get_results): weakest first.
 async function results() {
@@ -1602,7 +1646,7 @@ $("#fromBank").onclick = () => exportToStudio();
 /* ---------- LISTEN FIRST, READ LATER ---------- */
 // Listening comprehension. By default the sentences are generated for the learner's level (Mandapp.difficulty, area "listen":
 // Easy / Medium / Hard) from words they know and are learning, and read by Azure voices (alternating voices); without an
-// API key, or if chosen, native sentences from the sentence bank are used. The text is hidden while listening. You choose how much you caught,
+// API key, or if chosen, sentences from the sentence bank are used (native recordings when switched on, otherwise read by Azure). The text is hidden while listening. You choose how much you caught,
 // then characters, pinyin and translation are shown. The grade is scheduled with FSRS in a separate schedule (kv "lsrs").
 const lsEl = new Audio(); lsEl.preload = "auto"; let lsUrl = null;
 const LS_GRADES = [[1, "Nothing", "almost nothing"], [2, "Parts", "a few words"], [3, "Most", "the main point"], [4, "All", "every word"]];
@@ -1616,10 +1660,10 @@ const lsGen = () => LS.src === "gen" && hasClaude();
 const hanCount = s => [...s].filter(c => /[㐀-鿿]/.test(c)).length;
 const LS_SIZE = 10;
 async function lsSrs() { if (!LS.srs) LS.srs = (await DB.get("kv", "lsrs")) || {}; return LS.srs; }
-function lsPool() { const [a, b] = LS_LEN[LS.len]; return nativeItems().filter(i => { const n = hanCount(i.zh); return n >= a && n <= b; }); }
+function lsPool() { const [a, b] = LS_LEN[LS.len]; return bankItems().filter(i => { const n = hanCount(i.zh); return n >= a && n <= b; }); }
 const lsGenItems = () => ITEMS.filter(i => i.gen === "listen");
 async function lsBuild() {
-  const S = await lsSrs(); const end = endOfToday(); const all = nativeItems(); const pool = lsPool();
+  const S = await lsSrs(); const end = endOfToday(); const all = bankItems(); const pool = lsPool();
   const shuffled = a => a.map(x => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
   const due = all.filter(i => S[i.id] && S[i.id].due <= end).sort((a, b) => S[a.id].due - S[b.id].due).slice(0, Math.ceil(LS_SIZE / 2)).map(i => i.id);
   const lv = window.Mandapp && Mandapp.level; const unheard = pool.filter(i => !S[i.id] && !due.includes(i.id));
@@ -1685,7 +1729,7 @@ function lsDots() { return h("div", { class: "lsdots", "aria-label": T("{a} of {
 function lsIntro() {
   const area = $("#lsArea"); area.replaceChildren();
   const S = LS.srs || {}; const end = endOfToday(); const gen = lsGen();
-  const pool = gen ? lsGenItems() : nativeItems(); const due = pool.filter(i => S[i.id] && S[i.id].due <= end).length;
+  const pool = gen ? lsGenItems() : bankItems(); const due = pool.filter(i => S[i.id] && S[i.id].due <= end).length;
   const heard = pool.filter(i => S[i.id]).length; const V = window.Mandapp && Mandapp.voice;
   const setSrc = v => { LS.src = v; try { localStorage.setItem("ls-src", v); } catch { } lsIntro(); };
   area.append(h("div", { class: "card stack" },
@@ -1693,8 +1737,8 @@ function lsIntro() {
     h("div", { class: "note" }, "You hear a sentence without seeing the text. Listen as many times as you like, choose how much you caught, then see characters, pinyin and translation. Sentences you miss come back on the same review schedule as the word cards."),
     h("div", { class: "segctl two", role: "group", "aria-label": T("Sentences") },
       h("button", { type: "button", class: "chip" + (LS.src === "gen" ? " on" : ""), onclick: () => setSrc("gen") }, "Written for your level"),
-      h("button", { type: "button", class: "chip" + (LS.src === "native" ? " on" : ""), onclick: () => setSrc("native") }, "Native recordings")),
-    LS.src === "gen" && !hasClaude() ? h("div", { class: "banner" }, "Sentences for your level need an Anthropic API key (Settings, 我). Until then native recordings are used.") : null,
+      h("button", { type: "button", class: "chip" + (LS.src === "native" ? " on" : ""), onclick: () => setSrc("native") }, nativeOn() ? "Native recordings" : "Sentence bank")),
+    LS.src === "gen" && !hasClaude() ? h("div", { class: "banner" }, nativeOn() ? "Sentences for your level need an Anthropic API key (Settings, 我). Until then native recordings are used." : "Sentences for your level need an Anthropic API key (Settings, 我). Until then sentences from the sentence bank are used.") : null,
     gen && window.Mandapp && Mandapp.difficulty ? Mandapp.difficulty.picker("listen", () => lsIntro()) : null,
     gen ? h("div", { class: "note" }, V && V.on() ? T("Claude writes new sentences from words you know and are learning; Azure voices read them (several voices).") : T("Claude writes new sentences from words you know and are learning. Add an Azure key under 我 for natural voices; until then the device voice reads them.")) : null,
     h("div", { class: "lbl" }, "How you answer"),
@@ -1704,7 +1748,7 @@ function lsIntro() {
     LS.mode === "dict" ? h("div", { class: "note" }, "Type the sentence in characters or in pinyin with tone numbers (ni3 hao3). The app compares it syllable by syllable and shows tone errors, same-sound characters and missed words.") : null,
     h("div", { class: "lbl" }, "Sentence length"),
     h("div", { class: "lslen", role: "group", "aria-label": "Sentence length" }, Object.entries(LS_LEN).map(([k, v]) => h("button", { type: "button", class: "chip" + (LS.len === k ? " on" : ""), onclick: () => { LS.len = k; try { localStorage.setItem("ls-len", k); } catch { } lsIntro(); } }, gen ? (k === "mid" ? T("8–12 characters") : k === "long" ? T("14–28 characters") : T(v[2])) : v[2]))),
-    h("div", { class: "note" }, (gen ? "" : T("{n} sentences with native audio fit the length and voice filter", { n: lsPool().length }) + " · ") + (heard ? T("{n} heard so far", { n: heard }) : "") + (due ? " · " + T("{n} to review today", { n: due }) : "")),
+    h("div", { class: "note" }, (gen ? "" : (nativeOn() ? T("{n} sentences with native audio fit the length and voice filter", { n: lsPool().length }) : T("{n} sentences in the sentence bank fit the length", { n: lsPool().length })) + " · ") + (heard ? T("{n} heard so far", { n: heard }) : "") + (due ? " · " + T("{n} to review today", { n: due }) : "")),
     h("button", { class: "btn primary block", type: "button", id: "lsStartBtn", onclick: lsStart }, T("Start ({n} sentences)", { n: LS_SIZE })),
     h("div", { class: "note", id: "lsStartNote" }),
     hasClaude() ? null : h("div", { class: "note" }, "Without an API key, word glosses from the dictionary are shown but no translation of the whole sentence.")));
@@ -1857,7 +1901,7 @@ let READY_RES; const READY = new Promise(r => READY_RES = r);
   let last = null; try { last = localStorage.getItem("studio-cur"); } catch { }
   const lastIt = last && ITEMS.find(i => i.id === last && (i.audio || i.audioPath));
   await selectItem(lastIt ? lastIt.id : (practiceItems()[0] || ITEMS[0] || {}).id);
-  seedSentences().then(n => { READY_RES(); if (curView() === "skugga") renderStart(); if (n) { toast(T("{n} sentences with native audio added", { n })); if (!CUR || !(CUR.audio || CUR.audioPath)) { const P = practiceItems(); if (P[0]) selectItem(P[0].id); } else renderItemSel(); } fillNative(); });
+  seedSentences().then(n => { READY_RES(); if (curView() === "skugga") renderStart(); if (n) { toast(nativeOn() ? T("{n} sentences with native audio added", { n }) : T("{n} sentences added to the sentence bank", { n })); if (!CUR || !(CUR.audio || CUR.audioPath)) { const P = practiceItems(); if (P[0]) selectItem(P[0].id); } else renderItemSel(); } fillNative(); });
   try { const t = localStorage.getItem("mandapp-to-studio"); if (t) { localStorage.removeItem("mandapp-to-studio"); importText(t); } } catch { }
   HIST = (await DB.get("kv", "shhist")) || {};
   FOC = (await DB.get("kv", "pfocus")) || { obs: {}, marks: [], done: {} };

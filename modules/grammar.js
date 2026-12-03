@@ -1,9 +1,10 @@
 /* Grammar: patterns (语法点) learned in four steps, following the research summary in the project
    (explicit explanation first, then structured input, spaced retrieval and output with corrective feedback):
-   1 Understand  – a pattern card: formula, a short explanation by Claude, pitfalls, examples, native sentences with the pattern.
+   1 Understand  – a pattern card: formula, a short explanation by Claude, pitfalls, examples, sentences from the sentence bank with the pattern.
    2 Notice      – "Hear the grammar" (#grammar-hear): structured input. You hear a sentence without the text and answer a
                    question about its meaning that only the pattern can answer (who did what with 把/被, finished or not …).
-                   Without an API key: native recordings, "did you hear the pattern?".
+                   Without an API key: sentences from the sentence bank (native recordings when switched on,
+                   otherwise the Azure or device voice), "did you hear the pattern?".
    3 Retrieve    – "Build sentences" (#grammar-review): build a new sentence with the pattern from word tiles or say it from
                    the English, scheduled per pattern with FSRS; a new sentence every time so no single sentence is memorised.
    4 Use         – a short task (in the current scene if there is one), you write 2–3 sentences, Claude first gives a hint
@@ -324,7 +325,7 @@ Answer only with JSON: {"correct":true,"usedPattern":true,"hint":"","corrected":
     if (!r) rec(p.id);
     drawInfo();
     const nat = natives(p, 6);
-    const natBox = nat.length ? h("div", { class: "stack", style: "gap:4px" }, h("div", { class: "lbl" }, t("Native recordings with the pattern ({n})", { n: natives(p).length })),
+    const natBox = nat.length ? h("div", { class: "stack", style: "gap:4px" }, h("div", { class: "lbl" }, t("Sentences with the pattern ({n})", { n: natives(p).length })),
       ...nat.map(it => h("div", { class: "wrow" }, h("div", { style: "min-width:0" }, marked(it.zh, p, it.pinyin), it.sv ? h("small", { "data-noi18n": "" }, it.sv) : null),
         h("button", { class: "ib", type: "button", "aria-label": t("Read aloud"), onclick: () => playItem({ zh: it.zh, native: it }) }, "▶")))) : null;
     const understand = step("understand", 0, "Understand", [infoBox, natBox,
@@ -337,7 +338,7 @@ Answer only with JSON: {"correct":true,"usedPattern":true,"hint":"","corrected":
     const notice = step("notice", 1, "Notice", [
       h("div", { class: "note", style: "margin-top:6px" }, "Listen without the text and answer what the sentence means. Only the grammar gives the answer."),
       h("div", { class: "row", style: "flex-wrap:wrap;gap:8px" }, h("a", { class: "btn primary", href: "#grammar-hear?q=" + p.id, style: "text-decoration:none" }, "Hear the grammar"),
-        nN && sk && sk.startList ? h("button", { class: "btn", type: "button", onclick: () => sk.startList(natives(p, 15).map(i => i.id), p.name) }, t("Shadow {n} native sentences with it", { n: Math.min(15, nN) })) : null),
+        nN && sk && sk.startList ? h("button", { class: "btn", type: "button", onclick: () => sk.startList(natives(p, 15).map(i => i.id), p.name) }, t("Shadow {n} sentences with it", { n: Math.min(15, nN) })) : null),
       r && r.stats && r.stats.ht ? h("div", { class: "note" }, t("Heard so far: {a} of {b} right", { a: r.stats.hr, b: r.stats.ht })) : null]);
     // 3 retrieve
     const retrieve = step("retrieve", 2, "Retrieve", [
@@ -405,7 +406,7 @@ Answer only with JSON: {"correct":true,"usedPattern":true,"hint":"","corrected":
       for (const id of ids) { const r = rec(id); if ((r.hear || []).length < per) await genHear(P(id)); items.push(...r.hear.splice(0, per)); }
       await save(); return shuffle(items).slice(0, 8);
     }
-    // without a key: native recordings, "did you hear the pattern?"
+    // without a key: sentences from the sentence bank, "did you hear the pattern?"
     const sk = SKx(); if (sk && sk.whenReady) await sk.whenReady();
     const pool = sentencePool();
     for (const id of ids) {
@@ -422,7 +423,7 @@ Answer only with JSON: {"correct":true,"usedPattern":true,"hint":"","corrected":
     if (!ids.length) { el.replaceChildren(...top, h("div", { class: "card note" }, "Start a grammar pattern first."), h("a", { class: "btn", href: "#grammar" }, "Choose patterns")); return; }
     if (HS.key !== key || !HS.items.length) {
       Object.assign(HS, { items: [], i: 0, right: 0, done: false, key });
-      el.replaceChildren(...top, h("div", { class: "card stack" }, h("b", null, t("Hear the grammar: {p}", { p: ids.map(id => P(id).name).join(" · ") })), h("div", { class: "thinking" }, c.hasClaude() ? "Claude is writing sentences…" : "Picking native recordings…")));
+      el.replaceChildren(...top, h("div", { class: "card stack" }, h("b", null, t("Hear the grammar: {p}", { p: ids.map(id => P(id).name).join(" · ") })), h("div", { class: "thinking" }, c.hasClaude() ? "Claude is writing sentences…" : "Picking sentences…")));
       try { HS.items = await buildHear(ids); } catch (e) { el.replaceChildren(...top, h("div", { class: "card note" }, c.sampleMsg(e))); HS.key = ""; return; }
       if (!HS.items.length) { el.replaceChildren(...top, h("div", { class: "card note" }, "No sentences were found for this pattern.")); HS.key = ""; return; }
     }
@@ -465,7 +466,7 @@ Answer only with JSON: {"correct":true,"usedPattern":true,"hint":"","corrected":
     const r = rec(p.id);
     if (!(r.build || []).length && ctx.hasClaude()) await genBuild(p);
     let it = (r.build || []).shift();
-    if (!it) {   // without a key: a native sentence with the pattern, as tiles, with its recording as the prompt
+    if (!it) {   // without a key: a sentence-bank sentence with the pattern, as tiles, read aloud as the prompt
       const seen = new Set(r.seen || []); const cand = shuffle(natives(p).filter(i => han(i.zh) <= 18));
       const n = cand.find(i => !seen.has(i.zh)) || cand[0]; if (!n) return null;
       it = { pid: p.id, zh: n.zh, en: n.sv || "", tokens: tilesOf(n.zh), native: n };
@@ -577,8 +578,8 @@ Answer only with JSON: {"correct":true,"usedPattern":true,"hint":"","corrected":
         { en: "Feedback that lets learners correct themselves (prompts) worked better than only hearing the right form (recasts).", zh: "让学习者自己改正的反馈（提示）比只听到正确形式（重述）更有效。", cite: "Lyster, R., & Saito, K. (2010). Oral feedback in classroom SLA: A meta-analysis. Studies in Second Language Acquisition, 32(2), 265–302." }]
     }, ["grammar", "grammar-p"]);
     Mandapp.info.add("grammar-hear", {
-      en: { title: "Hear the grammar", what: "You hear a sentence without the text and answer a question about what it means. The question can only be answered by processing the grammar: who did what with 把 or 被, whether something is finished, which one is bigger.", how: ["Listen; tap 🔊 to hear it again.", "Pick the meaning.", "Read the sentence and the short reason, then go on."], why: "This is structured input from processing instruction: learners tend to skip grammar and guess from the words, so the task forces the form to carry the meaning. Without an API key you get native recordings and only answer whether the pattern was there." },
-      zh: { title: "听语法", what: "你先不看文字听一句话，然后回答它的意思。只有理解语法才能答对：用「把」还是「被」、动作完成了没有、哪个更大。", how: ["听；点 🔊 再听一遍。", "选出意思。", "看句子和简短说明，再继续。"], why: "这是「输入加工教学」中的结构化输入：学习者常常跳过语法、只靠词语猜意思，这个练习让语法形式承担意思。没有 API 密钥时用母语录音，只判断有没有这个语法点。" },
+      en: { title: "Hear the grammar", what: "You hear a sentence without the text and answer a question about what it means. The question can only be answered by processing the grammar: who did what with 把 or 被, whether something is finished, which one is bigger.", how: ["Listen; tap 🔊 to hear it again.", "Pick the meaning.", "Read the sentence and the short reason, then go on."], why: "This is structured input from processing instruction: learners tend to skip grammar and guess from the words, so the task forces the form to carry the meaning. Without an API key you get sentences from the sentence bank and only answer whether the pattern was there." },
+      zh: { title: "听语法", what: "你先不看文字听一句话，然后回答它的意思。只有理解语法才能答对：用「把」还是「被」、动作完成了没有、哪个更大。", how: ["听；点 🔊 再听一遍。", "选出意思。", "看句子和简短说明，再继续。"], why: "这是「输入加工教学」中的结构化输入：学习者常常跳过语法、只靠词语猜意思，这个练习让语法形式承担意思。没有 API 密钥时用句子库里的句子，只判断有没有这个语法点。" },
       refs: [
         { en: "Learners taught with structured input understood and produced the form better than those taught with traditional output drills.", zh: "接受结构化输入教学的学习者，在理解和产出上都比传统操练组好。", cite: "VanPatten, B., & Cadierno, T. (1993). Explicit instruction and input processing. Studies in Second Language Acquisition, 15(2), 225–243." },
         { en: "Comprehension-based instruction led in the short term; production-based caught up later, so both are used here.", zh: "以理解为主的教学短期领先，以产出为主的之后赶上，所以这里两者都用。", cite: "Shintani, N., Li, S., & Ellis, R. (2013). Comprehension-based versus production-based grammar instruction: A meta-analysis of comparative studies. Language Learning, 63(2), 296–329." }]
@@ -622,15 +623,15 @@ Answer only with JSON: {"correct":true,"usedPattern":true,"hint":"","corrected":
     "This week": "本周", "Start a pattern below.": "在下面选一个语法点开始。", "Search patterns, e.g. 把 or comparison": "搜索语法点，例如：把、比较", "{a} of {b} learning": "{b} 个中学习 {a} 个",
     "Levels follow the HSK grading; the list is a curated core, not the complete official one. Tap a pattern to open it.": "等级按 HSK 划分；这是精选的核心语法点，不是完整的官方大纲。点语法点打开。",
     "This pattern was not found.": "找不到这个语法点。", "Understand": "理解", "Notice": "注意", "Retrieve": "提取", "Use": "使用", "Watch out": "注意", "Examples": "例句", "↻ Explain again": "↻ 重新解释",
-    "Claude is explaining the pattern…": "Claude 正在解释这个语法点…", "Native recordings with the pattern ({n})": "含这个语法点的母语录音（{n}）", "Start learning this pattern": "开始学这个语法点",
+    "Claude is explaining the pattern…": "Claude 正在解释这个语法点…", "Sentences with the pattern ({n})": "含这个语法点的句子（{n}）", "Start learning this pattern": "开始学这个语法点",
     "You are learning this pattern. Next sentence building: {t}": "你在学这个语法点。下次组句：{t}", "now": "现在", "in {t}": "{t}后", "Learning {p}": "开始学「{p}」",
-    "Listen without the text and answer what the sentence means. Only the grammar gives the answer.": "不看文字听句子，回答它的意思。只有语法能给出答案。", "Shadow {n} native sentences with it": "跟读 {n} 个含它的母语句子",
+    "Listen without the text and answer what the sentence means. Only the grammar gives the answer.": "不看文字听句子，回答它的意思。只有语法能给出答案。", "Shadow {n} sentences with it": "跟读 {n} 个含它的句子",
     "Heard so far: {a} of {b} right": "听力：{b} 题答对 {a} 题", "Build new sentences with the pattern from memory. A new sentence each time, spaced out with FSRS.": "凭记忆用这个语法点组新句子。每次都是新句子，用 FSRS 间隔安排。", "Built so far: {a} of {b} right": "组句：{b} 句对了 {a} 句",
     "Write 2–3 sentences in Chinese (or use the keyboard's microphone)": "用中文写两三句话（也可以用键盘的语音输入）", "Claude is writing a task…": "Claude 正在出题…", "Write something in Chinese first.": "请先用中文写点什么。", "Claude is reading your answer…": "Claude 正在看你的回答…",
     "Claude gives you a small situation, you answer with a few sentences. If something is wrong you first get a hint, so you can fix it yourself.": "Claude 给你一个小情境，你用几句话回答。有错时先给提示，让你自己改。",
     "Correct, and the pattern is used well.": "对了，语法点也用得好。", "Correct, but the pattern is missing.": "句子对了，但没用上这个语法点。", "Not quite yet.": "还不太对。", "Corrected": "改正后", "Give me a task": "给我一个任务", "Check": "检查", "Check again": "再检查", "Show the answer": "看答案", "New task": "换一个任务",
     "Your recent mistakes ({n})": "最近的错误（{n}）", "Stop learning this pattern": "停止学这个语法点", "Start a grammar pattern first.": "请先开始一个语法点。", "Choose patterns": "选择语法点", "Hear the grammar: {p}": "听语法：{p}",
-    "Claude is writing sentences…": "Claude 正在写句子…", "Picking native recordings…": "正在挑选母语录音…", "No sentences were found for this pattern.": "没有找到这个语法点的句子。", "Did you hear {p}?": "你听到「{p}」了吗？", "Yes": "有", "No": "没有",
+    "Claude is writing sentences…": "Claude 正在写句子…", "Picking sentences…": "正在挑选句子…", "No sentences were found for this pattern.": "没有找到这个语法点的句子。", "Did you hear {p}?": "你听到「{p}」了吗？", "Yes": "有", "No": "没有",
     "{a} of {b} right": "{b} 题答对 {a} 题", "Wrong answers are normal at first: the point is to make the form carry the meaning.": "开始答错很正常：目的是让语法形式承担意思。", "New sentences": "新句子", "Sentence {a} of {b}": "第 {a}/{b} 句", "{n} right": "答对 {n}",
     "Listen again": "再听一遍", "Listen. The text comes after you answer.": "听。回答后再看文字。", "Next": "下一个", "Done": "完成", "Nothing to build right now": "现在没有要组的句子", "Next pattern in {t}.": "下一个语法点在 {t} 后。", "Start a pattern first.": "请先开始一个语法点。", "Practise anyway:": "照样练习：",
     "Done for now!": "暂时完成了！", "{a} of {b} built right": "{b} 句组对 {a} 句", "Five more": "再来五句", "Getting a sentence…": "正在准备句子…", "Tap the tiles in order": "按顺序点词块", "Right!": "对了！", "Not quite. The sentence:": "不太对。正确的句子：",
