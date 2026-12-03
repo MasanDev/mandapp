@@ -1662,32 +1662,58 @@ const LS_SIZE = 10;
 async function lsSrs() { if (!LS.srs) LS.srs = (await DB.get("kv", "lsrs")) || {}; return LS.srs; }
 function lsPool() { const [a, b] = LS_LEN[LS.len]; return bankItems().filter(i => { const n = hanCount(i.zh); return n >= a && n <= b; }); }
 const lsGenItems = () => ITEMS.filter(i => i.gen === "listen");
+// Every sentence must have more than 90 % known words (Mandapp.coverage.FLOOR), and the new ones together aim at the
+// Listen difficulty's share (98 / 95 / 90 %, Mandapp.coverage.listenTarget). Without the coverage module nothing is filtered.
+const lsCov = () => window.Mandapp && Mandapp.coverage && Mandapp.coverage.pickSession ? Mandapp.coverage : null;
+const lsOk = it => { const C = lsCov(); return !C || C.listenOk(it.zh); };
+async function lsDict() { if (typeof loadDict === "function" && !(typeof DICT !== "undefined" && DICT.ready)) { try { await loadDict(); } catch { } } }
 async function lsBuild() {
-  const S = await lsSrs(); const end = endOfToday(); const all = bankItems(); const pool = lsPool();
+  await lsDict();
+  const S = await lsSrs(); const end = endOfToday(); const all = bankItems(); const pool = lsPool(); const C = lsCov();
   const shuffled = a => a.map(x => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
-  const due = all.filter(i => S[i.id] && S[i.id].due <= end).sort((a, b) => S[a.id].due - S[b.id].due).slice(0, Math.ceil(LS_SIZE / 2)).map(i => i.id);
+  const due = all.filter(i => S[i.id] && S[i.id].due <= end && lsOk(i)).sort((a, b) => S[a.id].due - S[b.id].due).slice(0, Math.ceil(LS_SIZE / 2)).map(i => i.id);
   const lv = window.Mandapp && Mandapp.level; const unheard = pool.filter(i => !S[i.id] && !due.includes(i.id));
-  const fresh = [...new Set(shuffled(lv ? unheard.filter(i => lv.fits(i.zh)) : []).concat(shuffled(unheard)))].slice(0, LS_SIZE - due.length).map(i => i.id);
-  const rest = shuffled(pool.filter(i => !due.includes(i.id) && !fresh.includes(i.id))).slice(0, LS_SIZE - due.length - fresh.length).map(i => i.id);
-  return due.concat(shuffled(fresh.concat(rest)));
+  const order = [...new Set(shuffled(lv ? unheard.filter(i => lv.fits(i.zh)) : []).concat(shuffled(unheard)))];
+  const fresh = (C ? C.pickSession(order, LS_SIZE - due.length) : order.slice(0, LS_SIZE - due.length)).map(i => i.id);
+  const restPool = shuffled(pool.filter(i => !due.includes(i.id) && !fresh.includes(i.id)));
+  const rest = (C ? C.pickSession(restPool, LS_SIZE - due.length - fresh.length) : restPool.slice(0, LS_SIZE - due.length - fresh.length)).map(i => i.id);
+  // too few at the chosen length among sentences with enough known words: take other lengths too (new ones first)
+  let other = [];
+  const left = LS_SIZE - due.length - fresh.length - rest.length;
+  if (left > 0 && C) { const taken = new Set(due.concat(fresh, rest)); const o = all.filter(i => !taken.has(i.id)); other = C.pickSession(shuffled(o.filter(i => !S[i.id])).concat(shuffled(o.filter(i => S[i.id]))), left).map(i => i.id); }
+  return due.concat(shuffled(fresh.concat(rest, other)));
 }
 // generated sentences: those due again first, the rest written now by Claude for the learner's level
 async function lsBuildGen() {
   const S = await lsSrs(); const end = endOfToday();
-  const due = lsGenItems().filter(i => S[i.id] && S[i.id].due <= end).sort((a, b) => S[a.id].due - S[b.id].due).slice(0, Math.ceil(LS_SIZE / 2)).map(i => i.id);
+  const due = lsGenItems().filter(i => S[i.id] && S[i.id].due <= end && lsOk(i)).sort((a, b) => S[a.id].due - S[b.id].due).slice(0, Math.ceil(LS_SIZE / 2)).map(i => i.id);
   const n = LS_SIZE - due.length; if (!n) return due;
+  await lsDict(); const C = lsCov(); const target = C ? C.listenTarget() : 0.95;
   const [a, b] = LS.len === "mid" ? [8, 12] : LS.len === "long" ? [14, 28] : [8, 28];
   let known = [], learning = [];
   try { known = typeof knownSample === "function" ? knownSample(150) : []; learning = learningWords().slice(0, 15); } catch { }
   const recent = lsGenItems().slice(-40).map(i => i.zh);
   const L = window.Mandapp && Mandapp.difficulty;
-  const j = await claudeJson(
-`Write ${n} separate sentences in Simplified Chinese for a listening exercise: the learner hears each one read aloud by a natural voice without seeing the text, then reads it. ${typeof profileSummary === "function" ? profileSummary() : ""}.
+  let kBand = 0; try { kBand = Mandapp.level.get().band - 2; } catch { }
+  const ask = (m, extra) => claudeJson(
+`Write ${m} separate sentences in Simplified Chinese for a listening exercise: the learner hears each one read aloud by a natural voice without seeing the text, then reads it. ${typeof profileSummary === "function" ? profileSummary() : ""}.
 ${L ? L.prompt("listen") : ""}
-Each sentence ${a}–${b} characters and understandable on its own. Make them sound like things people really hear in China: small talk, someone explaining or complaining about something, a voice message, an announcement in a shop or on the metro, a short piece of news, a line from a story. Vary the situations and mix statements and questions. Not textbook sentences.${window.Mandapp && Mandapp.grammar ? Mandapp.grammar.promptLine() : ""}${known.length ? " Use mostly words the learner knows, for example: " + known.join("、") + "." : ""}${learning.length ? " Weave in some words the learner is learning: " + learning.join("、") + "." : ""}${recent.length ? " Do not repeat any of these: " + recent.join(" / ") + "." : ""}
-Answer only with JSON: {"items":[{"zh":"...","pinyin":"pinyin with tone numbers, one syllable per character, e.g. ni3 hao3","sv":"natural English translation","kind":"chat, announcement, news, story or message"}]}`, { modelTier: "default" });
-  const rows = (j && Array.isArray(j.items) ? j.items : []).filter(x => x && x.zh).slice(0, n);
+Each sentence ${a}–${b} characters and understandable on its own. Make them sound like things people really hear in China: small talk, someone explaining or complaining about something, a voice message, an announcement in a shop or on the metro, a short piece of news, a line from a story. Vary the situations and mix statements and questions. Not textbook sentences.${window.Mandapp && Mandapp.grammar ? Mandapp.grammar.promptLine() : ""}${known.length ? " Use mostly words the learner knows, for example: " + known.join("、") + "." : ""}${kBand >= 1 ? ` Words from HSK 1${kBand > 1 ? "–" + kBand : ""} also count as known.` : ""}${learning.length ? " Weave in some words the learner is learning: " + learning.join("、") + "." : ""}${recent.length ? " Do not repeat any of these: " + recent.join(" / ") + "." : ""}
+Known words matter more than anything else here: in every sentence more than 90 % of the words must be ones the learner knows, and across all the sentences about ${Math.round(target * 100)} % (so most sentences have no new word and some have exactly one, which the context makes clear). Never two new words in one short sentence.${extra || ""}
+Answer only with JSON: {"items":[{"zh":"...","pinyin":"pinyin with tone numbers, one syllable per character, e.g. ni3 hao3","sv":"natural English translation","kind":"chat, announcement, news, story or message"}]}`, { modelTier: "default" }).then(j => (j && Array.isArray(j.items) ? j.items : []).filter(x => x && x.zh));
+  // ask for a few extra, measure each sentence against what the learner knows, and rewrite the ones over the limit once
+  let rows = await ask(n + 3);
   if (!rows.length) throw { code: "invalid_json" };
+  if (C) {
+    const bad = rows.filter(x => !C.listenOk(String(x.zh)));
+    if (bad.length && rows.length - bad.length < n) {
+      const unk = [...new Set(bad.flatMap(x => C.of(String(x.zh)).unknown))];
+      try { rows = rows.filter(x => C.listenOk(String(x.zh))).concat(await ask(bad.length, " A first attempt used too many words the learner does not know." + C.avoidLine(unk))); } catch { }
+    }
+    const picked = C.pickSession(rows, n, target, x => String(x.zh));
+    if (!picked.length) throw { code: "coverage", message: T("Claude's sentences had too many words you don't know. Try again, or choose Easy.") };
+    LS.share = picked.share; rows = picked;
+  } else rows = rows.slice(0, n);
   const V = window.Mandapp && Mandapp.voice; const off = lsGenItems().length;
   const lines = rows.map((x, k) => /news|announce/i.test(String(x.kind || "")) && V ? { zh: String(x.zh), pinyin: String(x.pinyin || ""), sv: String(x.sv || ""), role: "news" } : { zh: String(x.zh), pinyin: String(x.pinyin || ""), sv: String(x.sv || ""), voice: V ? V.varied(off + k) : "", style: "" });
   const items = await makeTextItems(lines, { source: "gen", gen: "listen", set: "listen-" + todayKey(), title: T("Listen first") });
@@ -1729,7 +1755,7 @@ function lsDots() { return h("div", { class: "lsdots", "aria-label": T("{a} of {
 function lsIntro() {
   const area = $("#lsArea"); area.replaceChildren();
   const S = LS.srs || {}; const end = endOfToday(); const gen = lsGen();
-  const pool = gen ? lsGenItems() : bankItems(); const due = pool.filter(i => S[i.id] && S[i.id].due <= end).length;
+  const pool = gen ? lsGenItems() : bankItems(); const due = pool.filter(i => S[i.id] && S[i.id].due <= end && lsOk(i)).length;
   const heard = pool.filter(i => S[i.id]).length; const V = window.Mandapp && Mandapp.voice;
   const setSrc = v => { LS.src = v; try { localStorage.setItem("ls-src", v); } catch { } lsIntro(); };
   area.append(h("div", { class: "card stack" },
@@ -1739,7 +1765,8 @@ function lsIntro() {
       h("button", { type: "button", class: "chip" + (LS.src === "gen" ? " on" : ""), onclick: () => setSrc("gen") }, "Written for your level"),
       h("button", { type: "button", class: "chip" + (LS.src === "native" ? " on" : ""), onclick: () => setSrc("native") }, nativeOn() ? "Native recordings" : "Sentence bank")),
     LS.src === "gen" && !hasClaude() ? h("div", { class: "banner" }, nativeOn() ? "Sentences for your level need an Anthropic API key (Settings, 我). Until then native recordings are used." : "Sentences for your level need an Anthropic API key (Settings, 我). Until then sentences from the sentence bank are used.") : null,
-    gen && window.Mandapp && Mandapp.difficulty ? Mandapp.difficulty.picker("listen", () => lsIntro()) : null,
+    window.Mandapp && Mandapp.difficulty ? Mandapp.difficulty.picker("listen", () => lsIntro()) : null,
+    lsCov() ? h("div", { class: "note" }, T("Every sentence has more than 90 % words you know; all together about {p} % (Easy 98, Medium 95, Hard 90).", { p: Math.round(lsCov().listenTarget() * 100) })) : null,
     gen ? h("div", { class: "note" }, V && V.on() ? T("Claude writes new sentences from words you know and are learning; Azure voices read them (several voices).") : T("Claude writes new sentences from words you know and are learning. Add an Azure key under 我 for natural voices; until then the device voice reads them.")) : null,
     h("div", { class: "lbl" }, "How you answer"),
     h("div", { class: "segctl two", role: "group", "aria-label": T("How you answer") },
@@ -1748,7 +1775,7 @@ function lsIntro() {
     LS.mode === "dict" ? h("div", { class: "note" }, "Type the sentence in characters or in pinyin with tone numbers (ni3 hao3). The app compares it syllable by syllable and shows tone errors, same-sound characters and missed words.") : null,
     h("div", { class: "lbl" }, "Sentence length"),
     h("div", { class: "lslen", role: "group", "aria-label": "Sentence length" }, Object.entries(LS_LEN).map(([k, v]) => h("button", { type: "button", class: "chip" + (LS.len === k ? " on" : ""), onclick: () => { LS.len = k; try { localStorage.setItem("ls-len", k); } catch { } lsIntro(); } }, gen ? (k === "mid" ? T("8–12 characters") : k === "long" ? T("14–28 characters") : T(v[2])) : v[2]))),
-    h("div", { class: "note" }, (gen ? "" : (nativeOn() ? T("{n} sentences with native audio fit the length and voice filter", { n: lsPool().length }) : T("{n} sentences in the sentence bank fit the length", { n: lsPool().length })) + " · ") + (heard ? T("{n} heard so far", { n: heard }) : "") + (due ? " · " + T("{n} to review today", { n: due }) : "")),
+    h("div", { class: "note" }, (gen ? "" : (nativeOn() ? T("{n} sentences with native audio fit the length and voice filter", { n: lsPool().length }) : T("{n} sentences in the sentence bank fit the length and your words", { n: lsPool().filter(lsOk).length })) + " · ") + (heard ? T("{n} heard so far", { n: heard }) : "") + (due ? " · " + T("{n} to review today", { n: due }) : "")),
     h("button", { class: "btn primary block", type: "button", id: "lsStartBtn", onclick: lsStart }, T("Start ({n} sentences)", { n: LS_SIZE })),
     h("div", { class: "note", id: "lsStartNote" }),
     hasClaude() ? null : h("div", { class: "note" }, "Without an API key, word glosses from the dictionary are shown but no translation of the whole sentence.")));
@@ -1758,10 +1785,10 @@ async function lsStart() {
   let ids;
   if (lsGen()) {
     const b = $("#lsStartBtn"), note = $("#lsStartNote"); LS.busy = true; if (b) b.disabled = true; if (note) note.textContent = T("Claude is writing sentences for your level…");
-    try { ids = await lsBuildGen(); } catch (e) { LS.busy = false; if (b) b.disabled = false; if (note) note.textContent = typeof sampleMsg === "function" ? sampleMsg(e) : T("Something went wrong"); return; }
+    try { ids = await lsBuildGen(); } catch (e) { LS.busy = false; if (b) b.disabled = false; if (note) note.textContent = e && e.code === "coverage" ? e.message : typeof sampleMsg === "function" ? sampleMsg(e) : T("Something went wrong"); return; }
     LS.busy = false; if (curView() !== "lyssna") return;
   } else ids = await lsBuild();
-  if (!ids.length) { toast(T("No sentences fit the voice filter and length")); return; }
+  if (!ids.length) { toast(lsCov() ? T("No sentence in the sentence bank has more than 90 % words you know yet. Add words in Words, or use sentences written for your level.") : T("No sentences fit the voice filter and length")); return; }
   Object.assign(LS, { ids, i: 0, grades: {}, dict: {}, started: true, trErr: null });
   lsTranslate(ids); lsShowItem();
 }
@@ -1829,7 +1856,7 @@ async function lsReveal() {
     h("div", { class: "row", style: "justify-content:center" },
       h("button", { class: "chip", type: "button", id: "lsPlayBtn2", onclick: lsPlay }, "▶ Listen again"),
       h("button", { class: "chip", type: "button", onclick: () => lsToShadow([it.id], T("From Listen")) }, "说 Shadow it")),
-    window.Mandapp && Mandapp.coverage && (Mandapp.coverage.of(it.zh).ready) ? Mandapp.coverage.block(it.zh, 0.95) : null,
+    window.Mandapp && Mandapp.coverage && (Mandapp.coverage.of(it.zh).ready) ? Mandapp.coverage.block(it.zh, Mandapp.coverage.listenTarget ? Mandapp.coverage.listenTarget() : 0.95) : null,
     h("div", { class: "note" }, isTts(it) ? (it.audio && it.ttsVoice && window.Mandapp && Mandapp.voice ? T("Azure voice: {v}", { v: Mandapp.voice.name(it.ttsVoice) }) : T("Device voice")) : (it.voice ? vLabel(it.voice) : ""), it.credit && !it.voice && !isTts(it) ? it.credit : "")), gloss);
   if (LS.dict[it.id]) { $("#lsQ").textContent = T("Suggested from your dictation. Change it if it feels wrong."); card.after(lsDictResult(LS.dict[it.id])); }
   $("#lsReveal").replaceChildren(h("button", { class: "btn primary block", type: "button", onclick: lsNext }, LS.i + 1 < LS.ids.length ? T("Next ›") : T("Done")));

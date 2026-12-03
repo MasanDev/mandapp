@@ -88,6 +88,8 @@ body.infoopen{overflow:hidden}
     sakai18: "Sakai, M., & Moorman, C. (2018). Can perception training improve the production of second language phonemes? A meta-analytic review of 25 years of perception training research. Applied Psycholinguistics, 39(1), 187–224.",
     montero13: "Montero Perez, M., Van Den Noortgate, W., & Desmet, P. (2013). Captioned video for L2 listening and vocabulary learning: A meta-analysis. System, 41(3), 720–739.",
     winke10: "Winke, P., Gass, S., & Sydorenko, T. (2010). The effects of captioning videos used for foreign language listening activities. Language Learning & Technology, 14(1), 65–86.",
+    bonk: "Bonk, W. J. (2000). Second language lexical knowledge and listening comprehension. International Journal of Listening, 14(1), 14–31.",
+    staehr: "Stæhr, L. S. (2009). Vocabulary knowledge and advanced listening comprehension in English as a foreign language. Studies in Second Language Acquisition, 31(4), 577–607.",
     vanzeeland: "van Zeeland, H., & Schmitt, N. (2013). Lexical coverage in L1 and L2 listening comprehension: The same or different from reading comprehension? Applied Linguistics, 34(4), 457–479.",
     kimwebb22: "Kim, S. K., & Webb, S. (2022). The effects of spaced practice on second language learning: A meta-analysis. Language Learning, 72(1), 269–319.",
     cepeda08: "Cepeda, N. J., Vul, E., Rohrer, D., Wixted, J. T., & Pashler, H. (2008). Spacing effects in learning: A temporal ridgeline of optimal retention. Psychological Science, 19(11), 1095–1102.",
@@ -180,13 +182,13 @@ body.infoopen{overflow:hidden}
       title: "Listen first, read later",
       what: "You hear a sentence without seeing the text. You decide how much you understood, and only then see the characters, pinyin and translation. Sentences you missed come back on a spaced schedule, and the hard ones can be sent to shadowing.",
       how: ["Listen as many times as you want. Try to catch words, then the meaning of the whole sentence.", "Before you reveal the text, guess what it said, even if only parts.", "Reveal and check: which words did you miss, and why? An unknown word, or a known word you did not recognise in speech?", "Rate honestly (Nothing / Parts / Most / All). Play it once more while reading, then once more without the text.", "Shadow the hard ones so the sounds stick.", "Or choose “Type what I hear (dictation)”: type the sentence in characters or pinyin with tone numbers. The app compares it syllable by syllable (right, wrong tone, same sound but another character, missed) and suggests the grade."],
-      why: "When the text is always there, your eyes do the work and your ears never learn to cope alone. Listening first forces you to decode real speech; checking afterwards shows exactly where it broke down. Hearing it again while reading helps you split the sound stream into words, which is often the real problem for learners. Research on captions points the same way: text after listening helps, and for Chinese it helped learners in particular. For a sentence to be understandable by ear, about 95 % of its words should be known; the box under each revealed sentence shows that share."
+      why: "When the text is always there, your eyes do the work and your ears never learn to cope alone. Listening first forces you to decode real speech; checking afterwards shows exactly where it broke down. Hearing it again while reading helps you split the sound stream into words, which is often the real problem for learners. Research on captions points the same way: text after listening helps, and for Chinese it helped learners in particular. How many words you already know decides how much you can follow by ear: research on listening puts the floor at about 90 % known words, adequate understanding at about 95 % and close to full understanding at about 98 %. So every sentence you get here has more than 90 % words you know, and the sentences of a session together aim at 98 % (Easy), 95 % (Medium, the default) or 90 % (Hard). A sentence with one new word in a familiar frame is where new words can be picked up from context. Known words are your reviewed or marked word-bank words plus the HSK levels your placement test says you master; the box under each revealed sentence shows the share and lists the rest."
     },
     zh: {
       title: "先听后读",
       what: "先听一句话，看不到文字。你判断自己听懂了多少，然后才看到汉字、拼音和翻译。没听懂的句子会按间隔复习的时间表再出现，难的可以送去跟读。",
       how: ["想听几遍就听几遍。先抓词，再抓整句的意思。", "看文字之前，先猜一猜说了什么，哪怕只是一部分。", "显示文字并核对：漏了哪些词？为什么？是生词，还是认识但在口语里没听出来？", "诚实地打分（没听懂 / 部分 / 大部分 / 全部）。边看边再听一遍，然后不看文字再听一遍。", "把难的句子拿去跟读，让这些音记得更牢。", "也可以选“听写”：用汉字或带声调数字的拼音写下这句话。应用会逐个音节比较（正确、声调错、同音别字、漏掉），并建议打分。"],
-      why: "如果文字一直都在，眼睛就替耳朵做了事，耳朵永远学不会独立应对。先听迫使你去解码真实的语音；之后核对能准确看到哪里卡住了。边读边再听能帮你把连续的语音切分成词，而这往往才是学习者真正的难点。关于字幕的研究也指向同一方向：先听后看文字有帮助，对学中文的人尤其有用。一句话要靠耳朵听懂，大约需要认识其中 95% 的词；揭示句子后下面的框会显示这个比例。"
+      why: "如果文字一直都在，眼睛就替耳朵做了事，耳朵永远学不会独立应对。先听迫使你去解码真实的语音；之后核对能准确看到哪里卡住了。边读边再听能帮你把连续的语音切分成词，而这往往才是学习者真正的难点。关于字幕的研究也指向同一方向：先听后看文字有帮助，对学中文的人尤其有用。已经认识多少词，决定了你靠耳朵能听懂多少：听力研究表明，下限大约是认识 90% 的词，认识约 95% 能基本听懂，约 98% 接近完全听懂。所以这里的每句话里你认识的词都超过 90%，一组句子合计的目标是 98%（简单）、95%（中等，默认）或 90%（难）。熟悉的句子里只有一个生词，正是靠语境学会新词的机会。“认识的词”指词库里复习过或标记为认识的词，加上分级测试显示你已掌握的 HSK 级别；揭示句子后下面的框会显示这个比例并列出其余的词。"
     },
     refs: [
       { en: "A metacognitive listening cycle (predict, listen, check, reflect, listen again) helped learners improve more than plain listening practice, especially weaker listeners.", zh: "元认知听力循环（预测、听、核对、反思、再听）比单纯的听力练习进步更大，尤其是听力较弱的学习者。", cite: C.vandergrift },
@@ -194,7 +196,9 @@ body.infoopen{overflow:hidden}
       { en: "Hearing speech while reading the same words helped learners segment the stream into words.", zh: "边听边看同样的文字，能帮助学习者把语流切分成词。", cite: C.charles },
       { en: "A meta-analysis of captioned video: captions gave large gains in listening comprehension and vocabulary.", zh: "字幕视频的元分析：字幕在听力理解和词汇上带来很大进步。", cite: C.montero13 },
       { en: "Captions helped learners of several languages, Chinese included; for Chinese, watching first without captions and then with them worked best.", zh: "字幕对学多种语言（包括中文）的人都有帮助；对中文来说，先不看字幕再看字幕效果最好。", cite: C.winke10 },
-      { en: "Listening comprehension levels off at about 95 % known words, a lower bar than the 98 % needed for reading.", zh: "听力理解在认识约 95% 的词时趋于稳定，比阅读需要的 98% 低一些。", cite: C.vanzeeland }
+      { en: "Listening comprehension levels off at about 95 % known words, a lower bar than the 98 % needed for reading.", zh: "听力理解在认识约 95% 的词时趋于稳定，比阅读需要的 98% 低一些。", cite: C.vanzeeland },
+      { en: "Listeners who knew at least 90 % of the words in a passage could understand it well; below about 80 % hardly anyone could.", zh: "认识文章里至少 90% 词的听者大多能听懂；低于约 80% 时几乎没人能听懂。", cite: C.bonk },
+      { en: "Advanced learners needed about 98 % known words to understand spoken English well; vocabulary size explained much of the difference in listening scores.", zh: "高级学习者需要认识约 98% 的词才能很好地听懂英语口语；词汇量能解释听力成绩的大部分差异。", cite: C.staehr }
     ]
   }, ["lyssna"]);
 
