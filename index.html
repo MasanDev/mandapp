@@ -352,7 +352,6 @@ body:has(.grades.pinned) .app{padding-bottom:calc(270px + env(safe-area-inset-bo
 .lslen .chip.on{background:var(--surface);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.12)}
 
 /* skugga: tonpar, hör */
-.gapc{display:inline-block;min-width:1.1em;border-bottom:2px solid var(--accent);color:var(--accent)}
 .toneopts{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
 .toneopts button{padding:8px 0;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-weight:600}
 .toneopts button.sel{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
@@ -362,16 +361,9 @@ body:has(.grades.pinned) .app{padding-bottom:calc(270px + env(safe-area-inset-bo
 .pairs button{padding:14px 4px;font:600 1.1rem var(--body);border-radius:12px;border:1px solid var(--line);background:var(--surface)}
 .pairs button.right{background:var(--good-soft);border-color:var(--good)}
 .pairs button.wrong{background:var(--bad-soft);border-color:var(--bad)}
-.tpgrid{display:grid;grid-template-columns:34px repeat(5,minmax(0,1fr));gap:4px;font-size:.78rem}
-.tpgrid .hd{display:grid;place-items:center;color:var(--muted);font:600 .72rem var(--mono)}
-.tpgrid button{border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:8px 0;line-height:1.15}
-.tpgrid button b{display:block;font:600 .9rem var(--mono)}
-.tpgrid button small{display:block}.tpgrid button small.mono{font-size:.68rem;color:var(--muted)}
 .tn{display:inline-flex;vertical-align:middle}.tn svg{display:block}.tnpair{display:inline-flex;gap:1px;justify-content:center}
 .toneopts button{display:flex;flex-direction:column;align-items:center;gap:0;line-height:1.1}.toneopts button small{font-size:.68rem;color:var(--muted)}
 .toneopts button.sel .tn,.toneopts button.sel small{color:var(--on-accent)}
-.tpgrid button small{color:var(--muted);font-size:.66rem}
-.tpgrid button.sel{outline:2px solid var(--accent);outline-offset:1px}
 
 /* ämne */
 .wrow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
@@ -557,20 +549,8 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 8px);background:var(--
     <div class="stack">
       <a class="tile2 wide" href="#stories"><i>故</i><span><b>Stories</b><small>Graded stories, heard first, then read</small></span></a>
       <a class="tile2 wide" href="#lyssna"><i>懂</i><span><b>Listen first</b><small>Hear sentences at your level, read later. Hard ones can go to Shadow.</small></span></a>
-      <a class="tile2 wide" href="#tonpar"><i>调</i><span><b>Tone pairs</b><small>All 20 pairs with real voices</small></span></a>
-      <a class="tile2 wide" href="#hor"><i>听</i><span><b>Ear training</b><small>Tones and minimal pairs</small></span></a>
-      <a class="tile2 wide" href="#stat"><i>统</i><span><b>Pronunciation</b><small>Your recordings and ear training results</small></span></a>
+      <a class="tile2 wide" href="#hor"><i>调</i><span><b>Tone pairs</b><small>Tones and minimal pairs</small></span></a>
     </div>
-  </section>
-
-  <!-- SHADOW: TONE PAIRS -->
-  <section class="view" id="v-tonpar">
-    <div class="subhead"><a href="#listen">‹ Listen</a></div>
-    <div class="note">All 20 tone pairs with common words. Tap a pair to listen, shadow or take a listening test. The colour shows how sure you are (speaking and hearing).</div>
-    <div class="tpgrid" id="tpGrid"></div>
-    <div class="row"><button class="btn primary" id="tpMix" type="button">Listening test: mixed tone pairs</button><button class="btn" id="tpVoices" type="button">Many voices: tones in sentences</button></div>
-    <div id="tpArea" class="stack"></div>
-    <div class="note" id="tpCredit">Recordings: Yue Tan via <a href="https://github.com/hugolpz/audio-cmn" target="_blank" rel="noopener">audio-cmn</a>, CC BY-SA. Pairs follow the written tone; 3+3 is pronounced 2+3.</div>
   </section>
 
   <!-- SHADOW: LIBRARY -->
@@ -606,7 +586,7 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 8px);background:var(--
     <div id="lsArea" class="stack"></div>
   </section>
 
-  <!-- SHADOW: EAR TRAINING -->
+  <!-- LISTEN: TONE PAIRS (tones and minimal pairs; was "Ear training", the old #tonpar page was merged into it) -->
   <section class="view" id="v-hor">
     <div class="subhead"><a href="#listen">‹ Listen</a></div>
     <div class="row"><button class="chip on" id="hTones" type="button">Tones</button><button class="chip" id="hPairs" type="button">Minimal pairs</button></div>
@@ -616,7 +596,7 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 8px);background:var(--
 
   <!-- SHADOW: PRONUNCIATION STATS -->
   <section class="view" id="v-stat">
-    <div class="subhead"><a href="#listen">‹ Listen</a></div>
+    <div class="subhead"><a href="#statistik">‹ Progress</a></div>
     <div id="statArea" class="stack"></div>
   </section>
 
@@ -1939,9 +1919,10 @@ async function renderStats() {
     const at = P.attempts || []; const pc = o => o && o.n ? Math.round(o.ok / o.n * 100) : null;
     area.append(h("div", { class: "tiles" }, h("div", { class: "tile" }, h("b", null, at.length), "recordings")));
     const lt = P.listen && P.listen.tones || {}; const lr = [1, 2, 3, 4, 5].filter(x => lt[x]).map(x => [t("Hear tone {n}", { n: x === 5 ? "0" : x }), pc(lt[x]), "var(--blue)"]);
-    if (lr.length) area.append(h("label", { class: "lbl" }, "Ear training"), distBlock(lr, 100, true));
+    if (lr.length) area.append(h("label", { class: "lbl" }, "Tone pairs"), distBlock(lr, 100, true));
     area.append(h("div", { class: "note" }, t("Imported {d} from Shadow.", { d: new Date(P.imported).toLocaleDateString(LOCALE()) })));
-  } else area.append(h("div", { class: "note" }, "No pronunciation stats yet. Record in Shadow and they show up here."));
+  } else area.append(h("div", { class: "note" }, "No pronunciation stats yet. Practise Tone pairs under Listen or record in Shadow and they show up here."));
+  area.append(h("a", { class: "btn", href: "#stat" }, "Tones, tone pairs and recordings ›"));
   // weekly report
   area.append(h("h2", null, "Weekly report"));
   const repBox = h("div", { class: "stack" }); area.append(repBox);
@@ -2157,11 +2138,12 @@ MOD.register({ id: "skugga", tab: { label: "Shadow", icon: "声", order: 10 },
   views: [skView("skugga", "Shadow"), skView("ova", "Shadow", { focus: true }), skView("bibliotek", "Library")],
   activities: [{ type: "shadow", label: "Shadow sentences", unit: "sentences", href: "#skugga", perMin: 1.5, weight: 3, focus: ["speaking", "tones", "listening"] },
     { type: "listen", label: "Listen first", unit: "clips", href: "#lyssna", perMin: 1.2, weight: 2, focus: ["listening"] },
-    { type: "tonepairs", label: "Tone pairs", unit: "rounds", href: "#tonpar", perMin: 2, weight: 0.5, focus: ["tones", "speaking"] }] });
-// Listen: the ear exercises (Listen first, tone pairs, ear training, pronunciation stats) have their own tab, so Shadow is only
+    { type: "tonepairs", label: "Tone pairs", unit: "rounds", href: "#hor", perMin: 2, weight: 0.5, focus: ["tones", "speaking"] }] });
+// Listen: the ear exercises (Listen first, Tone pairs, pronunciation stats) have their own tab, so Shadow is only
 // about saying things after a voice. The exercises themselves still live in skugga.js.
 MOD.register({ id: "listen", tab: { label: "Listen", icon: "听", order: 15 },
-  views: [{ id: "listen", title: "Listen" }, skView("lyssna", "Listen first", { tab: "listen" }), skView("tonpar", "Tone pairs", { tab: "listen" }), skView("hor", "Ear training", { tab: "listen" }), skView("stat", "Pronunciation", { tab: "listen" })] });
+  views: [{ id: "listen", title: "Listen" }, skView("lyssna", "Listen first", { tab: "listen" }), skView("hor", "Tone pairs", { tab: "listen" })] });
+// Pronunciation stats (#stat) are only numbers, so they live under Words › Progress (Mattias 2026-12-04), not in Listen
 // the quick topic generator now lives under Scenes (modules/scenes.js); #amne?q=… fills in the topic
 MOD.register({ id: "amne",
   views: [{ id: "amne", title: "Quick topic", tab: "scenes", render: (el, qs) => { renderRecent(); if (Mandapp.difficulty) $("#amneLevel").replaceChildren(Mandapp.difficulty.picker("topic")); const q = new URLSearchParams(qs || "").get("q"); if (q) $("#topicText").value = q; } }],
@@ -2173,6 +2155,7 @@ MOD.register({ id: "repetera",
     { type: "newWord", label: "Learn new words", unit: "words", href: "#repetera", perDay: p => p.newPerDay == null ? 15 : p.newPerDay }] });
 MOD.register({ id: "ord", tab: { label: "Words", icon: "词", order: 40, badgeId: "dueBadge", view: "repetera" },
   views: [{ id: "ord", title: "Words", render: () => renderWords() }, { id: "lagg-till", title: "Words", tab: "ord", render: () => { loadDict().catch(() => { }); } },
+    skView("stat", "Pronunciation", { tab: "ord" }),
     { id: "statistik", title: "Words", tab: "ord", render: () => { (window.SK && SK.syncPron ? SK.syncPron().catch(() => { }) : Promise.resolve()).then(renderStats); } }] });
 // cards that modules put on the Home start screen
 function renderHomeCards() {
@@ -2184,6 +2167,8 @@ let lastView = null;
 function route() {
   let [v, qs] = location.hash.slice(1).split("?");
   if (v === "idag") v = "amne";
+  // the separate tone pair page was merged into Tone pairs (#hor) 2026-12-04; old links (#tonpar, #tonpar?q=31) still work
+  if (v === "tonpar") { v = "hor"; history.replaceState(null, "", "#hor" + (qs ? "?" + qs : "")); }
   if (!MOD.hasView(v)) v = "hem";
   const V = MOD.view(v); const el = MOD.section(v);
   document.querySelectorAll(".app > section.view, body > section.view").forEach(s => { s.hidden = s !== el; });
