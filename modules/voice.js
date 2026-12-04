@@ -142,11 +142,24 @@
     return await new Promise((res, rej) => syn.speakSsmlAsync(doc, r => { syn.close(); if (r.reason === S.ResultReason.SynthesizingAudioCompleted) res(r.audioData); else rej({ code: /401|auth/i.test(r.errorDetails || "") ? "azure_key" : "azure_http", detail: r.errorDetails }); }, e => { syn.close(); rej({ code: "azure_net", detail: String(e) }); }));
   }
   let useSdk = false;
+  // Qwen instruct model: speed, the person's mood (style) and the learner's own instruction become one instruction in Chinese
+  const Q_RATE = { "-25": "语速很慢，每个字都说得清清楚楚", "-10": "语速稍慢，吐字清楚", "10": "语速稍快" };
+  const Q_STYLE = { chat: "像平常聊天一样自然", cheerful: "语气开朗愉快", calm: "语气平静", serious: "语气严肃", gentle: "语气温柔", friendly: "语气友好亲切",
+    angry: "语气生气", sad: "语气难过", disgruntled: "语气不满", fearful: "语气害怕", embarrassed: "语气有点尴尬", affectionate: "语气亲昵", excited: "语气兴奋",
+    customerservice: "像客服一样礼貌热情", newscast: "像新闻播音员一样正式、清晰" };
+  function qInstr(style, rate) {
+    const o = opts(); if (o.instruct === false) return "";
+    return [Q_RATE[String(rate)], Q_STYLE[style], (o.instr || "").trim()].filter(Boolean).join("，");
+  }
+  // buf.instructed: the speed is already in the audio (instruct model); otherwise it is applied when playing
   async function synth(text, voice, style, rate) {
     if (provider() === "qwen") {
-      const k = "voice:q:" + hash(voice + "|" + text);
-      const hit = await ctx.kv.get(k); if (hit && hit.byteLength) { touch(k); return hit; }
-      const buf = await Qwen.tts(text, voice); await ctx.kv.set(k, buf); touch(k); return buf;
+      const ins = Qwen.canInstruct(voice) ? qInstr(style, rate) : "";
+      const ki = "voice:qi:" + hash(voice + "|" + ins + "|" + text), kf = "voice:q:" + hash(voice + "|" + text);
+      if (ins) { const hit = await ctx.kv.get(ki); if (hit && hit.byteLength) { touch(ki); hit.instructed = true; return hit; } }
+      else { const hit = await ctx.kv.get(kf); if (hit && hit.byteLength) { touch(kf); return hit; } }
+      const buf = await Qwen.tts(text, voice, ins);
+      const k = buf.instructed ? ki : kf; await ctx.kv.set(k, buf); touch(k); return buf;
     }
     const doc = ssml(text, voice, style, rate); const k = "voice:" + hash(doc);
     const hit = await ctx.kv.get(k); if (hit && hit.byteLength) { touch(k); return hit; }
@@ -171,8 +184,8 @@
     return new Promise(res => {
       const url = URL.createObjectURL(new Blob([buf], { type: mime(buf) }));
       audio = audio || new Audio(); audio.src = url;
-      // Qwen has no speed setting: the speed is applied when playing (pitch kept)
-      const pr = provider() === "qwen" && rate ? Math.max(0.5, Math.min(1.5, 1 + rate / 100)) : 1;
+      // qwen3-tts-flash has no speed setting: the speed is applied when playing (pitch kept); the instruct model already has it
+      const pr = provider() === "qwen" && rate && !buf.instructed ? Math.max(0.5, Math.min(1.5, 1 + rate / 100)) : 1;
       try { audio.preservesPitch = true; audio.playbackRate = pr; audio.defaultPlaybackRate = pr; } catch { }
       const done = () => { if (stopCur === done) stopCur = null; audio.onended = audio.onerror = null; URL.revokeObjectURL(url); res(); };
       stopCur = done; audio.onended = done; audio.onerror = done;
@@ -251,14 +264,16 @@
       const lrn = vopt(h("select", { "aria-label": t("Voice for your own lines") }), available().filter(v => !v.r), t("Automatic (differs from the others)")); lrn.value = o.learner;
       const rate = h("select", { "aria-label": t("Speed") }, [[-25, "Slow"], [-10, "A bit slow"], [0, "Normal"], [10, "Fast"]].map(([v, l]) => h("option", { value: v }, t(l)))); rate.value = String(o.rate);
       const acc = h("input", { type: "checkbox" }); acc.checked = !!o.accents;
+      const insOn = h("input", { type: "checkbox" }); insOn.checked = o.instruct !== false;
+      const insTxt = h("input", { type: "text", value: o.instr || "", maxlength: 300, placeholder: t("e.g. 像耐心的老师，发音标准清楚"), "aria-label": t("How the voice should speak") });
       const dia = h("select", { "aria-label": t("Dialect") }, DIALECTS.map(([v, l]) => h("option", { value: v }, t(l)))); dia.value = o.dialect || "";
       const diaVoice = h("select", { "aria-label": t("Dialect voices") }, QW_VOICES.filter(v => v.d).map(v => h("option", { value: v.id }, v.n)));
       const diaNote = h("div", { class: "note" });
       const showDia = () => { const p = dialectPool(); diaNote.textContent = !dia.value ? t("Texts, Listen first and the people in dialogues speak standard Mandarin.") : t("Texts, Listen first and the people in dialogues speak: {v}. Your own lines stay in standard Mandarin.", { v: p.map(v => v.n.replace(/ \(.*\)$/, "")).join(", ") }) + (/shanghai|minnan|cantonese|shuffle-all/.test(dia.value) ? " " + t("Shanghainese, Minnan and Cantonese are separate Chinese languages, not Mandarin: good for the ear, not as a model to copy.") : ""); };
       const note = h("div", { class: "note" });
       const status = () => { note.textContent = q ? (on() ? t("Qwen voices are on. They use the Qwen key and region from \"AI for texts and the teacher\" above.") : t("Qwen voices need a Qwen key: choose Qwen above, paste the key, then you can switch text back to Claude if you like.")) : (on() ? t("Azure voices are on. The key is only stored in this browser and only sent to Microsoft (Azure).") : t("Without a key the device voice is used. Create a free Azure Speech resource and paste its key and region here.")); };
-      const saveAll = () => { if (!q) { ls(LS_KEY, keyIn.value.trim()); ls(LS_REGION, reg.value); } setOpts({ narrator: narr.value, learner: lrn.value, rate: +rate.value, accents: acc.checked, dialect: q ? dia.value : "" }); useSdk = false; };
-      [narr, lrn, rate, acc, reg, keyIn].forEach(x => x.onchange = saveAll);
+      const saveAll = () => { if (!q) { ls(LS_KEY, keyIn.value.trim()); ls(LS_REGION, reg.value); } setOpts(Object.assign({ narrator: narr.value, learner: lrn.value, rate: +rate.value, accents: acc.checked, dialect: q ? dia.value : "" }, q ? { instruct: insOn.checked, instr: insTxt.value.trim() } : {})); useSdk = false; };
+      [narr, lrn, rate, acc, reg, keyIn, insOn, insTxt].forEach(x => x.onchange = saveAll);
       dia.onchange = () => { saveAll(); showDia(); };
       const err = e => t(MSG[e && e.code] || (q ? MSG.qwen_http : MSG.azure_http)) + (e && e.status ? " (HTTP " + e.status + ")" : "") + (e && e.detail ? " (" + String(e.detail).slice(0, 200) + ")" : "");
       const test = h("button", { class: "btn", type: "button", onclick: async () => {
@@ -282,6 +297,9 @@
         h("label", { class: "small" }, t("Voice for your own lines")), withTry(lrn, t("Voice for your own lines")),
         ...(q ? [h("label", { class: "small" }, t("Dialect")), dia, diaNote, h("label", { class: "small" }, t("Listen to a dialect voice")), withTry(diaVoice, t("Dialect voices"))] : []),
         h("label", { class: "small" }, t("Speed")), rate,
+        ...(q ? [h("label", { class: "row small" }, insOn, " ", t("Steer the voice with instructions (Qwen instruct model)")),
+          h("label", { class: "small" }, t("How the voice should speak")), insTxt,
+          h("div", { class: "note" }, t("Speed and the mood of people in dialogues are sent as instructions too. Voices the instruct model does not have (some dialect voices) are read without instructions, with the speed applied when playing."))] : []),
         h("label", { class: "row small" }, acc, " ", q ? t("Regional voices for people from Beijing, Tianjin, Nanjing, Shaanxi, Sichuan, Shanghai, Fujian or Guangdong/Hong Kong") : t("Regional accents for people from those regions (Northeast, Sichuan, Shaanxi, Henan, Shandong)")));
     }
     draw();
@@ -305,6 +323,8 @@
     "Voice for texts and shadowing": "短文和跟读的声音", "Listen to {v}": "试听 {v}", "Listen to the selected voice": "试听选中的声音", "Add an Azure key first to hear the voices.": "请先添加 Azure 密钥才能试听声音。",
     "Playing {v}…": "正在播放 {v}…", "That was {v}.": "这是 {v}。",
     "Could not reach Azure. Using the device voice.": "无法连接 Azure，改用设备声音。",
+    "Steer the voice with instructions (Qwen instruct model)": "用指令控制声音（Qwen 指令模型）", "How the voice should speak": "声音应该怎么说", "e.g. 像耐心的老师，发音标准清楚": "例如：像耐心的老师，发音标准清楚",
+    "Speed and the mood of people in dialogues are sent as instructions too. Voices the instruct model does not have (some dialect voices) are read without instructions, with the speed applied when playing.": "语速和对话里人物的语气也会作为指令发送。指令模型没有的音色（部分方言音色）不带指令朗读，语速在播放时调整。",
     "Voice service": "语音服务", "Chinese voice (optional)": "中文朗读声音（可选）", "Dialect": "方言", "Dialect voices": "方言音色", "Listen to a dialect voice": "试听方言音色",
     "Standard Mandarin (no dialect)": "标准普通话（不用方言）", "Beijing 北京话": "北京话", "Tianjin 天津话": "天津话", "Nanjing 南京话": "南京话", "Shaanxi 陕西话": "陕西话", "Sichuan 四川话": "四川话",
     "Shuffle the Mandarin dialects": "随机切换官话方言", "Shanghainese 上海话 (not Mandarin)": "上海话（不是普通话）", "Minnan 闽南语 (not Mandarin)": "闽南语（不是普通话）", "Cantonese 粤语 (not Mandarin)": "粤语（不是普通话）",

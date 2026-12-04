@@ -24,7 +24,11 @@
   // The old aliases qwen-flash/qwen-plus/qwen-max (and qwen3-vl-plus) are deprecated: no longer on the free-quota page,
   // new purchases close 2026-12-30, retired 2027-03-01. New models think by default, so toOpenAI sends enable_thinking: false.
   const MODELS = { quick: "qwen3.8-flash", default: "qwen3.7-plus", complex: "qwen3.8-max", vision: "qwen3-vl-plus" };
-  const TTS_MODEL = "qwen3-tts-flash";
+  const TTS_MODEL = "qwen3-tts-flash", TTS_INSTRUCT = "qwen3-tts-instruct-flash";
+  // voices the instruct model refused (kept in this browser): those go to qwen3-tts-flash without instructions
+  const LS_NOI = "mandapp-qwen-noinstruct";
+  const noInstruct = () => { try { return JSON.parse(localStorage.getItem(LS_NOI) || "[]"); } catch { return []; } };
+  const markNoInstruct = v => { try { const l = noInstruct(); if (!l.includes(v)) { l.push(v); localStorage.setItem(LS_NOI, JSON.stringify(l)); } } catch { } };
 
   const ls = (k, v) => { try { if (v === undefined) return (localStorage.getItem(k) || "").trim(); if (!v) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { } return ""; };
   const key = () => ls(LS.key).replace(/\s+/g, "");
@@ -142,12 +146,28 @@
     return buf;
   }
   const b64 = s => { const bin = atob(s); const a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return a; };
-  async function tts(text, voice) {
+  // tts(text, voice, instructions) → ArrayBuffer (WAV). With instructions (how to speak: speed, mood, style; Chinese or English,
+  // max 1600 tokens) qwen3-tts-instruct-flash is used; buf.instructed tells whether they were applied. If the instruct model
+  // refuses the voice (e.g. a dialect voice it lacks), the voice is remembered and read by qwen3-tts-flash instead.
+  const canInstruct = voice => !noInstruct().includes(voice);
+  async function tts(text, voice, instructions) {
+    const ins = instructions && canInstruct(voice) ? String(instructions).slice(0, 1500) : "";
+    try { const buf = await tts1(text, voice, ins); buf.instructed = !!ins; return buf; }
+    catch (e) {
+      if (ins && e && e.code === "qwen_http" && (e.status === 400 || e.status === 404 || /voice|model|instruct|support/i.test(e.detail || ""))) {
+        console.warn("Qwen TTS instruct refused", voice, e); markNoInstruct(voice);
+        const buf = await tts1(text, voice, ""); buf.instructed = false; return buf;
+      }
+      throw e;
+    }
+  }
+  async function tts1(text, voice, ins) {
     const k = key(); if (!k) throw { code: "qwen_key" };
     let r;
     try {
+      const input = { text: String(text), voice, language_type: "Chinese" }; if (ins) input.instructions = ins;
       r = await post("/api/v1/services/aigc/multimodal-generation/generation", k, { "X-DashScope-SSE": "enable" },
-        JSON.stringify({ model: TTS_MODEL, input: { text: String(text), voice, language_type: "Chinese" } }));
+        JSON.stringify({ model: ins ? TTS_INSTRUCT : TTS_MODEL, input }));
     } catch (e) { if (e && e.code) throw e; throw { code: "qwen_net" }; }
     if (!r.ok) { let j = null; try { j = await r.json(); } catch { } console.warn("Qwen TTS", r.status, j); const e = errCode(r.status, j); throw { code: e.code === "bad_key" ? (r.wsBlocked ? "qwen_ws_blocked" : "qwen_key") : e.code === "rate_limited" ? "qwen_quota" : "qwen_http", status: r.status, detail: e.detail }; }
     // SSE: lines "data:{json}", each with output.audio.data (base64 pcm16, 24 kHz); a non-SSE answer may carry output.audio.url instead
@@ -155,7 +175,7 @@
     for (const line of raw.split(/\r?\n/)) {
       const m = /^data:\s*(\{.*\})\s*$/.exec(line); if (!m) continue;
       let j; try { j = JSON.parse(m[1]); } catch { continue; }
-      if (j.code && !j.output) throw { code: "qwen_http", detail: j.message || j.code };
+      if (j.code && !j.output) throw { code: "qwen_http", status: 400, detail: j.message || j.code };
       const a = j.output && j.output.audio; if (!a) continue;
       if (a.data) chunks.push(b64(a.data)); if (a.url) url = a.url;
     }
@@ -165,7 +185,7 @@
     throw { code: "qwen_http", detail: "no audio" };
   }
 
-  window.Qwen = { LS, REGIONS, MODELS, TTS_MODEL, key, region, workspace, parseWorkspace, host, textProvider, call, tts, toOpenAI, fromOpenAI,
+  window.Qwen = { LS, REGIONS, MODELS, TTS_MODEL, key, region, workspace, parseWorkspace, host, textProvider, call, tts, canInstruct, toOpenAI, fromOpenAI,
     setKey: v => ls(LS.key, String(v || "").trim()), setRegion: v => ls(LS.region, REGIONS[v] ? v : ""), setWorkspace: v => ls(LS.ws, String(v || "").trim()),
     setTextProvider: v => ls(LS.text, v === "qwen" ? "qwen" : "") };
 })();
