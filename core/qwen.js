@@ -19,8 +19,10 @@
     "cn-hongkong": { n: "China (Hong Kong)", host: "cn-hongkong.dashscope.aliyuncs.com" },
     "cn-beijing": { n: "China (Beijing), Chinese mainland account", host: "dashscope.aliyuncs.com" }
   };
-  // Stable aliases that point to the newest model of each tier (so the app does not need an update for every release).
-  const MODELS = { quick: "qwen-flash", default: "qwen-plus", complex: "qwen-max", vision: "qwen3-vl-plus" };
+  // Current models in Singapore (international) with a free quota for new accounts (checked 2026-12-04).
+  // The old aliases qwen-flash/qwen-plus/qwen-max (and qwen3-vl-plus) are deprecated: no longer on the free-quota page,
+  // new purchases close 2026-12-30, retired 2027-03-01. New models think by default, so toOpenAI sends enable_thinking: false.
+  const MODELS = { quick: "qwen3.8-flash", default: "qwen3.7-plus", complex: "qwen3.8-max", vision: "qwen3-vl-plus" };
   const TTS_MODEL = "qwen3-tts-flash";
 
   const ls = (k, v) => { try { if (v === undefined) return (localStorage.getItem(k) || "").trim(); if (!v) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { } return ""; };
