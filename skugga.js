@@ -185,7 +185,7 @@ async function ttsAudio(it) {
   const V = window.Mandapp && Mandapp.voice; if (!V || !V.on()) return;
   try {
     const o = it.ttsVoice ? { voice: it.ttsVoice, style: it.ttsStyle || "" } : (it.ttsRole ? { role: it.ttsRole } : { voice: V.narrator() });
-    it.audio = await V.blob(it.zh, o); it.tts = true; it.audioSrc = "azure"; it.ttsVoice = it.ttsVoice || V.choose(o).voice; await DB.put("items", it);
+    it.audio = await V.blob(it.zh, o); it.tts = true; it.audioSrc = V.label ? V.label().toLowerCase() : "azure"; it.ttsVoice = V.choose(o, it.zh).voice; await DB.put("items", it);
   } catch (e) { console.warn("azure", e); if (!ttsAudio.warned) { ttsAudio.warned = 1; toast(V.msg(e)); } }
 }
 let fillingNative = false;
@@ -196,7 +196,7 @@ async function fillNative() {
 }
 async function selectItem(id) {
   CUR = ITEMS.find(i => i.id === id) || practiceItems()[0] || ITEMS[0] || null;
-  if (CUR && !CUR.audio && (CUR.audioPath || isTts(CUR))) { $("#recNote").textContent = T(isTts(CUR) ? "Getting the Azure voice…" : "Getting native…"); await ensureAudio(CUR); }
+  if (CUR && !CUR.audio && (CUR.audioPath || isTts(CUR))) { $("#recNote").textContent = T(isTts(CUR) ? "Getting the voice…" : "Getting native…"); await ensureAudio(CUR); }
   try { localStorage.setItem("studio-cur", CUR ? CUR.id : ""); } catch { }
   renderItemSel(); renderItem();
 }
@@ -205,7 +205,7 @@ function renderItem() {
   if (!CUR) { $("#oZh").textContent = T("The library is empty"); $("#oPy").textContent = ""; $("#oSv").textContent = ""; $("#breakdown").replaceChildren(); $("#modelRow").replaceChildren(); return; }
   const syls = itemSyls(CUR); const sd = MA.sandhi(syls, CUR.zh);
   $("#oZh").replaceChildren(rb(CUR.zh, CUR.pinyin, { mode: "show", tones: sd.tones })); $("#oZh").dataset.len = [...CUR.zh].filter(c => /[㐀-鿿]/.test(c)).length > 9 ? "long" : "";
-  SEL_K = null; FOCUS_KS = PASS.on && PASS.focus && FOCUS_MAP[CUR.id] ? FOCUS_MAP[CUR.id] : null; renderFocusNote(syls, sd.tones); resetSteps(); renderDiff(); $("#oPy").replaceChildren(); $("#oSv").textContent = CUR.sv || ""; $("#oVoice").textContent = isTts(CUR) ? (CUR.audio && CUR.ttsVoice && window.Mandapp && Mandapp.voice ? T("Azure voice: {v}", { v: Mandapp.voice.name(CUR.ttsVoice) }) : T("Device voice")) : vLabel(CUR.voice);
+  SEL_K = null; FOCUS_KS = PASS.on && PASS.focus && FOCUS_MAP[CUR.id] ? FOCUS_MAP[CUR.id] : null; renderFocusNote(syls, sd.tones); resetSteps(); renderDiff(); $("#oPy").replaceChildren(); $("#oSv").textContent = CUR.sv || ""; $("#oVoice").textContent = isTts(CUR) ? (CUR.audio && CUR.ttsVoice && window.Mandapp && Mandapp.voice ? T("{s} voice: {v}", { s: Mandapp.voice.label(), v: Mandapp.voice.name(CUR.ttsVoice) }) : T("Device voice")) : vLabel(CUR.voice);
   const natLbl = $("#playNative").lastChild; if (natLbl && natLbl.nodeType === 3) natLbl.textContent = isTts(CUR) ? T("Voice") : T("Native");
   $("#playSeq").textContent = isTts(CUR) ? T("Voice → me") : T("Native → me");
   const leg = $("#legModel"); if (leg) leg.textContent = "━ " + (isTts(CUR) ? T("voice") : T("native"));
@@ -895,7 +895,7 @@ function hPairBar(L) {
 }
 async function nextListen() {
   const area = $("#hArea"); area.replaceChildren();
-  const hSrc = WORD_NATIVE ? T("Native recordings from audio-cmn (CC BY-SA).") : T(window.Mandapp && Mandapp.voice && Mandapp.voice.on() ? "Read by the Azure voice." : "Read by the device voice. Add an Azure key under 我 for a natural voice.");
+  const hSrc = WORD_NATIVE ? T("Native recordings from audio-cmn (CC BY-SA).") : (window.Mandapp && Mandapp.voice && Mandapp.voice.on() ? T("Read by the {s} voice.", { s: Mandapp.voice.label() }) : T("Read by the device voice. Add an Azure or Qwen key under 我 for a natural voice."));
   $("#hNote").textContent = hSrc;
   if (hMode === "tones") {
     const lib = ITEMS.filter(i => MA.parsePinyin(i.pinyin).length === 2).map(i => [i.zh, i.pinyin]);
@@ -1390,7 +1390,7 @@ function renderFree() {
   q.oninput = () => { clearTimeout(q._t); q._t = setTimeout(run, 200); };
   const rnd = h("button", { class: "btn", type: "button", onclick: () => { const lv = window.Mandapp && Mandapp.level; const all = sentencePool(); const fit = lv ? all.filter(i => lv.fits(i.zh)) : []; const P = fit.length ? fit : all; freeItem(P[Math.floor(Math.random() * P.length)]); } }, nat ? "Random native" : "Random sentence");
   box.replaceChildren(h("span", { class: "lbl" }, T(nat ? "Native recordings ({n})" : "Sentence bank ({n})", { n: sentencePool().length })), h("div", { class: "row" }, q, rnd), hits,
-    nat ? null : h("div", { class: "note" }, T("Read by the Azure voice, or the device voice without an Azure key.")));
+    nat ? null : h("div", { class: "note" }, T("Read by the Azure or Qwen voice, or the device voice without a key.")));
 }
 function renderTopicLists(lists) {
   let hist = []; try { hist = (STATE.profile.todayHistory || []).slice(0, 3); } catch { }
@@ -1692,7 +1692,7 @@ async function lsReveal() {
       h("button", { class: "chip", type: "button", id: "lsPlayBtn2", onclick: lsPlay }, "▶ Listen again"),
       h("button", { class: "chip", type: "button", onclick: () => lsToShadow([it.id], T("From Listen")) }, "说 Shadow it")),
     window.Mandapp && Mandapp.coverage && (Mandapp.coverage.of(it.zh).ready) ? Mandapp.coverage.block(it.zh, Mandapp.coverage.listenTarget ? Mandapp.coverage.listenTarget() : 0.95) : null,
-    h("div", { class: "note" }, isTts(it) ? (it.audio && it.ttsVoice && window.Mandapp && Mandapp.voice ? T("Azure voice: {v}", { v: Mandapp.voice.name(it.ttsVoice) }) : T("Device voice")) : (it.voice ? vLabel(it.voice) : ""), it.credit && !it.voice && !isTts(it) ? it.credit : "")), gloss);
+    h("div", { class: "note" }, isTts(it) ? (it.audio && it.ttsVoice && window.Mandapp && Mandapp.voice ? T("{s} voice: {v}", { s: Mandapp.voice.label(), v: Mandapp.voice.name(it.ttsVoice) }) : T("Device voice")) : (it.voice ? vLabel(it.voice) : ""), it.credit && !it.voice && !isTts(it) ? it.credit : "")), gloss);
   if (LS.dict[it.id]) { $("#lsQ").textContent = T("Suggested from your dictation. Change it if it feels wrong."); card.after(lsDictResult(LS.dict[it.id])); }
   $("#lsReveal").replaceChildren(h("button", { class: "btn primary block", type: "button", onclick: lsNext }, LS.i + 1 < LS.ids.length ? T("Next ›") : T("Done")));
 }
