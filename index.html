@@ -162,6 +162,7 @@ body:has(.grades.pinned) .app{padding-bottom:calc(270px + env(safe-area-inset-bo
 .check{width:22px;height:22px;flex:none;accent-color:var(--accent)}
 .segtabs{display:grid;grid-template-columns:1fr 1fr;background:var(--sunk);border-radius:12px;padding:3px}
 .segtabs button{border:0;background:transparent;padding:8px;border-radius:9px;font-weight:500}
+#prSeg{grid-template-columns:repeat(3,1fr)}
 .segtabs button.on{background:var(--surface);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
 
 /* stats */
@@ -546,10 +547,23 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 8px);background:var(--
 
   <!-- LISTEN: hub for the ear exercises -->
   <section class="view" id="v-listen">
-    <div class="stack">
-      <a class="tile2 wide" href="#stories"><i>故</i><span><b>Stories</b><small>Graded stories, heard first, then read</small></span></a>
+    <div class="segtabs" role="tablist" id="prSeg">
+      <button type="button" role="tab" data-s="listen" class="on">Listen</button><button type="button" role="tab" data-s="speak">Speak</button><button type="button" role="tab" data-s="read">Read &amp; write</button>
+    </div>
+    <div class="stack prsec" data-s="listen">
       <a class="tile2 wide" href="#lyssna"><i>懂</i><span><b>Listen first</b><small>Hear sentences at your level, read later. Hard ones can go to Shadow.</small></span></a>
       <a class="tile2 wide" href="#hor"><i>调</i><span><b>Tone pairs</b><small>Tones and minimal pairs</small></span></a>
+    </div>
+    <div class="stack prsec" data-s="speak" hidden>
+      <a class="tile2 wide" href="#skugga"><i>声</i><span><b>Shadow</b><small>Say it after a voice. Also its own tab.</small></span></a>
+      <a class="tile2 wide" href="#fluency"><i>流</i><span><b>Speak freely</b><small>4/3/2 talk and retelling</small></span></a>
+      <a class="tile2 wide" href="#diary"><i>记</i><span><b>Voice diary</b><small>Once a month: the same passage and one free minute</small></span></a>
+    </div>
+    <div class="stack prsec" data-s="read" hidden>
+      <a class="tile2 wide" href="#stories"><i>故</i><span><b>Stories</b><small>Graded stories, heard first, then read</small></span></a>
+      <a class="tile2 wide" href="#amne"><i>题</i><span><b>Quick topic</b><small>Words, a dialogue or a text for anything</small></span></a>
+      <a class="tile2 wide" href="#write"><i>写</i><span><b>Write and rewrite</b><small>Write, compare with a model, rewrite</small></span></a>
+      <a class="tile2 wide" href="#hanzi"><i>笔</i><span><b>Characters</b><small>Meaning and sound parts, stroke order</small></span></a>
     </div>
   </section>
 
@@ -582,13 +596,13 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 8px);background:var(--
 
   <!-- SHADOW: LISTEN FIRST, READ LATER -->
   <section class="view" id="v-lyssna">
-    <div class="subhead"><a href="#listen">‹ Listen</a></div>
+    <div class="subhead"><a href="#listen">‹ Practice</a></div>
     <div id="lsArea" class="stack"></div>
   </section>
 
   <!-- LISTEN: TONE PAIRS (tones and minimal pairs; was "Ear training", the old #tonpar page was merged into it) -->
   <section class="view" id="v-hor">
-    <div class="subhead"><a href="#listen">‹ Listen</a></div>
+    <div class="subhead"><a href="#listen">‹ Practice</a></div>
     <div class="row"><button class="chip on" id="hTones" type="button">Tones</button><button class="chip" id="hPairs" type="button">Minimal pairs</button></div>
     <div id="hNote" class="note"></div>
     <div id="hArea" class="stack"></div>
@@ -618,13 +632,13 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 8px);background:var(--
 
   <!-- REVIEW -->
   <section class="view" id="v-repetera">
-    <div class="subtabs"><a href="#repetera" class="on">Review<span class="sbadge" id="dueBadge3" hidden></span></a><a href="#ord">Word bank</a><a href="#lagg-till">Add</a><a href="#statistik">Progress</a></div>
+    <div class="subtabs"><a href="#repetera" class="on">Review<span class="sbadge" id="dueBadge3" hidden></span></a><a href="#ord">Word bank</a><a href="#grammar">Grammar</a><a href="#lagg-till">Add</a></div>
     <div id="reviewArea"></div>
   </section>
 
   <!-- WORDS: WORD BANK -->
   <section class="view" id="v-ord">
-    <div class="subtabs"><a href="#repetera">Review<span class="sbadge" id="dueBadge2" hidden></span></a><a href="#ord" class="on">Word bank</a><a href="#lagg-till">Add</a><a href="#statistik">Progress</a></div>
+    <div class="subtabs"><a href="#repetera">Review<span class="sbadge" id="dueBadge2" hidden></span></a><a href="#ord" class="on">Word bank</a><a href="#grammar">Grammar</a><a href="#lagg-till">Add</a></div>
     <div class="row">
       <input type="search" id="wq" placeholder="Search your word bank" style="flex:1;min-width:0">
     </div>
@@ -645,7 +659,7 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 8px);background:var(--
 
   <!-- WORDS: ADD -->
   <section class="view" id="v-lagg-till">
-    <div class="subtabs"><a href="#repetera">Review<span class="sbadge" id="dueBadge2" hidden></span></a><a href="#ord">Word bank</a><a href="#lagg-till" class="on">Add</a><a href="#statistik">Progress</a></div>
+    <div class="subtabs"><a href="#repetera">Review<span class="sbadge" id="dueBadge2" hidden></span></a><a href="#ord">Word bank</a><a href="#grammar">Grammar</a><a href="#lagg-till" class="on">Add</a></div>
     <div class="segtabs" role="tablist">
       <button type="button" id="tabText" class="on">Type</button>
       <button type="button" id="tabFoto">Photo</button>
@@ -669,7 +683,7 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 8px);background:var(--
 
   <!-- WORDS: PROGRESS -->
   <section class="view" id="v-statistik">
-    <div class="subtabs"><a href="#repetera">Review<span class="sbadge" id="dueBadge2" hidden></span></a><a href="#ord">Word bank</a><a href="#lagg-till">Add</a><a href="#statistik" class="on">Progress</a></div>
+    <div class="subhead"><a href="#hem">‹ Home</a></div>
     <div id="statsArea" class="stack"></div>
   </section>
 </div>
@@ -1275,6 +1289,7 @@ function renderReview() {
     const newAvail = [...STATE.words.values()].filter(w => !w.suspended && w.card && w.card.state === 0).length;
     if (!STATE.words.size) {
       area.append(h("div", { class: "card empty" }, h("b", null, "Your word bank is empty"), "Add words by typing, taking a photo or using Topic.", h("div", { style: "margin-top:14px" }, h("a", { class: "btn primary", href: "#lagg-till", style: "text-decoration:none;display:inline-block" }, "Add words"))));
+      if (gramDue()) area.append(h("a", { class: "btn block", href: "#grammar-review?from=review", style: "text-decoration:none;text-align:center;margin-top:10px" }, t.n("Grammar: {n} card to build", "Grammar: {n} cards to build", gramDue())));
       return;
     }
     area.append(h("div", { class: "card stack" },
@@ -1282,14 +1297,17 @@ function renderReview() {
       h("div", { class: "row" }, h("span", { class: "small muted" }, "Front:"),
         ...[["tecken", "Characters"], ["ljud", "Audio"], ["blandat", "Mixed"]].map(([k, l]) => h("button", { class: "chip" + (RV.mode === k ? " on" : ""), type: "button", onclick: () => { RV.mode = k; try { localStorage.setItem("mandapp-mode", k); } catch { } renderReview(); } }, l))),
       h("label", { class: "small", style: "display:flex;gap:8px;align-items:flex-start" }, h("input", { type: "checkbox", checked: RV.produce, onchange: e => { RV.produce = e.target.checked; try { localStorage.setItem("mandapp-produce", RV.produce ? "1" : "0"); } catch { } renderReview(); setDueBadges(dueCountForBadge()); } }), h("span", null, "Also recall the Chinese from the meaning (typed or said)")),
-      h("button", { class: "btn primary block", type: "button", onclick: startReview }, due || newAvail || prodNew ? "Start review" : "Nothing to review right now"),
+      due || newAvail || prodNew || !gramDue() ? h("button", { class: "btn primary block", type: "button", onclick: startReview }, due || newAvail || prodNew ? "Start review" : "Nothing to review right now") : null,
+      gramDue() ? h("a", { class: "btn block" + (due || newAvail || prodNew ? "" : " primary"), href: "#grammar-review?from=review", style: "text-decoration:none;text-align:center" }, t.n("Grammar: {n} card to build", "Grammar: {n} cards to build", gramDue())) : null,
       h("div", { class: "note" }, "How to grade: Again = could not recall. Hard = had to struggle. Good = recalled within about 3 seconds. Easy = use sparingly.")));
     return;
   }
   const w = RV.cur;
   if (!w) {
     const upcoming = [...STATE.words.values()].filter(x => !x.suspended && x.card && x.card.state !== 0).sort((a, b) => a.card.due - b.card.due)[0];
+    const gd = gramDue();
     area.append(h("div", { class: "card empty" }, h("b", null, "Done for now!"), RV.done ? t.n("You reviewed {n} card.", "You reviewed {n} cards.", RV.done) : "", upcoming ? h("div", null, t("Next card in {t}.", { t: fmtIvl(upcoming.card.due - now()) })) : null,
+      gd ? h("div", { style: "margin-top:14px" }, h("a", { class: "btn primary", href: "#grammar-review?from=review", style: "text-decoration:none;display:inline-block" }, t.n("Continue: {n} grammar card", "Continue: {n} grammar cards", gd))) : null,
       h("div", { class: "row", style: "justify-content:center;margin-top:14px" }, h("a", { class: "btn", href: "#lagg-till", style: "text-decoration:none" }, "Add words"), h("button", { class: "btn", type: "button", onclick: () => { RV.sessionStarted = false; RV.done = 0; renderReview(); } }, "Back"))));
     return;
   }
@@ -1921,7 +1939,7 @@ async function renderStats() {
     const lt = P.listen && P.listen.tones || {}; const lr = [1, 2, 3, 4, 5].filter(x => lt[x]).map(x => [t("Hear tone {n}", { n: x === 5 ? "0" : x }), pc(lt[x]), "var(--blue)"]);
     if (lr.length) area.append(h("label", { class: "lbl" }, "Tone pairs"), distBlock(lr, 100, true));
     area.append(h("div", { class: "note" }, t("Imported {d} from Shadow.", { d: new Date(P.imported).toLocaleDateString(LOCALE()) })));
-  } else area.append(h("div", { class: "note" }, "No pronunciation stats yet. Practise Tone pairs under Listen or record in Shadow and they show up here."));
+  } else area.append(h("div", { class: "note" }, "No pronunciation stats yet. Practise Tone pairs under Practice or record in Shadow and they show up here."));
   area.append(h("a", { class: "btn", href: "#stat" }, "Tones, tone pairs and recordings ›"));
   // weekly report
   area.append(h("h2", null, "Weekly report"));
@@ -2032,6 +2050,7 @@ function openSettings() {
   fileIn.onchange = () => { const f = fileIn.files[0]; if (f) importFile(f); };
   const box = h("div", { class: "stack" },
     h("h2", { style: "margin-top:0" }, "Settings and memory"),
+    h("a", { class: "btn", href: "#statistik", style: "text-decoration:none;text-align:center", onclick: () => closeSheet() }, "统 Progress: words, tones, speaking, trends"),
     h("label", { class: "lbl", for: "sLang" }, "Language / 语言"), langSel, explainRow,
     window.Ruby ? Ruby.settings() : null,
     Mandapp.coverage && Mandapp.coverage.settings ? Mandapp.coverage.settings() : null,
@@ -2139,14 +2158,23 @@ MOD.register({ id: "skugga", tab: { label: "Shadow", icon: "声", order: 10 },
   activities: [{ type: "shadow", label: "Shadow sentences", unit: "sentences", href: "#skugga", perMin: 1.5, weight: 3, focus: ["speaking", "tones", "listening"] },
     { type: "listen", label: "Listen first", unit: "clips", href: "#lyssna", perMin: 1.2, weight: 2, focus: ["listening"] },
     { type: "tonepairs", label: "Tone pairs", unit: "rounds", href: "#hor", perMin: 2, weight: 0.5, focus: ["tones", "speaking"] }] });
-// Listen: the ear exercises (Listen first, Tone pairs, pronunciation stats) have their own tab, so Shadow is only
-// about saying things after a voice. The exercises themselves still live in skugga.js.
-MOD.register({ id: "listen", tab: { label: "Listen", icon: "听", order: 15 },
-  views: [{ id: "listen", title: "Listen" }, skView("lyssna", "Listen first", { tab: "listen" }), skView("hor", "Tone pairs", { tab: "listen" })] });
-// Pronunciation stats (#stat) are only numbers, so they live under Words › Progress (Mattias 2026-12-04), not in Listen
-// the quick topic generator now lives under Scenes (modules/scenes.js); #amne?q=… fills in the topic
+// Practice (menu B, Mattias 2026-12-04): exercises that train one skill, sorted under Listen / Speak / Read & write. Shadow keeps
+// its own tab (used most), Scenes stay whole, Words is review. The view keeps the id "listen" (#listen; #practice is an alias),
+// the ear exercises themselves still live in skugga.js.
+MOD.register({ id: "listen", tab: { label: "Practice", icon: "练", order: 15 },
+  views: [{ id: "listen", title: "Practice", render: () => practiceSeg() }, skView("lyssna", "Listen first", { tab: "listen" }), skView("hor", "Tone pairs", { tab: "listen" })] });
+function practiceSeg(pick) {
+  let s = pick; if (!s) { try { s = localStorage.getItem("practice-seg") || "listen"; } catch { s = "listen"; } }
+  if (pick) { try { localStorage.setItem("practice-seg", s); } catch { } }
+  document.querySelectorAll("#prSeg button").forEach(b => { b.classList.toggle("on", b.dataset.s === s); b.setAttribute("aria-selected", b.dataset.s === s); });
+  document.querySelectorAll("#v-listen .prsec").forEach(d => { d.hidden = d.dataset.s !== s; });
+}
+document.querySelectorAll("#prSeg button").forEach(b => b.addEventListener("click", () => practiceSeg(b.dataset.s)));
+// Progress is one page (words, tones and recordings via #stat, speaking trends, voice diary), opened from Home and from 我
+MOD.register({ id: "progress-link", home: { order: 90, render: el => { el.append(h("a", { class: "card", href: "#statistik", style: "display:flex;align-items:center;gap:12px;text-decoration:none;color:inherit" }, h("b", { style: "font:700 1.3rem var(--han);color:var(--accent)" }, "统"), h("span", { style: "flex:1;min-width:0" }, h("b", null, "Progress"), h("div", { class: "note" }, "Words, tones, speaking and trends on one page")), h("span", { class: "muted" }, "›"))); } } });
+// the quick topic generator is under Practice › Read & write; #amne?q=… fills in the topic
 MOD.register({ id: "amne",
-  views: [{ id: "amne", title: "Quick topic", tab: "scenes", render: (el, qs) => { renderRecent(); if (Mandapp.difficulty) $("#amneLevel").replaceChildren(Mandapp.difficulty.picker("topic")); const q = new URLSearchParams(qs || "").get("q"); if (q) $("#topicText").value = q; } }],
+  views: [{ id: "amne", title: "Quick topic", tab: "listen", render: (el, qs) => { renderRecent(); if (Mandapp.difficulty) $("#amneLevel").replaceChildren(Mandapp.difficulty.picker("topic")); const q = new URLSearchParams(qs || "").get("q"); if (q) $("#topicText").value = q; } }],
   activities: [{ type: "readText", label: "Read a text", unit: "texts", href: "#amne", perMin: 0.1, weight: 1, focus: ["reading", "characters"] }] });
 // Words and Review are one tab: the tab opens today's review, with Word bank, Add and Progress as sub-pages
 MOD.register({ id: "repetera",
@@ -2155,8 +2183,8 @@ MOD.register({ id: "repetera",
     { type: "newWord", label: "Learn new words", unit: "words", href: "#repetera", perDay: p => p.newPerDay == null ? 15 : p.newPerDay }] });
 MOD.register({ id: "ord", tab: { label: "Words", icon: "词", order: 40, badgeId: "dueBadge", view: "repetera" },
   views: [{ id: "ord", title: "Words", render: () => renderWords() }, { id: "lagg-till", title: "Words", tab: "ord", render: () => { loadDict().catch(() => { }); } },
-    skView("stat", "Pronunciation", { tab: "ord" }),
-    { id: "statistik", title: "Words", tab: "ord", render: () => { (window.SK && SK.syncPron ? SK.syncPron().catch(() => { }) : Promise.resolve()).then(renderStats); } }] });
+    skView("stat", "Pronunciation", { tab: "hem" }),
+    { id: "statistik", title: "Progress", tab: "hem", render: () => { (window.SK && SK.syncPron ? SK.syncPron().catch(() => { }) : Promise.resolve()).then(renderStats); } }] });
 // cards that modules put on the Home start screen
 function renderHomeCards() {
   const sec = MOD.section("hem"); let host = $("#homeCards"); if (!host) { host = h("div", { id: "homeCards", class: "stack" }); sec.append(host); }
@@ -2167,6 +2195,7 @@ let lastView = null;
 function route() {
   let [v, qs] = location.hash.slice(1).split("?");
   if (v === "idag") v = "amne";
+  if (v === "practice") v = "listen";
   // the separate tone pair page was merged into Tone pairs (#hor) 2026-12-04; old links (#tonpar, #tonpar?q=31) still work
   if (v === "tonpar") { v = "hor"; history.replaceState(null, "", "#hor" + (qs ? "?" + qs : "")); }
   if (!MOD.hasView(v)) v = "hem";
@@ -2190,8 +2219,10 @@ function onWordsChanged() {
   if (v === "skugga" && window.SK) SK.show("skugga");
   if (v === "hem") renderHomeCards();
 }
-function setDueBadges(n) { for (const id of ["dueBadge", "dueBadge2", "dueBadge3"]) { const b = document.getElementById(id); if (b) { b.textContent = n; b.hidden = !n; } } }
+function setDueBadges(n) { n += gramDue(); for (const id of ["dueBadge", "dueBadge2", "dueBadge3"]) { const b = document.getElementById(id); if (b) { b.textContent = n; b.hidden = !n; } } }
 setInterval(() => setDueBadges(dueCountForBadge()), 60000);
+// grammar cards (Build sentences) are part of Review: counted on the Words badge, offered after the word cards
+function gramDue() { try { return Mandapp.grammar ? Mandapp.grammar.dueCount() : 0; } catch { return 0; } }
 
 /* ============ boot ============ */
 applyTheme();

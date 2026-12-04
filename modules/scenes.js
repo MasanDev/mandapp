@@ -106,11 +106,7 @@ Answer only with JSON: {"hanzi":"...","pinyin":"with tone marks","gloss":"short 
         h("div", { style: "min-width:0;flex:1" }, h("span", null, "✓ "), h("b", { "data-noi18n": "" }, s.title), " ", h("span", { class: "zh muted", "data-noi18n": "" }, s.zh),
           h("div", { class: "note" }, (s.knownMarked ? t("Marked as known") + " · " : "") + (s.realLife && s.triedForReal ? t("Tried for real") + " · " : "") + (ov.length ? t("Shares words:") + " " + ov.join(", ") : t("{n} words", { n: s.words.length })))),
         h("span", { class: "muted" }, "›")); })) : null,
-      h("div", { class: "lbl" }, "Use your Chinese"),
-      h("div", { class: "tiles2" },
-        h("a", { class: "card scrow", href: "#write", style: "flex-direction:column;align-items:flex-start;gap:2px" }, h("b", null, "✎ " + t("Write and rewrite")), h("span", { class: "note" }, "Write, compare with a model, rewrite")),
-        h("a", { class: "card scrow", href: "#fluency", style: "flex-direction:column;align-items:flex-start;gap:2px" }, h("b", null, "🎙 " + t("Speak freely")), h("span", { class: "note" }, "4/3/2 talk and retelling"))),
-      h("a", { href: "#amne", class: "note", style: "align-self:center" }, "Quick topic: words, a dialogue or a text for anything")
+      // Write and rewrite, Speak freely and Quick topic moved to Practice (menu B, 2026-12-04): Scenes holds only scenes
     ].filter(Boolean));
   }
 

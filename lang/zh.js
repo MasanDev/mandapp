@@ -348,4 +348,8 @@ I18N.add("zh", { "Your recordings and tone pair results": "你的录音和声调
   "Practising tone pair {k}": "正在练声调组合 {k}", "All pairs": "全部组合", "Hardest pairs:": "最难的组合：",
   "Hardest first. Tap a pair to practise it.": "最难的排在前面。点一个组合来练习。", "hearing {p}": "听对 {p}",
   "Tones, tone pairs and recordings ›": "声调、声调组合和录音 ›", "‹ Progress": "‹ 进度", "Export": "导出",
-  "No pronunciation stats yet. Practise Tone pairs under Listen or record in Shadow and they show up here.": "还没有发音统计。在“听”里练声调组合或在“跟读”里录音，结果就会显示在这里。" });
+  "No pronunciation stats yet. Practise Tone pairs under Practice or record in Shadow and they show up here.": "还没有发音统计。在“练习”里练声调组合或在“跟读”里录音，结果就会显示在这里。",
+  "Practice": "练习", "Speak": "说", "Read & write": "读写", "‹ Practice": "‹ 练习", "Say it after a voice. Also its own tab.": "跟着声音说。也有自己的标签页。",
+  "Once a month: the same passage and one free minute": "每月一次：同一段文字加一分钟自由说", "Quick topic": "快速主题", "Words, a dialogue or a text for anything": "任何主题的词语、对话或短文",
+  "Meaning and sound parts, stroke order": "形旁、声旁和笔顺", "统 Progress: words, tones, speaking, trends": "统 进度：词语、声调、口语、趋势", "Words, tones, speaking and trends on one page": "词语、声调、口语和趋势都在一页",
+  "Grammar: {n} card to build": "语法：{n} 张组句卡", "Grammar: {n} cards to build": "语法：{n} 张组句卡", "Continue: {n} grammar card": "继续：{n} 张语法卡", "Continue: {n} grammar cards": "继续：{n} 张语法卡", "Back to Review": "回到复习" });
