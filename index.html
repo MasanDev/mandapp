@@ -1066,6 +1066,7 @@ const QWEN_NEED_KEY = "Add your Alibaba Model Studio (Qwen) API key under Settin
 const QWEN_MSG = {
   not_granted: QWEN_NEED_KEY, no_key: QWEN_NEED_KEY,
   bad_key: "Qwen rejected the key (401). Check that it is the whole key copied when it was created (not the masked one from the list), that the region matches the console's region, and add your workspace ID below.",
+  qwen_ws_blocked: "The workspace address does not accept calls from the browser (CORS), and the public Singapore address rejected the key (401). Check that the key is the whole key copied when it was created: Reset it in the console, copy it right away and paste it here.",
   qwen_masked: "The pasted Qwen key contains ****: that is the masked copy from the key list. The console shows the whole key only once, when it is created. Create a new key (or Reset), copy it right away and paste it here.",
   permission: "The Qwen key has no access to this model in the chosen region.",
   no_credit: "The Alibaba Cloud account has no free quota or credit left for this model. Top up in the Model Studio console.",

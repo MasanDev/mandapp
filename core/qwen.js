@@ -45,12 +45,26 @@
     return r.host;
   }
   // POST to the active host; with a workspace ID set, a 401 is retried once on the other host (public ↔ workspace)
+  // POST to the active host. With a workspace ID set (outside Frankfurt), a 401 is retried once on the public host, and so is a
+  // network error: the workspace host may not allow calls straight from a browser (no CORS headers), the public one does.
+  // Once the workspace host has failed that way, this page goes to the public host first.
+  let wsBlocked = false;
   async function post(path, k, headers, body) {
     if (/\*/.test(k)) throw { code: "qwen_masked" };
     const go = h => fetch("https://" + h + path, { method: "POST", headers: Object.assign({ "content-type": "application/json", authorization: "Bearer " + k }, headers || {}), body });
-    const first = host();
-    let r = await go(first);
-    if (r.status === 401 && workspace() && !REGIONS[region()].ws) { const other = first === host(true) ? null : host(true); if (other) { try { const r2 = await go(other); if (r2.status !== 401) r = r2; } catch { } } }
+    const canSwap = !!workspace() && !REGIONS[region()].ws;
+    const pubFirst = canSwap && wsBlocked;
+    const first = pubFirst ? host(true) : host(), other = canSwap ? (pubFirst ? host() : host(true)) : null;
+    let r;
+    try { r = await go(first); }
+    catch (e) {
+      if (!other || pubFirst) throw e;
+      wsBlocked = true;
+      const r2 = await go(other);   // a network error here is thrown as usual
+      r2.wsBlocked = true; return r2;
+    }
+    if (r.status === 401 && other) { try { const r2 = await go(other); if (r2.status !== 401) r = r2; } catch { if (!pubFirst) wsBlocked = true; } }
+    if (wsBlocked && canSwap) r.wsBlocked = true;
     return r;
   }
   // which text provider is active: "anthropic" (default) or "qwen"
@@ -113,7 +127,7 @@
     let r; try { r = await post("/compatible-mode/v1/chat/completions", k, null, JSON.stringify(req)); }
     catch (e) { if (e && e.code) throw e; throw { code: "network", qwen: true }; }
     let j = null; try { j = await r.json(); } catch { }
-    if (!r.ok) { const e = errCode(r.status, j); console.warn("Qwen API", r.status, j); throw e; }
+    if (!r.ok) { const e = errCode(r.status, j); console.warn("Qwen API", r.status, j); if (r.wsBlocked && e.code === "bad_key") e.code = "qwen_ws_blocked"; throw e; }
     return fromOpenAI(j || {});
   }
 
@@ -135,7 +149,7 @@
       r = await post("/api/v1/services/aigc/multimodal-generation/generation", k, { "X-DashScope-SSE": "enable" },
         JSON.stringify({ model: TTS_MODEL, input: { text: String(text), voice, language_type: "Chinese" } }));
     } catch (e) { if (e && e.code) throw e; throw { code: "qwen_net" }; }
-    if (!r.ok) { let j = null; try { j = await r.json(); } catch { } console.warn("Qwen TTS", r.status, j); const e = errCode(r.status, j); throw { code: e.code === "bad_key" ? "qwen_key" : e.code === "rate_limited" ? "qwen_quota" : "qwen_http", status: r.status, detail: e.detail }; }
+    if (!r.ok) { let j = null; try { j = await r.json(); } catch { } console.warn("Qwen TTS", r.status, j); const e = errCode(r.status, j); throw { code: e.code === "bad_key" ? (r.wsBlocked ? "qwen_ws_blocked" : "qwen_key") : e.code === "rate_limited" ? "qwen_quota" : "qwen_http", status: r.status, detail: e.detail }; }
     // SSE: lines "data:{json}", each with output.audio.data (base64 pcm16, 24 kHz); a non-SSE answer may carry output.audio.url instead
     const raw = await r.text(); const chunks = []; let url = "";
     for (const line of raw.split(/\r?\n/)) {
@@ -177,6 +191,7 @@ I18N.add("zh", {
   "Frankfurt needs your Model Studio workspace ID. Add it under Settings, or choose another region.": "法兰克福需要你的 Model Studio 业务空间 ID。请在设置里添加，或选择其他地域。",
   "The pasted Qwen key contains ****: that is the masked copy from the key list. The console shows the whole key only once, when it is created. Create a new key (or Reset), copy it right away and paste it here.": "粘贴的 Qwen 密钥里有 ****：这是密钥列表里的遮盖版本。控制台只在创建时显示一次完整密钥。请新建（或重置）密钥，立刻复制并粘贴到这里。",
   "Qwen rejected the key (401). Check that it is the whole key copied when it was created (not the masked one from the list), that the region matches the console's region, and add your workspace ID below.": "Qwen 拒绝了密钥（401）。请确认这是创建时复制的完整密钥（不是列表里的遮盖版本）、地域和控制台一致，并在下面填入业务空间 ID。",
+  "The workspace address does not accept calls from the browser (CORS), and the public Singapore address rejected the key (401). Check that the key is the whole key copied when it was created: Reset it in the console, copy it right away and paste it here.": "业务空间地址不接受浏览器直接调用（CORS），公共新加坡地址又拒绝了密钥（401）。请确认这是创建时复制的完整密钥：在控制台重置密钥，立刻复制并粘贴到这里。",
   "Workspace ID or API host (recommended; required for Frankfurt)": "业务空间 ID 或 API 地址（推荐；法兰克福必填）",
   "Find it in the Model Studio console: Settings → Workspaces → the ID of your workspace (for example ws-abc123…), or copy its API host. Pasting the whole host also works.": "在 Model Studio 控制台找：设置 → 业务空间 → 你的业务空间 ID（例如 ws-abc123…），或复制它的 API 地址。直接粘贴整个地址也可以。",
   "{s} voice: {v}": "{s} 声音：{v}", "Getting the voice…": "正在获取声音…", "Read by the {s} voice.": "由 {s} 语音朗读。",
