@@ -342,3 +342,4 @@ I18N.add("zh", {
   "Sentences with the word": "含这个词的句子", "Read by the Azure voice.": "由 Azure 语音朗读。", "Read by the device voice. Add an Azure key under 我 for a natural voice.": "由设备语音朗读。在“我”里添加 Azure 密钥可以听到自然的语音。",
   "The words are read by the Azure voice, or the device voice without an Azure key. Pairs follow the written tone; 3+3 is pronounced 2+3.": "这些词由 Azure 语音朗读；没有 Azure 密钥时用设备语音。组合按书面声调排列；3+3 读作 2+3。"
 });
+I18N.add("zh", { "Marked. Find it in Word bank › Marked.": "已标记，可在 词库 › 已标记 中找到。", "Added to Shadow › Saved": "已加入 跟读 › 已保存", "In Shadow ✓": "已在跟读 ✓", "Example sentence": "例句", "Play over": "重新播放" });
