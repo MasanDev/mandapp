@@ -9,7 +9,7 @@
    - HelloChinese/Duolingo: "I'm new to Chinese" skips the test, and the app sets up lessons at your level right after.
    Modes: Quick (about 3 minutes: can-do question + adaptive vocabulary and listening, mixed) and Deep (about 15 minutes:
    about you, can-do, vocabulary, listening, reading, grammar (fill in the gap, like HSK 选词填空), tones).
-   "Start clean" erases progress (words, reviews, shadowing, scenes, teacher chat and notes) but keeps keys and settings.
+   "Start clean" erases everything personal (progress, texts, teacher chat and notes, profile) but keeps keys and settings.
    After the result the learner gets a starter pack: words at the edge of their level into Review, Listen first length
    set, a fresh week plan. (Shadow is free practice; the random button in Explore picks sentences at the new level.)
    Scores are computed locally; Claude is only used (optionally) for a comment on the result.
@@ -166,36 +166,53 @@
     show(h("h2", { style: "margin:0" }, "Start clean"),
       h("div", { class: "card stack" },
         h("b", null, "This erases"),
-        h("div", { class: "note" }, "Your word bank and reviews, shadowing history and recordings, Listen first, tone-pair and ear-training results, scenes, the activity log and week plan, the teacher's chat, comments and notes, idioms, and your profile and placement result."),
+        h("div", { class: "note" }, "Your word bank and reviews, shadowing history and recordings, your own and generated shadow texts, Listen first, tone-pair and ear-training results, scenes, stories, writing, grammar, fluency rounds and voice diary, the activity log, week plan and difficulty, the teacher's chat, comments and notes, idioms, and your profile, interests, goals and placement result."),
         h("b", null, "This is kept"),
-        h("div", { class: "note" }, "Your Anthropic and Azure keys, language, theme, voice settings, new words per day, the dictionary, the sentence library and your test recordings for the pronunciation model."),
+        h("div", { class: "note" }, "Your Anthropic and Azure keys, the tester token, language, theme, pinyin, first language, voice and practice settings, new words per day, the dictionary, cached voice audio, the sentence library and your test recordings for the pronunciation model."),
         h("div", { class: "note" }, "It cannot be undone. Export a backup first if you might want your data back."),
         ctx.exportData ? h("button", { class: "btn block", type: "button", onclick: () => ctx.exportData() }, "Export a backup first") : null,
         go),
       h("button", { class: "btn ghost block", type: "button", onclick: () => start() }, "Back"));
   }
-  const WIPE_LS = ["mandapp-activity-v1", "mandapp-week-plan-v1", "mandapp-teacher-chat-v1", "mandapp-teacher-v1", "mandapp-memory-v1", "mandapp-idioms-v1",
-    "mandapp-placement-later", "mandapp-placement-offered", "mandapp-to-studio", "mandapp-studio-import", "mandapp-studio-stats", "studio-cur", "mandapp-local-v1"];
-  async function wipe() {
-    audio.pause();
-    await ctx.resetAll();                          // words, logs and profile in the main store (keeps settings in the profile)
-    await ctx.kv.set("scenes-v1", []);
-    await new Promise(res => {                     // shadowing progress in its own database; keep the sentence library and test recordings
-      let r; try { r = indexedDB.open("mandapp-studio", 1); } catch { return res(); }
-      r.onupgradeneeded = () => { try { r.transaction.abort(); } catch { } };   // never create it here
-      r.onerror = () => res();
+  // Start clean keeps only keys, display and practice settings, the dictionary, the voice cache, the sentence library and test
+  // recordings. Everything else the app stores is erased: a keep-list, so data added by new modules is erased too.
+  const KEEP_LS = new Set(["mandapp-api-key", "mandapp-azure-key", "mandapp-azure-region", "mandapp-azure-voices", "mandapp-voice-opts",
+    "mandapp-lang", "mandapp-theme", "mandapp-pinyin", "mandapp-pinyin-reveal", "mandapp-l1", "mandapp-explain-en", "mandapp-mode", "mandapp-produce",
+    "mandapp-review-ui", "mandapp-known-hsk", "mandapp-calls", "mandapp-teacher-practice", "mandapp-shadow-src",
+    "studio-gh-repo", "studio-gh-token", "studio-voice", "studio-speed", "studio-gen", "studio-acc", "studio-curve2", "studio-syl",
+    "shadow-after", "shadow-hands", "shadow-pre", "shadow-text", "shadow-tab2", "ls-speed", "ls-mode", "ls-src", "fluency-mode", "fluency-short", "story-skip-listen"]);
+  const keepLs = k => KEEP_LS.has(k) || /^mandapp-fb-/.test(k);                  // tester feedback set-up and queue
+  const APP_LS = /^(mandapp-|studio-|shadow-|ls-|story-|fluency-)/;               // other pages on the same github.io origin are left alone
+  const keepMain = k => k === "cedict-v1" || k === "data-v1" || k === "voice-index" || /^voice:/.test(String(k));   // data-v1 is reset by resetAll
+  const keepStudio = k => k === "tests" || k === "words-text" || /^seeded/.test(String(k));
+  // delete every key of an object store that keep() does not keep; never creates the database
+  function sweep(dbName, stores, perStore) {
+    return new Promise(res => {
+      let r; try { r = indexedDB.open(dbName); } catch { return res(); }
+      r.onupgradeneeded = () => { try { r.transaction.abort(); } catch { } };
+      r.onerror = () => res(); r.onblocked = () => res();
       r.onsuccess = () => {
         const d = r.result; let tx;
-        try { tx = d.transaction(["attempts", "kv", "items"], "readwrite"); } catch { d.close(); return res(); }
-        tx.objectStore("attempts").clear();
-        const kv = tx.objectStore("kv"); for (const k of ["srs", "lsrs", "daypass", "listen", "shhist"]) kv.delete(k);
-        const items = tx.objectStore("items"); const q = items.getAll();
-        q.onsuccess = () => { for (const it of q.result || []) if (!PACKS.has(it.source)) items.delete(it.id); };
+        try { tx = d.transaction(stores.filter(n => d.objectStoreNames.contains(n)), "readwrite"); } catch { d.close(); return res(); }
+        for (const n of tx.objectStoreNames) perStore(n, tx.objectStore(n));
         tx.oncomplete = () => { d.close(); res(); }; tx.onerror = () => { d.close(); res(); }; tx.onabort = () => { d.close(); res(); };
       };
     });
+  }
+  const dropKeys = (st, keep) => { const q = st.getAllKeys(); q.onsuccess = () => { for (const k of q.result || []) if (!keep(k)) st.delete(k); }; };
+  async function wipe() {
+    audio.pause();
+    await ctx.resetAll();                          // words, logs and profile in the main store (keeps settings in the profile)
+    // the rest of the main store: scenes, stories, writing, grammar, fluency, voice diary and anything a module adds later
+    await sweep("mandapp", ["kv"], (n, st) => dropKeys(st, keepMain));
+    // shadowing: attempts, schedules, focus, results and own/generated texts; keep the sentence library and test recordings
+    await sweep("mandapp-studio", ["attempts", "kv", "items"], (n, st) => {
+      if (n === "attempts") st.clear();
+      else if (n === "kv") dropKeys(st, keepStudio);
+      else { const q = st.getAll(); q.onsuccess = () => { for (const it of q.result || []) if (!PACKS.has(it.source)) st.delete(it.id); }; }
+    });
     const keys = []; try { for (let i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i)); } catch { }
-    for (const k of keys) if (WIPE_LS.includes(k) || /^mandapp-idiom-learned-/.test(k)) { try { localStorage.removeItem(k); } catch { } }
+    for (const k of keys) if (k && APP_LS.test(k) && !keepLs(k)) { try { localStorage.removeItem(k); } catch { } }
   }
 
   /* ---------- deep step 1: about you ---------- */
@@ -633,8 +650,8 @@ Write a short, warm and concrete comment (3–4 sentences) in ${lang}: what the 
     "Start clean": "清空重来", "Erase your progress and start over from zero. Keys and settings are kept.": "清除学习进度，从零开始。密钥和设置会保留。",
     "Tap again to erase everything": "再点一次即全部清除", "Erase my progress": "清除我的进度", "Erasing…": "正在清除…", "Could not erase everything": "无法全部清除",
     "This erases": "会清除", "This is kept": "会保留",
-    "Your word bank and reviews, shadowing history and recordings, Listen first, tone-pair and ear-training results, scenes, the activity log and week plan, the teacher's chat, comments and notes, idioms, and your profile and placement result.": "词库和复习记录、跟读记录和录音、先听后读、声调组合和听辨结果、场景、活动记录和周计划、老师的聊天、点评和笔记、成语，以及你的个人资料和分级结果。",
-    "Your Anthropic and Azure keys, language, theme, voice settings, new words per day, the dictionary, the sentence library and your test recordings for the pronunciation model.": "Anthropic 和 Azure 密钥、语言、主题、语音设置、每天新词数、词典、句子库，以及为发音模型录的测试录音。",
+    "Your word bank and reviews, shadowing history and recordings, your own and generated shadow texts, Listen first, tone-pair and ear-training results, scenes, stories, writing, grammar, fluency rounds and voice diary, the activity log, week plan and difficulty, the teacher's chat, comments and notes, idioms, and your profile, interests, goals and placement result.": "词库和复习记录、跟读记录和录音、自己的和生成的跟读文本、先听后读、声调组合和听辨结果、场景、故事、写作、语法、流利度练习和语音日记、活动记录、周计划和难度、老师的聊天、点评和笔记、成语，以及你的个人资料、兴趣、目标和分级结果。",
+    "Your Anthropic and Azure keys, the tester token, language, theme, pinyin, first language, voice and practice settings, new words per day, the dictionary, cached voice audio, the sentence library and your test recordings for the pronunciation model.": "Anthropic 和 Azure 密钥、测试令牌、语言、主题、拼音、母语、语音和练习设置、每天新词数、词典、语音缓存、句子库，以及为发音模型录的测试录音。",
     "It cannot be undone. Export a backup first if you might want your data back.": "此操作无法撤销。如果以后可能还需要这些数据，请先导出备份。",
     "Export a backup first": "先导出备份", "Back": "返回", "Everything is erased. Pick how to find your level.": "已全部清除。请选择如何测试你的水平。",
     "First a few questions about how you want to study. The week plan on the start screen is built from them.": "先回答几个关于学习方式的问题。首页的周计划会根据这些来安排。",
