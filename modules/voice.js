@@ -204,9 +204,9 @@
     return { voice: op.narrator, style: o.style || "" };
   }
   const MSG = {
-    qwen_key: "The Qwen key or region does not work for voice. Check them in Settings (我).", qwen_quota: "Qwen voice: too many requests or no quota left. Using the device voice.",
+    qwen_key: "Qwen rejected the key (401). Check that it is the whole key copied when it was created (not the masked one from the list), that the region matches the console's region, and add your workspace ID below.", qwen_quota: "Qwen voice: too many requests or no quota left. Using the device voice.",
     qwen_net: "Could not reach Qwen voice. If it never works, Alibaba may be blocking calls straight from the browser (CORS). Using the device voice.",
-    qwen_http: "Qwen could not read this aloud. Using the device voice.", qwen_workspace: "Frankfurt needs your Model Studio workspace ID (Settings).",
+    qwen_http: "Qwen could not read this aloud. Using the device voice.", qwen_workspace: "Frankfurt needs your Model Studio workspace ID (Settings).", qwen_masked: "The pasted Qwen key contains ****: that is the masked copy from the key list. The console shows the whole key only once, when it is created. Create a new key (or Reset), copy it right away and paste it here.",
     azure_key: "The Azure key or region does not work. Check them in Settings (我).", azure_quota: "Azure: the free monthly quota is used up (or too many requests). Using the device voice.", azure_net: "Could not reach Azure. Using the device voice.", azure_http: "Azure could not read this aloud. Using the device voice." };
   async function speak(text, o) {
     const c = choose(o, text); const rate = (o && o.rate != null) ? o.rate : opts().rate;

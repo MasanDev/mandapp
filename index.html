@@ -1065,7 +1065,8 @@ const SAMPLE_MSG = {
 const QWEN_NEED_KEY = "Add your Alibaba Model Studio (Qwen) API key under Settings (我 at the top right), or switch back to Claude there.";
 const QWEN_MSG = {
   not_granted: QWEN_NEED_KEY, no_key: QWEN_NEED_KEY,
-  bad_key: "The Qwen key does not work in the chosen region. Check the key and the region under Settings.",
+  bad_key: "Qwen rejected the key (401). Check that it is the whole key copied when it was created (not the masked one from the list), that the region matches the console's region, and add your workspace ID below.",
+  qwen_masked: "The pasted Qwen key contains ****: that is the masked copy from the key list. The console shows the whole key only once, when it is created. Create a new key (or Reset), copy it right away and paste it here.",
   permission: "The Qwen key has no access to this model in the chosen region.",
   no_credit: "The Alibaba Cloud account has no free quota or credit left for this model. Top up in the Model Studio console.",
   network: "Could not reach Qwen. Check your connection. If it never works, Alibaba may be blocking calls straight from the browser (CORS).",
@@ -2113,7 +2114,8 @@ function aiSettings() {
   const qReg = h("select", { id: "sQReg" }, Object.entries(window.Qwen ? Qwen.REGIONS : {}).map(([k, r]) => h("option", { value: k }, r.n)));
   if (window.Qwen) qReg.value = Qwen.region();
   const qWs = h("input", { type: "text", id: "sQWs", value: window.Qwen ? Qwen.workspace() : "", placeholder: "ws-…", autocomplete: "off", spellcheck: "false" });
-  const wsRow = h("div", { class: "stack", style: "gap:4px" }, h("label", { class: "small", for: "sQWs" }, "Workspace ID (Frankfurt only)"), qWs);
+  const wsRow = h("div", { class: "stack", style: "gap:4px" }, h("label", { class: "small", for: "sQWs" }, "Workspace ID or API host (recommended; required for Frankfurt)"), qWs,
+    h("div", { class: "note" }, "Find it in the Model Studio console: Settings → Workspaces → the ID of your workspace (for example ws-abc123…), or copy its API host. Pasting the whole host also works."));
   const note = h("div", { class: "note" });
   const aBox = h("div", { class: "stack", style: "gap:8px" }, h("label", { class: "lbl", for: "sKey" }, "Anthropic API key"), keyIn);
   const qBox = h("div", { class: "stack", style: "gap:8px" }, h("label", { class: "lbl", for: "sQKey" }, "Qwen API key (Model Studio)"), qKey,
@@ -2125,7 +2127,7 @@ function aiSettings() {
   };
   // the Qwen key is shown when Qwen is used for text or for voice (same Model Studio key for both)
   const voiceQwen = () => !!(Mandapp.voice && Mandapp.voice.provider && Mandapp.voice.provider() === "qwen");
-  const show = () => { aBox.hidden = prov.value !== "anthropic"; qBox.hidden = prov.value !== "qwen" && !voiceQwen(); wsRow.hidden = !(window.Qwen && Qwen.REGIONS[qReg.value] && Qwen.REGIONS[qReg.value].ws); };
+  const show = () => { aBox.hidden = prov.value !== "anthropic"; qBox.hidden = prov.value !== "qwen" && !voiceQwen(); };
   const save = () => {
     if (window.Qwen) { Qwen.setTextProvider(prov.value); Qwen.setKey(qKey.value); Qwen.setRegion(qReg.value); Qwen.setWorkspace(qWs.value); }
     saveKey(keyIn.value); status();
