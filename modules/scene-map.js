@@ -1,4 +1,4 @@
-/* Map: your scenes as a journey, opened with the round 图 button next to 我 at the top right (not a tab). Handled scenes, the one you are in the middle of, and suggested next stops are drawn as
+/* Map: your scenes as a journey, opened with the round 图 button next to 我 at the top right, shown only on the Scenes pages (not a tab). Handled scenes, the one you are in the middle of, and suggested next stops are drawn as
    places along a winding road. Tap a place to open the scene, or a suggestion to start building it. Reads the scenes
    from modules/scenes.js (Mandapp.scenes); stores nothing of its own. */
 (function () {
@@ -71,7 +71,8 @@
     const wrap = document.createElement("div"); wrap.className = "topbtns"; me.replaceWith(wrap);
     const a = document.createElement("a"); a.id = "btnMap"; a.className = "me"; a.href = "#karta"; a.textContent = "图"; a.setAttribute("aria-label", t("Map"));
     wrap.append(a, me);
-    const sync = () => { a.classList.toggle("on", (location.hash.slice(1).split("?")[0]) === "karta"); a.setAttribute("aria-label", t("Map")); };
+    // only on the Scenes pages (scene list, a scene, the map), not on every tab (Mattias, tester feedback mandapp-tester#7)
+    const sync = () => { const v = location.hash.slice(1).split("?")[0]; a.hidden = !["scenes", "scene", "karta"].includes(v); a.classList.toggle("on", v === "karta"); a.setAttribute("aria-label", t("Map")); };
     window.addEventListener("hashchange", sync); window.addEventListener("langchange", sync); sync();
   }
 
