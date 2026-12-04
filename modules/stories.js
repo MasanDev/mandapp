@@ -88,7 +88,7 @@ Answer only with JSON: {"title":"...","premise":"...","people":["王丽 – a nu
       catch (e) { note.textContent = c.sampleMsg(e); go.disabled = false; }
     } }, "Start a new series");
     el.replaceChildren(...[
-      h("div", { class: "subhead" }, h("a", { href: "#listen" }, "‹ " + t("Listen"))),
+      h("div", { class: "subhead" }, h("a", { href: "#listen" }, "‹ " + t("Practice"))),
       h("div", { class: "note" }, "Easy stories in episodes, written for the words you know (about 98 % known), so you can read a lot without a dictionary. Hear each episode first, then read it. Reading a lot of easy text is how vocabulary and reading speed grow."),
       h("div", { class: "tiles2" }, h("div", { class: "tile" }, h("b", null, String(R.week)), t("characters read this week")), h("div", { class: "tile" }, h("b", null, String(R.all)), t("characters read in total"))),
       S.length ? h("div", { class: "lbl" }, "Your series") : null,

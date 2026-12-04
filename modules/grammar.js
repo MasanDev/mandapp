@@ -204,16 +204,11 @@ Answer only with JSON: {"correct":true,"usedPattern":true,"hint":"","corrected":
 
   /* ---------- shared bits of UI ---------- */
   function subtabs(c) {
-    return c.h("div", { class: "subtabs gmsub" }, c.h("a", { href: "#repetera" }, "Review"), c.h("a", { href: "#ord" }, "Word bank"), c.h("a", { href: "#lagg-till" }, "Add"), c.h("a", { href: "#statistik" }, "Progress"), c.h("a", { href: "#grammar", class: "on" }, "Grammar"));
+    return c.h("div", { class: "subtabs gmsub" }, c.h("a", { href: "#repetera" }, "Review"), c.h("a", { href: "#ord" }, "Word bank"), c.h("a", { href: "#grammar", class: "on" }, "Grammar"), c.h("a", { href: "#lagg-till" }, "Add"));
   }
-  // the Words sub-pages in index.html get a fourth link to Grammar
+  // the Words sub-pages in index.html link Grammar as their third sub-page (Review · Word bank · Grammar · Add)
   function patchSubtabs() {
-    document.querySelectorAll(".subtabs:not(.gmsub)").forEach(s => {
-      if (!s.querySelector('a[href="#ord"]')) return;
-      let a = s.querySelector('a[href="#grammar"]');
-      if (!a) { a = document.createElement("a"); a.href = "#grammar"; s.append(a); s.style.gridTemplateColumns = "repeat(4,1fr)"; }
-      a.textContent = t("Grammar");
-    });
+    document.querySelectorAll(".subtabs:not(.gmsub) a[href=\"#grammar\"]").forEach(a => { a.textContent = t("Grammar"); });
     // "Hear the grammar" is not a tile in Listen any more (Mattias 2026-12-04: Words is the review tab); it opens from Grammar
   }
   const STEPS = [["understand", "Understand"], ["notice", "Notice"], ["retrieve", "Retrieve"], ["use", "Use"]];
@@ -469,7 +464,8 @@ Answer only with JSON: {"correct":true,"usedPattern":true,"hint":"","corrected":
   }
   async function reviewView(el, qs, c) {
     ctx = c; await load(); const h = c.h; el.classList.add("stack");
-    const q = new URLSearchParams(qs || "").get("q"); const top = [back(c, q ? "#grammar-p?q=" + q : "#grammar", "Grammar")];
+    const q = new URLSearchParams(qs || "").get("q"); const fromReview = new URLSearchParams(qs || "").get("from") === "review";
+    const top = [fromReview ? back(c, "#repetera", "Review") : back(c, q ? "#grammar-p?q=" + q : "#grammar", "Grammar")];
     const key = q || "due";
     if (RS.key !== key) {
       Object.assign(RS, { key, i: 0, n: 0, right: 0, mode: q ? "practice" : "due" });
@@ -484,8 +480,9 @@ Answer only with JSON: {"correct":true,"usedPattern":true,"hint":"","corrected":
     }
     if (RS.i >= RS.queue.length) {
       for (const id of new Set(RS.queue)) { const r = rec(id); r.steps.retrieve = r.steps.retrieve || day(); } save();
+      try { if (typeof setDueBadges === "function" && typeof dueCountForBadge === "function") setDueBadges(dueCountForBadge()); } catch { }
       el.replaceChildren(...top, h("div", { class: "card empty" }, h("b", null, "Done for now!"), h("div", null, t("{a} of {b} built right", { a: RS.right, b: RS.n })),
-        h("div", { class: "row", style: "justify-content:center;gap:8px;margin-top:12px" }, h("a", { class: "btn", href: "#grammar", style: "text-decoration:none" }, "Grammar"), q ? h("button", { class: "btn primary", type: "button", onclick: () => { RS.key = ""; route(); } }, "Five more") : null)));
+        h("div", { class: "row", style: "justify-content:center;gap:8px;margin-top:12px" }, fromReview ? h("a", { class: "btn primary", href: "#repetera", style: "text-decoration:none" }, "Back to Review") : null, h("a", { class: "btn", href: "#grammar", style: "text-decoration:none" }, "Grammar"), q ? h("button", { class: "btn primary", type: "button", onclick: () => { RS.key = ""; route(); } }, "Five more") : null)));
       RS.key = ""; return;
     }
     const p = P(RS.queue[RS.i]); const r = rec(p.id);
@@ -597,7 +594,7 @@ Answer only with JSON: {"correct":true,"usedPattern":true,"hint":"","corrected":
   Mandapp.grammar = { patterns: () => PATTERNS.slice(), weekIds: () => { try { return weekIds(); } catch { return []; } }, promptLine, focusMatch, dueCount: () => dueList().length, start: startLearning };
 
   const css = document.createElement("style");
-  css.textContent = ".gmsub{grid-template-columns:repeat(5,1fr)}.gmrow{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--line);text-decoration:none;color:inherit}.gmrow:last-child{border-bottom:0}.gmrow small{display:block;color:var(--muted)}.gmlvl summary{cursor:pointer}"
+  css.textContent = ".gmsub{grid-template-columns:repeat(4,1fr)}.gmrow{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--line);text-decoration:none;color:inherit}.gmrow:last-child{border-bottom:0}.gmrow small{display:block;color:var(--muted)}.gmlvl summary{cursor:pointer}"
     + ".gmmark{background:var(--accent-soft);color:var(--accent);border-radius:4px;padding:0 2px}.gmform{font-size:1.05rem;font-weight:600;color:var(--accent)}.gmplay{font-size:2rem;padding:16px 26px}.gmprompt{font-size:1.1rem;font-weight:600}"
     + ".gmans{min-height:52px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px;border:1px dashed var(--line);border-radius:12px}.gmbank{display:flex;flex-wrap:wrap;gap:6px}"
     + ".gmtile{font-family:var(--han);font-size:1.15rem;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer}.gmtile.on{background:var(--accent-soft);border-color:var(--accent)}"

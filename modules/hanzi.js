@@ -70,13 +70,27 @@
     det.addEventListener("toggle", () => { if (!det.open) return; if (DATA) fill(); else { body.replaceChildren(h("div", { class: "note" }, t("Loading…"))); load().then(fill); } });
     return det;
   }
+  // #hanzi (Practice › Read & write): type a word, or pick one you are learning, and open its parts and ✍ Write
+  function view(el) {
+    const h = ctx.h; el.classList.add("stack");
+    const out = h("div", { class: "stack" });
+    const show = word => { const b = block(word); out.replaceChildren(b || h("div", { class: "note" }, t("Type Chinese characters."))); if (b) b.open = true; };
+    const inp = h("input", { type: "search", id: "hzQ", placeholder: t("Characters, e.g. 银行"), autocomplete: "off", style: "flex:1;min-width:0" });
+    inp.addEventListener("keydown", e => { if (e.key === "Enter") show(inp.value.trim()); });
+    const ws = ctx.words().filter(w => !w.suspended && w.card && (w.card.state === 1 || w.card.state === 3 || w.card.state === 0) && HAN.test(w.hanzi || "")).slice(0, 24);
+    el.replaceChildren(
+      h("div", { class: "card stack" }, h("div", { class: "row" }, inp, h("button", { class: "btn primary", type: "button", onclick: () => show(inp.value.trim()) }, t("Show"))),
+        ws.length ? h("div", { class: "lbl" }, t("Words you are learning")) : null,
+        ws.length ? h("div", { class: "row", style: "flex-wrap:wrap;gap:6px" }, ws.map(w => h("button", { class: "chip zh", type: "button", "data-noi18n": "", onclick: () => { inp.value = w.hanzi; show(w.hanzi); } }, w.hanzi))) : null),
+      out);
+  }
   Mandapp.hanzi = { block, load, data: () => DATA };
-  Mandapp.modules.register({ id: "hanzi", activities: [{ type: "hanzi", label: "Character writing", unit: "characters", weight: 0.3, focus: ["reading"] }], init(c) { ctx = c; } });
+  Mandapp.modules.register({ id: "hanzi", views: [{ id: "hanzi", title: "Characters", tab: "listen", render: view }], activities: [{ type: "hanzi", label: "Character writing", unit: "characters", weight: 0.3, focus: ["reading"] }], init(c) { ctx = c; } });
   const css = document.createElement("style");
   css.textContent = ".hzbox summary{cursor:pointer;font-weight:600}.hzrow{border-top:1px solid var(--line);padding-top:8px}.hzrow:first-child{border-top:0;padding-top:0}.hzpart{display:inline-flex;gap:6px;align-items:baseline;background:var(--sunk);border-radius:8px;padding:3px 8px}.hzpart .zh{font-size:1.2rem}.hzpart.mean{box-shadow:inset 3px 0 0 #c0392b}.hzpart.sound{box-shadow:inset 3px 0 0 #2563eb}.hzrole{font-size:.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}.hzpad{width:220px;height:220px;margin:6px auto;background:var(--sunk);border-radius:12px;touch-action:none}";
   document.head.append(css);
   I18N.add("zh", {
-    "Character parts": "汉字部件", "meaning": "意", "sound": "音", "Write": "写",
+    "Character parts": "汉字部件", "Characters": "汉字", "Characters, e.g. 银行": "汉字，例如 银行", "Show": "显示", "Words you are learning": "正在学的词", "Type Chinese characters.": "请输入汉字。", "meaning": "意", "sound": "音", "Write": "写",
     "Picture of an idea: the parts together give the meaning.": "会意字：几个部件合起来表示意思。", "Meaning part + sound part.": "形声字：形旁 + 声旁。", "Started as a picture.": "象形字：从图画来的。",
     "The sound part {p} sounds the same (tone aside).": "声旁 {p} 读音相同（不算声调）。", "The sound part {p} rhymes.": "声旁 {p} 押韵。", "The sound part {p} only hints at the sound; it changed over time.": "声旁 {p} 只提示读音；读音随时间变了。",
     "Loading strokes…": "正在加载笔画…", "Could not load the writing tool.": "无法加载书写工具。", "No stroke data for this character.": "这个字没有笔画数据。", "Red = the meaning part.": "红色 = 形旁。",

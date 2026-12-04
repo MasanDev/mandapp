@@ -1,4 +1,4 @@
-/* Progress trends and the monthly voice diary, shown at the end of Words › Progress.
+/* Progress trends and the monthly voice diary, shown at the end of the Progress page (#statistik); the diary also has its own view #diary (Practice › Speak).
    Trends: one small chart per skill, per week for the last 12 weeks, from the practice log (Store.allLogs):
    listening (Listen first ratings), dictation score, tone pairs, productive recall (typed answers in Review), retention of
    mature cards, and speaking speed from Speak freely. Seeing slow progress over weeks keeps adult learners going; the
@@ -115,7 +115,7 @@
   }
 
   Mandapp.progress = { trends, diary };
-  Mandapp.modules.register({ id: "progress-extra", activities: [{ type: "diary", label: "Voice diary", unit: "entries", weight: 0.2, focus: ["speaking"] }], init(c) { ctx = c; } });
+  Mandapp.modules.register({ id: "progress-extra", views: [{ id: "diary", title: "Voice diary", tab: "listen", render: el => { el.replaceChildren(diary()); } }], activities: [{ type: "diary", label: "Voice diary", unit: "entries", weight: 0.2, focus: ["speaking"] }], init(c) { ctx = c; } });
   const css = document.createElement("style");
   css.textContent = ".pxgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px}.pxspark{width:100%;height:64px;display:block}.pxline{fill:none;stroke:var(--accent);stroke-width:2}.pxdot{fill:var(--accent)}.pxbase{stroke:var(--line);stroke-width:1}";
   document.head.append(css);

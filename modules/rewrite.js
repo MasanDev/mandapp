@@ -103,7 +103,7 @@ Answer only with JSON: {"used":["..."],"fixes":[{"orig":"...","fixed":"...","why
 
   Mandapp.modules.register({
     id: "write",
-    views: [{ id: "write", title: "Write and rewrite", tab: "scenes", render }],
+    views: [{ id: "write", title: "Write and rewrite", tab: "listen", render }],
     activities: [{ type: "write", label: "Write and rewrite", unit: "steps", href: "#write", perMin: 0.15, weight: 0.8, focus: ["writing", "grammar"] }],
     init(c) { ctx = c; }
   });

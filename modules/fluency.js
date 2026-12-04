@@ -143,7 +143,7 @@ Answer only with JSON: {"zh":"...","sv":"English translation","points":["..."]}`
 
   Mandapp.modules.register({
     id: "fluency",
-    views: [{ id: "fluency", title: "Speak freely", tab: "scenes", render }],
+    views: [{ id: "fluency", title: "Speak freely", tab: "listen", render }],
     activities: [{ type: "fluency", label: "Speak freely (4/3/2, retell)", unit: "rounds", href: "#fluency", perMin: 0.35, weight: 1, focus: ["speaking"] }],
     init(c) { ctx = c; }
   });
