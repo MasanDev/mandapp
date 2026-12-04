@@ -6,8 +6,9 @@
    - Qwen.tts(text, voice) → ArrayBuffer (WAV, 24 kHz mono) from qwen3-tts-flash via the native endpoint
      /api/v1/services/aigc/multimodal-generation/generation with SSE, so the audio comes back inside the response (base64 PCM)
      and the temporary audio URL (which may lack CORS headers) is never fetched.
-   Regions: a key belongs to one region and only works on that region's host. Frankfurt and Tokyo use a workspace host
-   ({WorkspaceId}.<region>.maas.aliyuncs.com). Errors throw { code } with the same codes as claudeCall (bad_key, network, …). */
+   Regions: a key belongs to one region and only works on that region's host. Alibaba now recommends the workspace host
+   ({WorkspaceId}.<region>.maas.aliyuncs.com, e.g. ws-abc123.ap-southeast-1.maas.aliyuncs.com) in every region, and Frankfurt has
+   no other. When a workspace ID (or the pasted API host) is set it is used; a 401 on one host is retried once on the other. Errors throw { code } with the same codes as claudeCall (bad_key, network, …). */
 (function () {
   "use strict";
   const LS = { key: "mandapp-qwen-key", region: "mandapp-qwen-region", ws: "mandapp-qwen-workspace", text: "mandapp-text-provider" };
@@ -26,13 +27,31 @@
   const TTS_MODEL = "qwen3-tts-flash";
 
   const ls = (k, v) => { try { if (v === undefined) return (localStorage.getItem(k) || "").trim(); if (!v) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { } return ""; };
-  const key = () => ls(LS.key);
+  const key = () => ls(LS.key).replace(/\s+/g, "");
   const region = () => REGIONS[ls(LS.region)] ? ls(LS.region) : "ap-southeast-1";
-  const workspace = () => ls(LS.ws).replace(/[^A-Za-z0-9_-]/g, "");
-  function host() {
-    const r = REGIONS[region()];
-    if (r.ws) { const w = workspace(); if (!w) throw { code: "qwen_workspace" }; return w + "." + region() + ".maas.aliyuncs.com"; }
+  // the workspace ID, also when the whole API host or URL from the console is pasted ("https://ws-x.ap-southeast-1.maas.aliyuncs.com/…")
+  function parseWorkspace(v) {
+    v = String(v || "").trim().toLowerCase().replace(/^https?:\/\//, "");
+    const m = /^([a-z0-9-]+)\.([a-z0-9-]+)\.maas\.aliyuncs\.com/.exec(v); if (m) return m[1];
+    return /^[a-z0-9-]{3,63}$/.test(v) ? v : "";
+  }
+  const workspace = () => parseWorkspace(ls(LS.ws));
+  // a region taken from a pasted API host wins over the region list, so the two cannot disagree
+  const wsRegion = () => { const m = /\.([a-z0-9-]+)\.maas\.aliyuncs\.com/.exec(ls(LS.ws).toLowerCase()); return m && REGIONS[m[1]] ? m[1] : region(); };
+  function host(pub) {
+    const r = REGIONS[region()], w = workspace();
+    if (w && !pub) return w + "." + wsRegion() + ".maas.aliyuncs.com";
+    if (r.ws) { if (!w) throw { code: "qwen_workspace" }; return w + "." + region() + ".maas.aliyuncs.com"; }
     return r.host;
+  }
+  // POST to the active host; with a workspace ID set, a 401 is retried once on the other host (public ↔ workspace)
+  async function post(path, k, headers, body) {
+    if (/\*/.test(k)) throw { code: "qwen_masked" };
+    const go = h => fetch("https://" + h + path, { method: "POST", headers: Object.assign({ "content-type": "application/json", authorization: "Bearer " + k }, headers || {}), body });
+    const first = host();
+    let r = await go(first);
+    if (r.status === 401 && workspace() && !REGIONS[region()].ws) { const other = first === host(true) ? null : host(true); if (other) { try { const r2 = await go(other); if (r2.status !== 401) r = r2; } catch { } } }
+    return r;
   }
   // which text provider is active: "anthropic" (default) or "qwen"
   const textProvider = () => ls(LS.text) === "qwen" ? "qwen" : "anthropic";
@@ -91,8 +110,8 @@
   async function call(body, tier) {
     const k = key(); if (!k) throw { code: "no_key" };
     const req = toOpenAI(body, tier);
-    let r; try { r = await fetch("https://" + host() + "/compatible-mode/v1/chat/completions", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + k }, body: JSON.stringify(req) }); }
-    catch { throw { code: "network", qwen: true }; }
+    let r; try { r = await post("/compatible-mode/v1/chat/completions", k, null, JSON.stringify(req)); }
+    catch (e) { if (e && e.code) throw e; throw { code: "network", qwen: true }; }
     let j = null; try { j = await r.json(); } catch { }
     if (!r.ok) { const e = errCode(r.status, j); console.warn("Qwen API", r.status, j); throw e; }
     return fromOpenAI(j || {});
@@ -113,9 +132,8 @@
     const k = key(); if (!k) throw { code: "qwen_key" };
     let r;
     try {
-      r = await fetch("https://" + host() + "/api/v1/services/aigc/multimodal-generation/generation", { method: "POST",
-        headers: { "content-type": "application/json", authorization: "Bearer " + k, "X-DashScope-SSE": "enable" },
-        body: JSON.stringify({ model: TTS_MODEL, input: { text: String(text), voice, language_type: "Chinese" } }) });
+      r = await post("/api/v1/services/aigc/multimodal-generation/generation", k, { "X-DashScope-SSE": "enable" },
+        JSON.stringify({ model: TTS_MODEL, input: { text: String(text), voice, language_type: "Chinese" } }));
     } catch (e) { if (e && e.code) throw e; throw { code: "qwen_net" }; }
     if (!r.ok) { let j = null; try { j = await r.json(); } catch { } console.warn("Qwen TTS", r.status, j); const e = errCode(r.status, j); throw { code: e.code === "bad_key" ? "qwen_key" : e.code === "rate_limited" ? "qwen_quota" : "qwen_http", status: r.status, detail: e.detail }; }
     // SSE: lines "data:{json}", each with output.audio.data (base64 pcm16, 24 kHz); a non-SSE answer may carry output.audio.url instead
@@ -133,7 +151,7 @@
     throw { code: "qwen_http", detail: "no audio" };
   }
 
-  window.Qwen = { LS, REGIONS, MODELS, TTS_MODEL, key, region, workspace, host, textProvider, call, tts, toOpenAI, fromOpenAI,
+  window.Qwen = { LS, REGIONS, MODELS, TTS_MODEL, key, region, workspace, parseWorkspace, host, textProvider, call, tts, toOpenAI, fromOpenAI,
     setKey: v => ls(LS.key, String(v || "").trim()), setRegion: v => ls(LS.region, REGIONS[v] ? v : ""), setWorkspace: v => ls(LS.ws, String(v || "").trim()),
     setTextProvider: v => ls(LS.text, v === "qwen" ? "qwen" : "") };
 })();
@@ -157,6 +175,10 @@ I18N.add("zh", {
   "Images cannot be sent to Qwen here.": "这里不能把图片发给 Qwen。", "Qwen's content filter stopped this. Rephrase it.": "Qwen 的内容审核拦下了这个请求，请换个说法。",
   "Qwen gave no answer. Try again with a shorter text.": "Qwen 没有回答，请用更短的文本再试。", "Temporary error at Qwen. Try again.": "Qwen 暂时出错，请再试。",
   "Frankfurt needs your Model Studio workspace ID. Add it under Settings, or choose another region.": "法兰克福需要你的 Model Studio 业务空间 ID。请在设置里添加，或选择其他地域。",
+  "The pasted Qwen key contains ****: that is the masked copy from the key list. The console shows the whole key only once, when it is created. Create a new key (or Reset), copy it right away and paste it here.": "粘贴的 Qwen 密钥里有 ****：这是密钥列表里的遮盖版本。控制台只在创建时显示一次完整密钥。请新建（或重置）密钥，立刻复制并粘贴到这里。",
+  "Qwen rejected the key (401). Check that it is the whole key copied when it was created (not the masked one from the list), that the region matches the console's region, and add your workspace ID below.": "Qwen 拒绝了密钥（401）。请确认这是创建时复制的完整密钥（不是列表里的遮盖版本）、地域和控制台一致，并在下面填入业务空间 ID。",
+  "Workspace ID or API host (recommended; required for Frankfurt)": "业务空间 ID 或 API 地址（推荐；法兰克福必填）",
+  "Find it in the Model Studio console: Settings → Workspaces → the ID of your workspace (for example ws-abc123…), or copy its API host. Pasting the whole host also works.": "在 Model Studio 控制台找：设置 → 业务空间 → 你的业务空间 ID（例如 ws-abc123…），或复制它的 API 地址。直接粘贴整个地址也可以。",
   "{s} voice: {v}": "{s} 声音：{v}", "Getting the voice…": "正在获取声音…", "Read by the {s} voice.": "由 {s} 语音朗读。",
   "Read by the device voice. Add an Azure or Qwen key under 我 for a natural voice.": "由设备语音朗读。在“我”里添加 Azure 或 Qwen 密钥可以听到自然的语音。",
   "Read by the Azure or Qwen voice, or the device voice without a key.": "由 Azure 或 Qwen 语音朗读；没有密钥时用设备语音。"
