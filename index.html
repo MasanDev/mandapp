@@ -136,11 +136,16 @@ canvas{width:100%;display:block;background:var(--surface);border:1px solid var(-
 .grades small{display:block;font:400 .7rem var(--mono);color:var(--muted)}
 .grades .g1{color:var(--bad)} .grades .g2{color:var(--warn)} .grades .g3{color:var(--accent)} .grades .g4{color:var(--good)}
 .grades .suggest{outline:2px solid var(--warn);outline-offset:1px}
+/* open/close arrows on fold-outs, not a ▶ that looks like play (tester feedback mandapp-tester#17) */
+details > summary{list-style:none}details > summary::-webkit-details-marker{display:none}
+details > summary::before{content:"▾";display:inline-block;margin-right:6px;font-size:.9em;color:var(--muted)}details[open] > summary::before{content:"▴"}
 .grades.two{grid-template-columns:repeat(2,1fr)}
 .grades.two button{padding:14px 2px;font-size:1.05rem}
 .grades.pinned{position:sticky;bottom:calc(var(--tabh, 64px) + env(safe-area-inset-bottom, 0px) + 8px);z-index:6;background:var(--surface);padding:8px;margin:0 -8px;border-radius:14px;box-shadow:0 -6px 16px -10px rgba(10,20,40,.45)}
 body:has(.grades.pinned) .tfab{bottom:calc(150px + env(safe-area-inset-bottom, 0px))}
 body:has(.grades.pinned) .fbfab{bottom:calc(210px + env(safe-area-inset-bottom, 0px))}
+/* room below the card so the pinned row ends above 师 and 💬 when scrolled to the bottom */
+body:has(.grades.pinned) .app{padding-bottom:calc(270px + env(safe-area-inset-bottom, 0px)) !important}
 .empty{text-align:center;padding:30px 10px;color:var(--muted)}
 .empty b{display:block;color:var(--fg);font:700 1.1rem var(--display);margin-bottom:6px}
 
@@ -1320,14 +1325,24 @@ function renderReview() {
     card.append(h("button", { class: "btn primary block", type: "button", id: "btnReveal", onclick: reveal }, "Show answer"));
   } else {
     card.append(h("div", { class: "py" }, speakBtn(w.hanzi)));
-    card.append(h("div", { class: "mean" }, w.sv ? h("div", null, w.sv) : null, h("span", { class: "en" }, w.defs), w.hsk ? h("span", { class: "chip", style: "margin-top:4px" }, "HSK " + w.hsk) : null));
+    // one meaning, not two similar ones: the short one when there is one, else the dictionary's (tester feedback mandapp-tester#19)
+    card.append(h("div", { class: "mean" }, w.sv ? h("div", null, w.sv) : h("span", { class: "en" }, w.defs), w.hsk ? h("span", { class: "chip", style: "margin-top:4px" }, "HSK " + w.hsk) : null));
     card.append(gradeButtons(w));   // right under the meaning, so grading needs no scrolling
     card.append(sentenceBox(w));
     if (w.collocations && w.collocations.length) card.append(h("div", { class: "ctx" }, h("div", { class: "lblrow" }, h("span", null, "Common combinations")), zhText(w.collocations.join(" · "), w.hanzi)));
     if (w.note) card.append(h("div", { class: "note" }, w.note));
     card.append(h("div", { class: "row", style: "justify-content:center" },
-      h("button", { class: "chip", type: "button", onclick: async () => { w.flagged = !w.flagged; await Store.saveWord(w).catch(handleDbError); toast(t(w.flagged ? "Marked for later" : "Mark removed")); renderReview(); } }, w.flagged ? "★ Marked" : "☆ Mark for later"),
-      h("button", { class: "chip", type: "button", onclick: async () => { w.shadow = !w.shadow; await Store.saveWord(w).catch(handleDbError); toast(t(w.shadow ? "Will be added to Shadow from Library" : "Removed from Shadow")); renderReview(); } }, w.shadow ? "To shadow ✓" : "Shadow")));
+      h("button", { class: "chip", type: "button", onclick: async () => { w.flagged = !w.flagged; await Store.saveWord(w).catch(handleDbError); toast(t(w.flagged ? "Marked. Find it in Word bank › Marked." : "Mark removed")); renderReview(); } }, w.flagged ? "★ Marked" : "☆ Mark for later"),
+      h("button", { class: "chip", type: "button", onclick: async () => {
+        // straight into Shadow › Saved: the word and the example sentence shown now (tester feedback mandapp-tester#21)
+        w.shadow = !w.shadow; await Store.saveWord(w).catch(handleDbError);
+        if (w.shadow && window.SK && SK.importText) {
+          await loadDict().catch(() => { });
+          const items = []; if (w.pinyin) items.push({ zh: w.hanzi, pinyin: w.pinyin.toLowerCase(), sv: w.sv || (w.defs || "").split(";")[0] });
+          const s = (w.sentences || [])[(w.sentIdx || 0) % Math.max(1, (w.sentences || []).length)]; if (s && s.zh) { const p = sentencePinyin(s.zh); if (p) items.push({ zh: s.zh, pinyin: p, sv: s.sv || "" }); }
+          if (items.length) await SK.importText(JSON.stringify({ app: "mandapp-studio-import", version: 1, items }), true);
+        }
+        toast(t(w.shadow ? "Added to Shadow › Saved" : "Removed from Shadow")); renderReview(); } }, w.shadow ? "In Shadow ✓" : "Shadow")));
     if (w.pinyin) card.append(pronBlock(w.pinyin, w.hanzi));
     { const sl = shadowLink(w.hanzi); if (sl) card.append(sl); }
     { const hz = Mandapp.hanzi && Mandapp.hanzi.block(w.hanzi); if (hz) card.append(hz); }
@@ -1338,10 +1353,12 @@ function reveal() { RV.revealed = true; RV.revealMs = now() - RV.shownAt; render
 function sentenceBox(w) {
   const box = h("div", { class: "ctx" });
   const list = w.sentences || [];
-  const lbl = h("div", { class: "lblrow" }, h("span", null, list.length ? t("Example sentence {i}/{n}", { i: (w.sentIdx || 0) % list.length + 1, n: list.length }) : t("Example sentence")));
+  // no "3/15" counter: it made the tester look for a list of sentences (tester feedback mandapp-tester#18)
+  const lbl = h("div", { class: "lblrow" }, h("span", null, t("Example sentence")));
   if (STATE.sample) lbl.append(h("button", { class: "chip", type: "button", onclick: async ev => { ev.target.disabled = true; ev.target.textContent = "…"; try { const f = await ensureSentences(w, false); if (f) { f.sentIdx = (f.sentences.length - 5); RV.cur = f; renderReview(); } } catch (e) { toast(sampleMsg(e)); ev.target.disabled = false; ev.target.textContent = t("↻ New"); } } }, "↻ New"));
   box.append(lbl);
-  if (list.length) { const s = list[(w.sentIdx || 0) % list.length]; box.append(zhText(s.zh, w.hanzi), h("div", { class: "sv" }, s.sv), h("div", { class: "row", style: "margin-top:4px" }, speakBtn(s.zh))); }
+  // ▶ at the start of the sentence (tester feedback mandapp-tester#16)
+  if (list.length) { const s = list[(w.sentIdx || 0) % list.length]; box.append(h("div", { class: "row", style: "gap:8px;align-items:flex-start;flex-wrap:nowrap" }, h("span", { style: "flex:none;margin-top:6px" }, speakBtn(s.zh)), h("div", { style: "min-width:0;flex:1" }, zhText(s.zh, w.hanzi))), h("div", { class: "sv" }, s.sv)); }
   else box.append(h("div", { class: "thinking", id: "sentNote" }, STATE.sample ? "Claude is writing sentences…" : "Example sentences need an API key (我 Settings)."));
   return box;
 }

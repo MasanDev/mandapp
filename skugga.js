@@ -835,11 +835,12 @@ $("#nAdd").onclick = async () => {
   await DB.put("items", it); await loadItems(); ["#nZh", "#nPy", "#nSv"].forEach(s => $(s).value = ""); $("#nAudio").value = "";
   toast(T("Added")); renderItemSel(); renderLib();
 };
-async function importText(txt) {
+async function importText(txt, quiet) {
   let o; try { o = JSON.parse(txt); } catch { toast(T("Could not read the text as JSON")); return; }
   const items = o.items || []; let n = 0; const have = new Set(ITEMS.map(i => i.zh));
   for (const x of items) { if (!x || !x.zh || !x.pinyin || have.has(x.zh)) continue; await DB.put("items", { id: uid(), zh: String(x.zh), pinyin: String(x.pinyin), sv: String(x.en || x.sv || x.meaning || ""), audio: null, added: Date.now() + n, source: "mandapp" }); have.add(x.zh); n++; }
-  await loadItems(); renderItemSel(); renderLib(); toast(T.n("Imported {n} phrase", "Imported {n} phrases", n));
+  await loadItems(); renderItemSel(); renderLib(); if (!quiet) toast(T.n("Imported {n} phrase", "Imported {n} phrases", n));
+  return n;
 }
 $("#impFile").onchange = async e => { const f = e.target.files[0]; if (f) importText(await f.text()); e.target.value = ""; };
 $("#impPasteBtn").onclick = () => { const t = $("#impPaste"); if (t.hidden) { t.hidden = false; t.focus(); $("#impPasteBtn").textContent = T("Import"); } else { importText(t.value); t.value = ""; t.hidden = true; $("#impPasteBtn").textContent = T("Paste"); } };
@@ -1617,7 +1618,7 @@ function textSets(n) {
 }
 async function deleteSet(set) { for (const it of ITEMS.filter(i => i.set === set)) await DB.del("items", it.id); await loadItems(); renderItemSel(); }
 function startSet(set) { const g = textSets(99).find(x => x.set === set); if (!g) return; Object.assign(PASS, { on: true, kind: "text", ids: g.items.sort((a, b) => a.added - b.added).map(i => i.id), done: [], title: g.title }); location.hash = "ova"; selectItem(PASS.ids[0]).then(renderDots); prefetch(g.items.slice(1)); }
-window.SK = { show, countWith, topicCount, startTopic, startList, syncPron, importText: t => importText(t), ready: () => SK_READY, shadowTexts, textSets, startSet, deleteSet,
+window.SK = { show, countWith, topicCount, startTopic, startList, syncPron, importText: (t, quiet) => importText(t, quiet), ready: () => SK_READY, shadowTexts, textSets, startSet, deleteSet,
   sayWord: (zh, rate) => playUrls(["audio/tonpar/" + encodeURIComponent(zh) + ".mp3"], zh), wordNative: () => WORD_NATIVE,
   // for modules (e.g. the placement test, grammar): the sentence bank (native recordings when switched on, otherwise text items
   // read by the Azure voice), and the audio as a Blob (null without native audio or an Azure key: then use the device voice)

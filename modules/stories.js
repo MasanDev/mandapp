@@ -113,6 +113,7 @@ Answer only with JSON: {"title":"...","premise":"...","people":["王丽 – a nu
   function episodeView(el, c, se, ep) {
     const h = c.h; if (!ep) { location.hash = "#stories?q=" + se.id; return; }
     let stage = ep.read ? "read" : (localStorage.getItem("story-skip-listen") === "1" ? "read" : "listen");
+    // "Play the episode" becomes "Play over" after the first play (tester feedback mandapp-tester#8)
     const skipOn = () => { try { return localStorage.getItem("story-skip-listen") === "1"; } catch { return false; } };
     const draw = () => {
       // the three steps of an episode; Listen and Read can always be opened again (tester feedback #11, #12)
@@ -131,7 +132,7 @@ Answer only with JSON: {"title":"...","premise":"...","people":["王丽 – a nu
       if (stage === "listen") {
         body.push(h("div", { class: "card stack" },
           h("div", { class: "note" }, t("Listen to the whole episode without the text ({n} characters, about {m} min). Try to follow the story; it is fine to miss words.", { n: han(ep.zh), m: Math.max(1, Math.round(han(ep.zh) / 200)) })),
-          h("div", { class: "row" }, h("button", { class: "btn primary", type: "button", onclick: () => { c.speak(ep.zh); ep.heard = (ep.heard || 0) + 1; save(); } }, "▶ " + t("Play the episode")), pauseBtn(), h("button", { class: "btn", type: "button", onclick: () => { try { speechSynthesis.cancel(); } catch { } try { Mandapp.voice && Mandapp.voice.stop(); } catch { } } }, "■ " + t("Stop"))),
+          h("div", { class: "row" }, h("button", { class: "btn primary", type: "button", onclick: ev => { c.speak(ep.zh); ep.heard = (ep.heard || 0) + 1; save(); ev.currentTarget.textContent = "↺ " + t("Play over"); } }, ep.heard ? "↺ " + t("Play over") : "▶ " + t("Play the episode")), pauseBtn(), h("button", { class: "btn", type: "button", onclick: () => { try { speechSynthesis.cancel(); } catch { } try { Mandapp.voice && Mandapp.voice.stop(); } catch { } } }, "■ " + t("Stop"))),
           h("div", { class: "lbl" }, "How much did you follow?"),
           h("div", { class: "row", style: "flex-wrap:wrap;gap:6px" }, [[1, "Almost nothing"], [2, "Some of it"], [3, "The main story"], [4, "Nearly all"]].map(([r, l]) => h("button", { class: "chip", type: "button", onclick: () => { ep.follow = r; save(); try { ctx.Store.appendLog({ k: "story", h: se.title + " " + ep.n, r, t: Date.now() }); } catch { } stage = "read"; draw(); } }, l))),
           h("label", { class: "small", style: "display:flex;gap:8px;align-items:center" }, h("input", { type: "checkbox", checked: skipOn() || null, onchange: e => { try { localStorage.setItem("story-skip-listen", e.target.checked ? "1" : "0"); } catch { } } }), h("span", null, "Skip listening and start with the text next time"))));
