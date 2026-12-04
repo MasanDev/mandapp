@@ -39,7 +39,7 @@
       const ta = h("textarea", { rows: 6, lang: "zh-CN", placeholder: t("Write 3–6 sentences in Chinese. Guess words you are unsure of."), style: "font-size:1.1rem" }); ta.value = cur.draft || "";
       const go = async ev => {
         const v = ta.value.trim(); if ([...v].filter(ch => /[㐀-鿿]/.test(ch)).length < 8) { note.textContent = t("Write at least a couple of sentences in Chinese."); return; }
-        cur.draft = v.slice(0, 1200); const b = ev.currentTarget; b.disabled = true; note.textContent = t("Claude is writing a model text…");
+        cur.draft = v.slice(0, 1200); const b = ev.currentTarget; b.disabled = true; note.textContent = t("Generating the model text…");
         try {
           const j = await c.claude(`A Mandarin learner wrote a short text for this task: «${cur.task}». ${c.profileSummary()}.
 Their text: «${cur.draft}»
@@ -71,7 +71,7 @@ Answer only with JSON: {"model":"...","modelSv":"English translation","forms":[{
       const ta = h("textarea", { rows: 6, lang: "zh-CN", style: "font-size:1.1rem" }); ta.value = cur.rewrite || cur.draft;
       const forms = cur.picked.map(i => cur.forms[i]).filter(Boolean);
       const go = async ev => {
-        const v = ta.value.trim(); if (!v) return; cur.rewrite = v.slice(0, 1200); const b = ev.currentTarget; b.disabled = true; note.textContent = t("Claude is reading your rewrite…");
+        const v = ta.value.trim(); if (!v) return; cur.rewrite = v.slice(0, 1200); const b = ev.currentTarget; b.disabled = true; note.textContent = t("Generating the feedback…");
         try {
           const j = await c.claude(`A Mandarin learner rewrote their text for the task «${cur.task}» after studying a model. ${c.profileSummary()}.
 First draft: «${cur.draft}»
@@ -113,9 +113,9 @@ Answer only with JSON: {"used":["..."],"fixes":[{"orig":"...","fixed":"...","why
     "Write a few sentences, compare them with a model text, pick expressions to steal, then rewrite your text without looking. Comparing your own attempt with a model makes you notice what you were missing.": "先写几句话，再和范文比较，挑出想借用的表达，然后不看范文改写自己的文字。把自己的尝试和范文比较，能让你注意到自己缺少的东西。",
     "What you did yesterday": "你昨天做了什么", "Your plans for the weekend": "你的周末计划", "A message to a Chinese friend about meeting up": "给中国朋友发消息约见面", "Describe where you live": "描述你住的地方", "A meal you like and how to make it": "你喜欢的一道菜和做法", "Something that annoyed you this week": "这周让你烦的一件事",
     "A message in this situation: {s}": "在这个场景里的一条消息：{s}", "{a} of {b} expressions used": "用了 {b} 个表达中的 {a} 个", "Write": "写", "Compare": "比较", "Rewrite": "改写",
-    "Write 3–6 sentences in Chinese. Guess words you are unsure of.": "用中文写 3–6 句话。不确定的词就猜。", "Write at least a couple of sentences in Chinese.": "请至少用中文写两三句话。", "Claude is writing a model text…": "Claude 正在写范文…",
+    "Write 3–6 sentences in Chinese. Guess words you are unsure of.": "用中文写 3–6 句话。不确定的词就猜。", "Write at least a couple of sentences in Chinese.": "请至少用中文写两三句话。", "Generating the model text…": "正在生成范文…",
     "Compare with a model": "和范文比较", "Back": "返回", "Your text": "你的文字", "Model text": "范文", "Pick up to 3 expressions to use in your rewrite ({n} picked)": "挑最多 3 个要在改写中用的表达（已选 {n} 个）",
-    "Corrections of your text ({n})": "你的文字的改正（{n}）", "Rewrite my text (the model is hidden)": "改写我的文字（范文会隐藏）", "Claude is reading your rewrite…": "Claude 正在看你的改写…", "Try to use": "试着用上",
+    "Corrections of your text ({n})": "你的文字的改正（{n}）", "Rewrite my text (the model is hidden)": "改写我的文字（范文会隐藏）", "Generating the feedback…": "正在生成反馈…", "Try to use": "试着用上",
     "Rewrite your own text from memory: keep what you meant, and work in the expressions above.": "凭记忆改写你自己的文字：保留你想表达的意思，把上面的表达用进去。", "Check my rewrite": "检查我的改写", "Your rewrite": "你的改写",
     "You used {a} of {b} expressions": "你用了 {b} 个表达中的 {a} 个", "Corrections": "改正", "No mistakes found in the rewrite.": "改写里没有发现错误。", "说 Shadow the model text": "说 跟读范文", "New task": "新任务"
   });

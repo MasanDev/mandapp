@@ -493,7 +493,7 @@
     if (P.comment && P.comment.lang === I18N.lang()) comment.textContent = P.comment.text;
     const ask = h("button", { class: "btn block", type: "button", onclick: async () => {
       if (!ctx.hasClaude()) { ctx.toast(ctx.sampleMsg({ code: "no_key" })); return; }
-      ask.disabled = true; comment.textContent = t("Claude is writing…");
+      ask.disabled = true; comment.textContent = t("Generating…");
       try {
         const lang = I18N.lang() === "zh" ? "simple Simplified Chinese (at the learner's level)" : "English";
         const j = await ctx.claude(`A Chinese learner just took a placement test. Results: ${P.summary || summaryEn(P)}. ${ctx.profileSummary()}.

@@ -304,9 +304,9 @@ Answer only with JSON: {"correct":true,"usedPattern":true,"hint":"","corrected":
           h("div", { class: "lbl" }, "Examples"),
           ...I.examples.map((x, k) => h("div", { class: "wrow" }, h("div", { style: "min-width:0" }, marked(x.zh, p, x.pinyin), h("small", { "data-noi18n": "" }, x.en)),
             h("button", { class: "ib", type: "button", "aria-label": t("Read aloud"), onclick: () => say(x.zh, k) }, "▶"))),
-          h("button", { class: "chip", type: "button", style: "align-self:flex-start", onclick: async ev => { ev.currentTarget.disabled = true; infoBox.prepend(h("div", { class: "thinking" }, "Claude is explaining the pattern…")); try { await explain(p); } catch (e) { c.toast(c.sampleMsg(e)); } redraw(); } }, "↻ Explain again"));
+          h("button", { class: "chip", type: "button", style: "align-self:flex-start", onclick: async ev => { ev.currentTarget.disabled = true; infoBox.prepend(h("div", { class: "thinking" }, "Generating the explanation…")); try { await explain(p); } catch (e) { c.toast(c.sampleMsg(e)); } redraw(); } }, "↻ Explain again"));
       } else if (c.hasClaude()) {
-        infoBox.replaceChildren(h("div", { class: "thinking" }, "Claude is explaining the pattern…"));
+        infoBox.replaceChildren(h("div", { class: "thinking" }, "Generating the explanation…"));
         explain(p).then(redraw).catch(e => infoBox.replaceChildren(h("div", { class: "note" }, c.sampleMsg(e))));
       } else infoBox.replaceChildren(noKey(c));
     };
@@ -340,10 +340,10 @@ Answer only with JSON: {"correct":true,"usedPattern":true,"hint":"","corrected":
       if (!c.hasClaude()) { useBox.replaceChildren(noKey(c)); return; }
       const ta = h("textarea", { rows: 3, placeholder: t("Write 2–3 sentences in Chinese (or use the keyboard's microphone)"), "data-noi18n": "", oninput: e => { U.text = e.target.value; } }); ta.value = U.text;
       const note = h("div", { class: "note" });
-      const newTask = async ev => { if (ev) ev.currentTarget.disabled = true; note.textContent = t("Claude is writing a task…"); try { U.task = await genTask(p); U.text = ""; U.attempt = 0; U.fb = null; } catch (e) { note.textContent = c.sampleMsg(e); return; } drawUse(); };
+      const newTask = async ev => { if (ev) ev.currentTarget.disabled = true; note.textContent = t("Generating the task…"); try { U.task = await genTask(p); U.text = ""; U.attempt = 0; U.fb = null; } catch (e) { note.textContent = c.sampleMsg(e); return; } drawUse(); };
       const check = async ev => {
         const v = (U.text || "").trim(); if (!han(v)) { note.textContent = t("Write something in Chinese first."); return; }
-        ev.currentTarget.disabled = true; note.textContent = t("Claude is reading your answer…");
+        ev.currentTarget.disabled = true; note.textContent = t("Generating the feedback…");
         try {
           U.attempt++; U.fb = await feedback(p, U.task, v, U.attempt);
           const R = rec(p.id); Mandapp.activity.record("grammar");
@@ -411,7 +411,7 @@ Answer only with JSON: {"correct":true,"usedPattern":true,"hint":"","corrected":
     if (!ids.length) { el.replaceChildren(...top, h("div", { class: "card note" }, "Start a grammar pattern first."), h("a", { class: "btn", href: "#grammar" }, "Choose patterns")); return; }
     if (HS.key !== key || !HS.items.length) {
       Object.assign(HS, { items: [], i: 0, right: 0, done: false, key });
-      el.replaceChildren(...top, h("div", { class: "card stack" }, h("b", null, t("Hear the grammar: {p}", { p: ids.map(id => P(id).name).join(" · ") })), h("div", { class: "thinking" }, c.hasClaude() ? "Claude is writing sentences…" : "Picking sentences…")));
+      el.replaceChildren(...top, h("div", { class: "card stack" }, h("b", null, t("Hear the grammar: {p}", { p: ids.map(id => P(id).name).join(" · ") })), h("div", { class: "thinking" }, c.hasClaude() ? "Generating sentences…" : "Picking sentences…")));
       try { HS.items = await buildHear(ids); } catch (e) { el.replaceChildren(...top, h("div", { class: "card note" }, c.sampleMsg(e))); HS.key = ""; return; }
       if (!HS.items.length) { el.replaceChildren(...top, h("div", { class: "card note" }, "No sentences were found for this pattern.")); HS.key = ""; return; }
     }
@@ -613,15 +613,15 @@ Answer only with JSON: {"correct":true,"usedPattern":true,"hint":"","corrected":
     "This week": "本周", "Start a pattern below.": "在下面选一个语法点开始。", "Search patterns, e.g. 把 or comparison": "搜索语法点，例如：把、比较", "{a} of {b} learning": "{b} 个中学习 {a} 个",
     "Levels follow the HSK grading; the list is a curated core, not the complete official one. Tap a pattern to open it.": "等级按 HSK 划分；这是精选的核心语法点，不是完整的官方大纲。点语法点打开。",
     "This pattern was not found.": "找不到这个语法点。", "Understand": "理解", "Notice": "注意", "Retrieve": "提取", "Use": "使用", "Watch out": "注意", "Examples": "例句", "↻ Explain again": "↻ 重新解释",
-    "Claude is explaining the pattern…": "Claude 正在解释这个语法点…", "Sentences with the pattern ({n})": "含这个语法点的句子（{n}）", "Start learning this pattern": "开始学这个语法点",
+    "Generating the explanation…": "正在生成讲解…", "Sentences with the pattern ({n})": "含这个语法点的句子（{n}）", "Start learning this pattern": "开始学这个语法点",
     "You are learning this pattern. Next sentence building: {t}": "你在学这个语法点。下次组句：{t}", "now": "现在", "in {t}": "{t}后", "Learning {p}": "开始学「{p}」",
     "Listen without the text and answer what the sentence means. Only the grammar gives the answer.": "不看文字听句子，回答它的意思。只有语法能给出答案。", "Shadow {n} sentences with it": "跟读 {n} 个含它的句子",
     "Heard so far: {a} of {b} right": "听力：{b} 题答对 {a} 题", "Build new sentences with the pattern from memory. A new sentence each time, spaced out with FSRS.": "凭记忆用这个语法点组新句子。每次都是新句子，用 FSRS 间隔安排。", "Built so far: {a} of {b} right": "组句：{b} 句对了 {a} 句",
-    "Write 2–3 sentences in Chinese (or use the keyboard's microphone)": "用中文写两三句话（也可以用键盘的语音输入）", "Claude is writing a task…": "Claude 正在出题…", "Write something in Chinese first.": "请先用中文写点什么。", "Claude is reading your answer…": "Claude 正在看你的回答…",
+    "Write 2–3 sentences in Chinese (or use the keyboard's microphone)": "用中文写两三句话（也可以用键盘的语音输入）", "Generating the task…": "正在生成题目…", "Write something in Chinese first.": "请先用中文写点什么。", "Generating the feedback…": "正在生成反馈…",
     "Claude gives you a small situation, you answer with a few sentences. If something is wrong you first get a hint, so you can fix it yourself.": "Claude 给你一个小情境，你用几句话回答。有错时先给提示，让你自己改。",
     "Correct, and the pattern is used well.": "对了，语法点也用得好。", "Correct, but the pattern is missing.": "句子对了，但没用上这个语法点。", "Not quite yet.": "还不太对。", "Corrected": "改正后", "Give me a task": "给我一个任务", "Check": "检查", "Check again": "再检查", "Show the answer": "看答案", "New task": "换一个任务",
     "Your recent mistakes ({n})": "最近的错误（{n}）", "Stop learning this pattern": "停止学这个语法点", "Start a grammar pattern first.": "请先开始一个语法点。", "Choose patterns": "选择语法点", "Hear the grammar: {p}": "听语法：{p}",
-    "Claude is writing sentences…": "Claude 正在写句子…", "Picking sentences…": "正在挑选句子…", "No sentences were found for this pattern.": "没有找到这个语法点的句子。", "Did you hear {p}?": "你听到「{p}」了吗？", "Yes": "有", "No": "没有",
+    "Generating sentences…": "正在生成句子…", "Picking sentences…": "正在挑选句子…", "No sentences were found for this pattern.": "没有找到这个语法点的句子。", "Did you hear {p}?": "你听到「{p}」了吗？", "Yes": "有", "No": "没有",
     "{a} of {b} right": "{b} 题答对 {a} 题", "Wrong answers are normal at first: the point is to make the form carry the meaning.": "开始答错很正常：目的是让语法形式承担意思。", "New sentences": "新句子", "Sentence {a} of {b}": "第 {a}/{b} 句", "{n} right": "答对 {n}",
     "Listen again": "再听一遍", "Listen. The text comes after you answer.": "听。回答后再看文字。", "Next": "下一个", "Done": "完成", "Nothing to build right now": "现在没有要组的句子", "Next pattern in {t}.": "下一个语法点在 {t} 后。", "Start a pattern first.": "请先开始一个语法点。", "Practise anyway:": "照样练习：",
     "Done for now!": "暂时完成了！", "{a} of {b} built right": "{b} 句组对 {a} 句", "Five more": "再来五句", "Getting a sentence…": "正在准备句子…", "Tap the tiles in order": "按顺序点词块", "Right!": "对了！", "Not quite. The sentence:": "不太对。正确的句子：",

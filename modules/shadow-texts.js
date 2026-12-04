@@ -96,7 +96,7 @@ Answer only with JSON: {"lines":[{"pinyin":"...","sv":"..."}]} in the same order
       const note = h("div", { class: "note" });
       const go = h("button", { class: d ? "btn" : "btn primary", type: "button", onclick: async () => {
         if (!ctx.hasClaude()) { note.textContent = ctx.sampleMsg({ code: "no_key" }); return; }
-        if (busy) return; busy = true; go.disabled = true; note.textContent = t("Claude is writing a text for your level…");
+        if (busy) return; busy = true; go.disabled = true; note.textContent = t("Generating the text for your level…");
         try { LOADING.clear(); saveDraft(await generate(topic.value.trim(), genCount)); render(); } catch (e) { note.textContent = ctx.sampleMsg(e); } finally { busy = false; go.disabled = false; }
       } }, d ? "Generate a new text" : "Generate");
       body.append(topic, Mandapp.difficulty.picker("shadow"), h("div", { class: "row", style: "gap:8px;align-items:center" }, cnt, go), note);
@@ -128,7 +128,7 @@ Answer only with JSON: {"lines":[{"pinyin":"...","sv":"..."}]} in the same order
     "Paste or write Chinese, e.g. a paragraph from an article, a song or a message": "粘贴或输入中文，比如文章的一段、一首歌或一条消息", "Name (optional)": "名称（可选）",
     "Write or paste some Chinese first.": "请先输入或粘贴一些中文。", "Preparing {n} sentences…": "正在准备 {n} 个句子…", "Shadow this text": "跟读这段文字",
     "Topic (optional), e.g. ordering coffee, a news item about high-speed trains": "话题（可选），比如点咖啡、一条关于高铁的新闻", "Number of sentences": "句子数量", "{n} sentences": "{n} 个句子",
-    "Claude is writing a text for your level…": "Claude 正在按你的水平写短文…", "Generate a new text": "重新生成", "Generate": "生成", "Replace the line": "换一句", "Read aloud": "朗读",
+    "Generating the text for your level…": "正在按你的水平生成短文…", "Generate a new text": "重新生成", "Generate": "生成", "Replace the line": "换一句", "Read aloud": "朗读",
     "Shadow it ({n} sentences)": "开始跟读（{n} 个句子）", "Generated text": "生成的短文", "Your texts": "你的短文", "generated": "生成", "own": "自己的", "Delete {t}": "删除 {t}",
     "Read by the Azure voice {v} (change it under 我). You compare your pitch curve with it.": "由 Azure 声音 {v} 朗读（可在“我”里更换），你可以把自己的音高曲线和它比较。",
     "Add an Azure key under 我 for a natural voice and pitch curves. Without it the device voice reads the text.": "在“我”里添加 Azure 密钥就能用自然的声音并比较音高曲线。没有密钥时由设备声音朗读。"

@@ -42,7 +42,7 @@ Answer only with JSON: {"title":"Chinese title","zh":"...","sv":"English transla
     return { n, title: str(j.title, 40), zh: str(j.zh, 900), sv: str(j.sv, 2400), summary: str(j.summary, 700) };
   }
   async function addEpisode(se, note) {
-    if (note) note.textContent = t("Claude is writing episode {n}…", { n: se.eps.length + 1 });
+    if (note) note.textContent = t("Generating episode {n}…", { n: se.eps.length + 1 });
     let ep = await writeEpisode(se);
     let cov = Mandapp.coverage ? Mandapp.coverage.of(ep.zh, names(se)) : null;
     if (cov && cov.ready && cov.pct < 0.95 && cov.unknown.length) {
@@ -54,7 +54,7 @@ Answer only with JSON: {"title":"Chinese title","zh":"...","sv":"English transla
     await save(); return se.eps[se.eps.length - 1];
   }
   async function createSeries(genre, topic, note) {
-    note.textContent = t("Claude is planning the series…");
+    note.textContent = t("Generating the series…");
     const j = await ctx.claude(`Plan a graded story series in Simplified Chinese for one Mandarin learner's extensive reading. ${ctx.profileSummary()}. ${levelLine()}
 Genre: ${genre}.${topic ? " Every episode stays close to this topic, so the same words come back: " + topic + "." : ""} Make it something an adult would want to keep reading, set in today's China unless the genre says otherwise.
 Give a Chinese series title, a premise in English (2–3 sentences) and 2–4 main characters (Chinese name, then a few English words on who they are).
@@ -179,7 +179,7 @@ Answer only with JSON: {"title":"...","premise":"...","people":["王丽 – a nu
     "Easy stories in episodes, written for the words you know (about 98 % known), so you can read a lot without a dictionary. Hear each episode first, then read it. Reading a lot of easy text is how vocabulary and reading speed grow.": "按你认识的词写的分集简单故事（约 98% 认识），不用词典也能多读。每集先听再读。多读简单的文字，词汇量和阅读速度才会增长。",
     "characters read this week": "本周读的字数", "characters read in total": "总共读的字数", "Your series": "你的系列", "{n} episodes": "{n} 集", "next: episode {n}": "下一集：第 {n} 集", "all read": "都读完了",
     "New series": "新系列", "Genre": "类型", "Optional: a topic for every episode (e.g. cooking, startups, a hospital)": "可选：每集的话题（比如做饭、创业、医院）", "Start a new series": "开始新系列",
-    "Claude is planning the series…": "Claude 正在设计系列…", "Claude is writing episode {n}…": "Claude 正在写第 {n} 集…", "Too many new words ({p} % known). Making it easier…": "生词太多（认识 {p}%）。正在改简单…",
+    "Generating the series…": "正在生成系列…", "Generating episode {n}…": "正在生成第 {n} 集…", "Too many new words ({p} % known). Making it easier…": "生词太多（认识 {p}%）。正在改简单…",
     "Write episode {n}": "写第 {n} 集", "Topic: {t}": "话题：{t}", "Episode {n}": "第 {n} 集", "characters": "字", "{p} % known when written": "写的时候认识 {p}%", "Delete this series?": "删除这个系列？",
     "Listen": "听", "Read": "读", "Done": "完成", "Listen to the whole episode without the text ({n} characters, about {m} min). Try to follow the story; it is fine to miss words.": "不看文字听完整集（{n} 字，约 {m} 分钟）。尽量跟上故事；漏掉一些词没关系。",
     "Play the episode": "播放这一集", "Stop": "停止", "How much did you follow?": "你听懂了多少？", "Almost nothing": "几乎没懂", "Some of it": "懂了一些", "The main story": "主要情节", "Nearly all": "差不多全懂",

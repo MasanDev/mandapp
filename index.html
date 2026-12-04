@@ -412,7 +412,7 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 8px);background:var(--
 
 <div class="app">
   <header class="top">
-    <div><h1 id="pageTitle">Shadow</h1><div class="sub" id="subtitle">loading…</div></div>
+    <div><h1 id="pageTitle">Shadow</h1></div>
     <button class="me" id="btnSettings" type="button" aria-label="Profile and settings">我</button>
   </header>
   <div class="banner" id="banner" hidden></div>
@@ -900,7 +900,7 @@ async function initStorage() {
   onWordsChanged();
   updateSubtitle();
 }
-function updateSubtitle() { $("#subtitle").textContent = t.n("{n} word", "{n} words", STATE.words.size) + " · " + (STATE.sample ? (useQwen() ? t("Qwen on") : t("Claude on")) : t("AI off (no API key)")); }
+function updateSubtitle() { const s = $("#subtitle"); if (s) s.remove(); } // header subtitle (word count · provider) removed
 function showBanner(t) { const b = $("#banner"); b.textContent = t; b.hidden = false; }
 function hideBanner() { $("#banner").hidden = true; }
 
@@ -1183,7 +1183,7 @@ function openWordSheet(word, sentence) {
     const btn = h("button", { class: "btn", type: "button" }, "Explain in this sentence");
     const render = r => { out.replaceChildren(h("div", { class: "lblrow" }, h("span", null, "In this sentence"), h("span", null, "Claude")), h("div", { class: "small" }, r.explanation || "")); (r.examples || []).forEach(x => out.append(h("div", { style: "margin-top:6px" }, zhText(String(x.zh || "")), h("div", { class: "sv" }, String(x.sv || ""))))); };
     btn.onclick = async () => {
-      btn.disabled = true; out.replaceChildren(h("span", { class: "thinking" }, "Claude is thinking…")); box.append(out);
+      btn.disabled = true; out.replaceChildren(h("span", { class: "thinking" }, "Generating the explanation…")); box.append(out);
       try {
         const r = await STATE.sample.json(
 `You are helping someone learn Mandarin Chinese. ${profileSummary()}.
@@ -1383,7 +1383,7 @@ function sentenceBox(w) {
   box.append(lbl);
   // ▶ at the start of the sentence (tester feedback mandapp-tester#16)
   if (list.length) { const s = list[(w.sentIdx || 0) % list.length]; box.append(h("div", { class: "row", style: "gap:8px;align-items:flex-start;flex-wrap:nowrap" }, h("span", { style: "flex:none;margin-top:6px" }, speakBtn(s.zh)), h("div", { style: "min-width:0;flex:1" }, zhText(s.zh, w.hanzi))), h("div", { class: "sv" }, s.sv)); }
-  else box.append(h("div", { class: "thinking", id: "sentNote" }, STATE.sample ? "Claude is writing sentences…" : "Example sentences need an API key (我 Settings)."));
+  else box.append(h("div", { class: "thinking", id: "sentNote" }, STATE.sample ? "Generating sentences…" : "Example sentences need an API key (我 Settings)."));
   return box;
 }
 /* How the grade buttons look (Settings › Review buttons, localStorage mandapp-review-ui; tester feedback mandapp-tester#3, #4):
@@ -1504,7 +1504,7 @@ async function runSearch() {
     ex.sort((a, b) => rank(a) - rank(b)); pre.sort((a, b) => rank(a) - rank(b)); en.sort((a, b) => rank(a) - rank(b));
     res = [...ex, ...pre, ...en].slice(0, 40);
   }
-  if (!res.length) { out.append(h("div", { class: "note" }, "No matches."), [...q].some(isCJK) ? h("button", { class: "btn", type: "button", onclick: () => addWord(q, { source: "manuellt" }).then(runSearch) }, t("Add «{w}» anyway", { w: q })) : null); return; }
+  if (!res.length) { out.append(h("div", { class: "note" }, "No matches."), [...q].some(isCJK) ? h("button", { class: "btn", type: "button", onclick: () => addWord(q, { source: "manuellt" }).then(runSearch) }, t("Add «{w}» anyway", { w: q })) : ""); return; }
   for (const e of res) out.append(resultRow(e));
 }
 function resultRow(e) {
@@ -1526,7 +1526,7 @@ $("#photoInput").addEventListener("change", async ev => {
   if (!STATE.canImages) { note.textContent = t(SAMPLE_MSG.images_unavailable); return; }
   const url = URL.createObjectURL(file);
   out.append(h("img", { src: url, alt: "Your photo", style: "border-radius:12px;max-height:220px;object-fit:cover;width:100%" }));
-  note.textContent = t("Claude is reading the image… (can take up to a minute)");
+  note.textContent = t("Reading the image… (can take up to a minute)");
   try {
     await loadDict().catch(() => { });
     const r = await STATE.sample.json(
@@ -1601,7 +1601,7 @@ $("#btnGen").onclick = async () => {
   if (!STATE.sample) { note.textContent = t(NEED_KEY); return; }
   if (!AM.want.size) { note.textContent = t("Choose at least one thing to get back."); return; }
   Object.assign(AM, { topic: text, words: [], phrases: [], dialogue: [], people: [], text: null, rejected: new Set() });
-  $("#btnGen").disabled = true; note.textContent = t("Claude is thinking… (can take up to a minute)"); $("#genOut").replaceChildren();
+  $("#btnGen").disabled = true; note.textContent = t("Generating the content… (can take up to a minute)"); $("#genOut").replaceChildren();
   await loadDict().catch(() => { });
   const jobs = []; const parts = ["words", "phrases", "dialogue"].filter(k => AM.want.has(k));
   if (parts.length) jobs.push(genIdag(text, parts).then(r => {
@@ -1730,7 +1730,7 @@ function renderGen() {
       used.length ? h("div", { class: "note" }, t("Words from your word bank in the text:") + " ", h("span", { class: "zh" }, used.join("、"))) : null,
       Mandapp.coverage ? Mandapp.coverage.block(text, 0.98) : null,
       (() => { if (!Mandapp.coverage || !STATE.sample) return null; const cv = Mandapp.coverage.of(text); if (cv.pct >= 0.95) return null;
-        return h("button", { class: "btn block", type: "button", onclick: async ev => { const b = ev.currentTarget; b.disabled = true; b.textContent = t("Claude is rewriting the text…"); try { AM.text = await genText(AM.topic, String(text).length, " The previous version had too many words the learner does not know." + Mandapp.coverage.avoidLine(cv.unknown)); renderGen(); } catch (e) { toast(sampleMsg(e)); b.disabled = false; b.textContent = t("Write it easier"); } } }, "Write it easier"); })(),
+        return h("button", { class: "btn block", type: "button", onclick: async ev => { const b = ev.currentTarget; b.disabled = true; b.textContent = t("Generating an easier text…"); try { AM.text = await genText(AM.topic, String(text).length, " The previous version had too many words the learner does not know." + Mandapp.coverage.avoidLine(cv.unknown)); renderGen(); } catch (e) { toast(sampleMsg(e)); b.disabled = false; b.textContent = t("Write it easier"); } } }, "Write it easier"); })(),
       (() => { const d = h("details", null, h("summary", { class: "small" }, "Show translation")); d.append(h("div", { class: "small muted", style: "margin-top:6px" }, String(r.sv || ""))); return d; })(),
       window.SK && SK.shadowTexts ? h("button", { class: "btn block", type: "button", onclick: () => SK.shadowTexts(Mandapp.shadowTexts.split(text).map(zh => ({ zh, role: /news|新闻/i.test(String(r.genre || "")) ? "news" : "" })), { title: String(r.title || AM.topic).slice(0, 30), source: "gen" }) }, "说 Shadow the text") : null));
     out.append(h("div", { class: "note" }, "Tap words you do not know. Words you look up often appear under Words → Progress."));
@@ -1973,9 +1973,9 @@ async function renderStats() {
   const showRep = r => { repBox.replaceChildren(h("div", { class: "ctx small stack" }, h("div", { class: "note" }, t("Week to {d}", { d: r.date })), h("div", null, r.summary || ""), (r.wins || []).length ? h("div", null, h("b", null, t("Good:") + " "), r.wins.join(" · ")) : null, (r.focus || []).length ? h("div", null, h("b", null, t("Focus:") + " "), r.focus.join(" · ")) : null, r.plan ? h("div", null, h("b", null, t("Next week:") + " "), r.plan) : null)); };
   const reps = STATE.profile.reports || []; if (reps[0]) showRep(reps[0]);
   if (STATE.sample) {
-    const rb = h("button", { class: "btn", type: "button" }, reps[0] && reps[0].date === dayKey() ? "Redo the weekly report" : "Make a weekly report with Claude");
+    const rb = h("button", { class: "btn", type: "button" }, reps[0] && reps[0].date === dayKey() ? "Redo the weekly report" : "Make a weekly report");
     rb.onclick = async () => {
-      rb.disabled = true; rb.textContent = t("Claude is writing…");
+      rb.disabled = true; rb.textContent = t("Generating…");
       const wk = now() - 7 * DAY; let rv = 0, ok = 0, lapsesN = 0; const days = new Set(); let reads = 0, looks = 0;
       for (const d of Object.keys(logs)) for (const e of (logs[d].entries || [])) { if (e.t < wk) continue; if (e.k === "rev") { rv++; days.add(d); if (e.r > 1) ok++; else lapsesN++; } if (e.k === "read") reads++; if (e.k === "lookup") looks++; }
       const added = ws.filter(w => w.added >= wk).map(w => w.hanzi);
