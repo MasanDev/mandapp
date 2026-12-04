@@ -330,7 +330,10 @@
     const area = h("textarea", { rows: 3, placeholder: st === "done" ? t("What is still wrong?") : t("Add something, or say what should change"), style: "width:100%;box-sizing:border-box;font:inherit;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--fg)" });
     const note = h("div", { class: "note" });
     const mic = micButton(area);
-    const run = async (fn, ok) => { note.textContent = t("Sending…"); try { if (mic) mic.stop(); await fn(); await loadIssues(); comments[i.number] = null; try { await loadComments(i.number); } catch { } ctx.toast(ok); draw(); } catch (e) { note.textContent = e.message || String(e); } };
+    // One send at a time: a second tap (or tapping both buttons) used to post the comment several times and could close an
+    // issue right after it was reopened (mandapp-tester#8).
+    let sending = false;
+    const run = async (fn, ok) => { if (sending) return; sending = true; btns.forEach(b => b.disabled = true); note.textContent = t("Sending…"); try { if (mic) mic.stop(); await fn(); await loadIssues(); comments[i.number] = null; try { await loadComments(i.number); } catch { } ctx.toast(ok); draw(); } catch (e) { note.textContent = e.message || String(e); } finally { sending = false; btns.forEach(b => b.disabled = false); } };
     const say = txt => gh("/issues/" + i.number + "/comments", { method: "POST", body: { body: txt + "\n\n" + REPLY } });
     const btns = [];
     if (st === "status:review") btns.push(h("button", { class: "btn primary", type: "button", onclick: () => run(async () => {
@@ -342,7 +345,7 @@
       const ask = st === "status:review" || st === "done" || st === "dropped";
       run(async () => {
         await say((ask ? "🔁 Ändring önskas av " : "💬 ") + (me() || "testaren") + ": " + txt);
-        if (ask) { if (i.state === "closed") await gh("/issues/" + i.number, { method: "PATCH", body: { state: "open" } }); await setLabels(i.number, i.labels, "status:changes"); }
+        if (ask) { await gh("/issues/" + i.number, { method: "PATCH", body: { state: "open" } }); await setLabels(i.number, i.labels, "status:changes"); }
       }, ask ? t("Sent. Claude will look at it again.") : t("Sent."));
     } }, st === "status:review" || st === "done" ? "↺ " + t("Ask for changes") : t("Add comment")));
     return h("div", { class: "stack", style: "gap:6px" }, area, h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" }, mic, ...btns), note);
