@@ -177,6 +177,7 @@
   // Start clean keeps only keys, display and practice settings, the dictionary, the voice cache, the sentence library and test
   // recordings. Everything else the app stores is erased: a keep-list, so data added by new modules is erased too.
   const KEEP_LS = new Set(["mandapp-api-key", "mandapp-azure-key", "mandapp-azure-region", "mandapp-azure-voices", "mandapp-voice-opts",
+    "mandapp-qwen-key", "mandapp-qwen-region", "mandapp-qwen-workspace", "mandapp-text-provider", "mandapp-voice-provider", "mandapp-voice-opts-qwen",
     "mandapp-lang", "mandapp-theme", "mandapp-pinyin", "mandapp-pinyin-reveal", "mandapp-l1", "mandapp-explain-en", "mandapp-mode", "mandapp-produce",
     "mandapp-review-ui", "mandapp-known-hsk", "mandapp-calls", "mandapp-teacher-practice", "mandapp-shadow-src",
     "studio-gh-repo", "studio-gh-token", "studio-voice", "studio-speed", "studio-gen", "studio-acc", "studio-curve2", "studio-syl",

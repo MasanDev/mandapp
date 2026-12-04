@@ -705,6 +705,7 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 8px);background:var(--
 <script src="core/answer.js"></script>
 <script src="align.js"></script>
 <script src="core/pron-focus.js"></script>
+<script src="core/qwen.js"></script>
 <script src="skugga.js"></script>
 <script>
 "use strict";
@@ -899,7 +900,7 @@ async function initStorage() {
   onWordsChanged();
   updateSubtitle();
 }
-function updateSubtitle() { $("#subtitle").textContent = t.n("{n} word", "{n} words", STATE.words.size) + " · " + (STATE.sample ? t("Claude on") : t("Claude off (no API key)")); }
+function updateSubtitle() { $("#subtitle").textContent = t.n("{n} word", "{n} words", STATE.words.size) + " · " + (STATE.sample ? (useQwen() ? t("Qwen on") : t("Claude on")) : t("AI off (no API key)")); }
 function showBanner(t) { const b = $("#banner"); b.textContent = t; b.hidden = false; }
 function hideBanner() { $("#banner").hidden = true; }
 
@@ -953,11 +954,17 @@ function handleDbError(e) {
 function wordRuby(w, opts) { return Ruby.text(w.hanzi, w.pinyin || w.pinyinMarked || "", opts); }
 function wordPinyinNode(w, cls) { return w.pinyin ? pinyinNode(w.pinyin, cls) : h("span", { class: cls || "" }, w.pinyinMarked || ""); }
 
-/* ============ Claude ============ */
+/* ============ Claude (or Qwen) ============ */
 // Calls Claude straight from the browser with the learner's own API key, which is only stored in this browser (localStorage).
+// Settings can switch text to Alibaba Qwen (core/qwen.js): claudeCall then translates the same Messages body to Qwen and back,
+// so every caller (claudeJson, the teacher's tool loop) works with either provider.
 const KEY_LS = "mandapp-api-key";
 const MODELS = { quick: "claude-haiku-5-5", default: "claude-sonnet-5-5", complex: "claude-opus-5-5" };
-function apiKey() { try { return (localStorage.getItem(KEY_LS) || "").trim(); } catch { return ""; } }
+const useQwen = () => window.Qwen && Qwen.textProvider() === "qwen";
+function anthropicKey() { try { return (localStorage.getItem(KEY_LS) || "").trim(); } catch { return ""; } }
+// the key of the active text provider ("" = AI is off); skugga.js uses this as "is AI on"
+function apiKey() { return useQwen() ? Qwen.key() : anthropicKey(); }
+const aiName = () => useQwen() ? "Qwen" : "Claude";
 function setupClaude() {
   STATE.sample = apiKey() ? { json: (p, o) => { countCall(); return claudeJson(p, o || {}); }, limits: async () => ({ images: { mediaTypes: ["image/jpeg", "image/png", "image/webp", "image/gif"] } }) } : null;
   STATE.canImages = !!STATE.sample;
@@ -988,7 +995,8 @@ function parseJsonText(t) {
 // raw response. Used by claudeJson and by modules that need tool use (the teacher).
 // opts.betas: beta names the body needs (sent as anthropic-beta on every attempt).
 async function claudeCall(body, tier, opts) {
-  const key = apiKey(); if (!key) throw { code: "no_key" };
+  if (useQwen()) return Qwen.call(body, tier);
+  const key = anthropicKey(); if (!key) throw { code: "no_key" };
   const betas = (opts && opts.betas) || [];
   const headers = { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" };
   if (betas.length) headers["anthropic-beta"] = betas.join(",");
@@ -1053,11 +1061,27 @@ const SAMPLE_MSG = {
   empty_completion: "Claude gave no answer. Try again with a shorter text.",
   upstream_error: "Temporary error at Claude. Try again."
 };
+// the same codes when Qwen is the active text provider
+const QWEN_NEED_KEY = "Add your Alibaba Model Studio (Qwen) API key under Settings (我 at the top right), or switch back to Claude there.";
+const QWEN_MSG = {
+  not_granted: QWEN_NEED_KEY, no_key: QWEN_NEED_KEY,
+  bad_key: "The Qwen key does not work in the chosen region. Check the key and the region under Settings.",
+  permission: "The Qwen key has no access to this model in the chosen region.",
+  no_credit: "The Alibaba Cloud account has no free quota or credit left for this model. Top up in the Model Studio console.",
+  network: "Could not reach Qwen. Check your connection. If it never works, Alibaba may be blocking calls straight from the browser (CORS).",
+  bad_request: "Qwen could not accept the request.",
+  rate_limited: "Too many requests to Qwen right now. Wait a moment and try again.",
+  images_unavailable: "Images cannot be sent to Qwen here.",
+  refused: "Qwen's content filter stopped this. Rephrase it.",
+  empty_completion: "Qwen gave no answer. Try again with a shorter text.",
+  upstream_error: "Temporary error at Qwen. Try again.",
+  qwen_workspace: "Frankfurt needs your Model Studio workspace ID. Add it under Settings, or choose another region."
+};
 function callStats() { try { return JSON.parse(localStorage.getItem("mandapp-calls") || "{}"); } catch { return {}; } }
 function countCall() { const c = callStats(); const k = dayKey(); c[k] = (c[k] || 0) + 1; for (const d of Object.keys(c)) if (now() - new Date(d).getTime() > 60 * DAY) delete c[d]; try { localStorage.setItem("mandapp-calls", JSON.stringify(c)); } catch { } }
 // The API's own error text is added when there is one, so a rejected request says why.
 function sampleMsg(e) {
-  const m = SAMPLE_MSG[e && e.code]; const base = m ? t(m) : t("Something went wrong ({code}).", { code: e && e.code || "unknown" });
+  const m = (useQwen() && QWEN_MSG[e && e.code]) || SAMPLE_MSG[e && e.code]; const base = m ? t(m) : t("Something went wrong ({code}).", { code: e && e.code || "unknown" });
   const d = e && e.detail ? String(e.detail).slice(0, 300) : "";
   return d ? base + " (" + d + ")" : base;
 }
@@ -1695,7 +1719,7 @@ function renderGen() {
     if (AM.tab === "dialogue" && AM.people.length) out.append(h("div", { class: "note", "data-noi18n": "" }, AM.people.map(p => Mandapp.style.describe(p)).join(" / ")));
     const ready = AM[AM.tab].filter(x => !x.loading);
     if (ready.length && window.SK && SK.shadowTexts) out.append(h("button", { class: "btn block", type: "button", onclick: () => SK.shadowTexts(ready.map(x => shadowLine(x, AM.tab)), { title: AM.topic.slice(0, 30), source: "gen" }) }, AM.tab === "dialogue" ? "说 Shadow the dialogue" : "说 Shadow the phrases"));
-    out.append(h("div", { class: "note" }, Mandapp.voice && Mandapp.voice.on() ? "▶ reads aloud with Azure voices." : "▶ reads aloud with the device voice (add an Azure key in Settings for natural voices)."));
+    out.append(h("div", { class: "note" }, Mandapp.voice && Mandapp.voice.on() ? (Mandapp.voice.label() === "Qwen" ? "▶ reads aloud with Qwen voices." : "▶ reads aloud with Azure voices.") : "▶ reads aloud with the device voice (add an Azure key in Settings for natural voices)."));
   } else if (AM.tab === "text") {
     const r = AM.text; const text = String(r.text || ""); const used = (r.learning || []).filter(wd => text.includes(wd));
     out.append(h("div", { class: "card stack" },
@@ -2027,7 +2051,7 @@ function openSettings() {
   const interests = h("input", { type: "text", id: "sInt", value: p.interests || "", placeholder: "e.g. food, economics, travel" });
   const goals = h("input", { type: "text", id: "sGoals", value: p.goals || "", placeholder: "e.g. pass HSK 5 in June" });
   const npd = h("input", { type: "number", id: "sNew", value: p.newPerDay || 15, min: 0, max: 100 });
-  const tier = h("select", { id: "sTier" }, h("option", { value: "quick" }, "Fast and cheap (Haiku)"), h("option", { value: "default" }, "Better, slower (Sonnet)"));
+  const tier = h("select", { id: "sTier" }, h("option", { value: "quick" }, "Fast and cheap (Haiku / Qwen Flash)"), h("option", { value: "default" }, "Better, slower (Sonnet / Qwen Plus)"));
   tier.value = p.tierSentences || "quick";
   const theme = h("select", { id: "sTheme" }, h("option", { value: "" }, "Follow the system"), h("option", { value: "light" }, "Light"), h("option", { value: "dark" }, "Dark"));
   try { theme.value = localStorage.getItem("mandapp-theme") || ""; } catch { }
@@ -2037,15 +2061,7 @@ function openSettings() {
   const explainEn = h("input", { type: "checkbox", id: "sExplainEn" }); try { explainEn.checked = localStorage.getItem("mandapp-explain-en") === "1"; } catch { }
   explainEn.onchange = () => { try { localStorage.setItem("mandapp-explain-en", explainEn.checked ? "1" : "0"); } catch { } };
   const explainRow = h("label", { class: "row small", hidden: I18N.lang() !== "zh" }, explainEn, " ", t("Explain grammar in English"));
-  const keyIn = h("input", { type: "password", id: "sKey", value: apiKey(), placeholder: "sk-ant-…", autocomplete: "off", spellcheck: "false" });
-  const keyNote = h("div", { class: "note" }, apiKey() ? "Claude is on. The key is only stored in this browser and only sent to api.anthropic.com." : "Claude is off. Create a key in the Anthropic Console (platform.claude.com → API keys) and paste it here. It is only stored in this browser.");
-  const keyTest = h("button", { class: "btn", type: "button", onclick: async () => {
-    saveKey(keyIn.value); if (!apiKey()) { keyNote.textContent = t("No key saved."); return; }
-    keyNote.textContent = t("Testing…");
-    try { const r = await claudeJson('Answer with JSON {"ok":true,"zh":"你好"}', { modelTier: "quick" }); keyNote.textContent = t(r && r.ok ? "The key works. Claude is on." : "Got an unexpected answer, but the key seems to work."); }
-    catch (e) { keyNote.textContent = sampleMsg(e); }
-  } }, "Save and test");
-  const keyDel = h("button", { class: "btn", type: "button", onclick: () => { keyIn.value = ""; saveKey(""); keyNote.textContent = t("The key is removed. Claude is off."); } }, "Remove");
+  const ai = aiSettings();
   const fileIn = h("input", { type: "file", accept: ".json,.txt,.tsv,.csv,text/plain,application/json", hidden: true });
   fileIn.onchange = () => { const f = fileIn.files[0]; if (f) importFile(f); };
   const box = h("div", { class: "stack" },
@@ -2055,8 +2071,7 @@ function openSettings() {
     window.Ruby ? Ruby.settings() : null,
     Mandapp.coverage && Mandapp.coverage.settings ? Mandapp.coverage.settings() : null,
     Mandapp.l1 ? Mandapp.l1.settings() : null,
-    h("label", { class: "lbl", for: "sKey" }, "Anthropic API key"), keyIn,
-    h("div", { class: "row" }, keyTest, keyDel), keyNote,
+    ai.box,
     Mandapp.voice ? Mandapp.voice.settings(Mandapp.app) : null,
     Mandapp.feedback ? Mandapp.feedback.settings(Mandapp.app) : null,
     h("label", { class: "lbl", for: "sLevel" }, "Level"), level,
@@ -2065,10 +2080,10 @@ function openSettings() {
     h("label", { class: "lbl", for: "sGoals" }, "Goal"), goals,
     h("label", { class: "lbl", for: "sNew" }, "New words per day"), npd,
     reviewUiSettings(),
-    h("label", { class: "lbl", for: "sTier" }, "Claude level for example sentences"), tier,
+    h("label", { class: "lbl", for: "sTier" }, "AI level for example sentences"), tier,
     h("label", { class: "lbl", for: "sTheme" }, "Theme"), theme,
     h("button", { class: "btn primary", type: "button", onclick: async () => {
-      if (keyIn.value.trim() !== apiKey()) saveKey(keyIn.value);
+      ai.save();
       const np = Object.assign({}, STATE.profile, { level: level.value.trim(), interests: interests.value.trim(), goals: goals.value.trim(), newPerDay: Math.max(0, Math.min(100, +npd.value || 0)), tierSentences: tier.value });
       try { localStorage.setItem("mandapp-theme", theme.value); } catch { }
       applyTheme();
@@ -2084,9 +2099,50 @@ function openSettings() {
     h("div", { class: "row" },
       h("button", { class: "btn", type: "button", onclick: () => { closeSheet(); exportToStudio(); } }, "Send words to Shadow")),
     h("div", { class: "note" }, "Adds words you marked with Shadow or ★ (otherwise the latest 30) plus their example sentences to the Shadow library."),
-    h("div", { class: "note" }, t("Storage: only this browser on this device. Export a backup now and then.") + " " + t("Read-aloud:") + " " + (Mandapp.voice && Mandapp.voice.on() ? "Azure" : zhVoice ? zhVoice.name : t("no Chinese voice found on the device")) + ".")
+    h("div", { class: "note" }, t("Storage: only this browser on this device. Export a backup now and then.") + " " + t("Read-aloud:") + " " + (Mandapp.voice && Mandapp.voice.on() ? Mandapp.voice.label() : zhVoice ? zhVoice.name : t("no Chinese voice found on the device")) + ".")
   );
   openSheet(box);
+}
+// Settings block "AI for text and the teacher": choose Claude (Anthropic) or Qwen (Alibaba Model Studio); each keeps its own key,
+// and only the active one is used. Qwen also needs the region the key was created in (keys only work in their own region).
+function aiSettings() {
+  const prov = h("select", { id: "sProv" }, h("option", { value: "anthropic" }, "Claude (Anthropic)"), h("option", { value: "qwen" }, "Qwen (Alibaba Model Studio)"));
+  prov.value = useQwen() ? "qwen" : "anthropic";
+  const keyIn = h("input", { type: "password", id: "sKey", value: anthropicKey(), placeholder: "sk-ant-…", autocomplete: "off", spellcheck: "false" });
+  const qKey = h("input", { type: "password", id: "sQKey", value: window.Qwen ? Qwen.key() : "", placeholder: "sk-…", autocomplete: "off", spellcheck: "false" });
+  const qReg = h("select", { id: "sQReg" }, Object.entries(window.Qwen ? Qwen.REGIONS : {}).map(([k, r]) => h("option", { value: k }, r.n)));
+  if (window.Qwen) qReg.value = Qwen.region();
+  const qWs = h("input", { type: "text", id: "sQWs", value: window.Qwen ? Qwen.workspace() : "", placeholder: "ws-…", autocomplete: "off", spellcheck: "false" });
+  const wsRow = h("div", { class: "stack", style: "gap:4px" }, h("label", { class: "small", for: "sQWs" }, "Workspace ID (Frankfurt only)"), qWs);
+  const note = h("div", { class: "note" });
+  const aBox = h("div", { class: "stack", style: "gap:8px" }, h("label", { class: "lbl", for: "sKey" }, "Anthropic API key"), keyIn);
+  const qBox = h("div", { class: "stack", style: "gap:8px" }, h("label", { class: "lbl", for: "sQKey" }, "Qwen API key (Model Studio)"), qKey,
+    h("label", { class: "small", for: "sQReg" }, "Region the key was created in"), qReg, wsRow,
+    h("div", { class: "note" }, "Create the key in the Model Studio console (modelstudio.console.alibabacloud.com → API keys). Singapore has every Qwen model and all dialect voices. A key only works in the region it was made in."));
+  const status = () => {
+    const q = prov.value === "qwen", on = q ? !!(window.Qwen && Qwen.key()) : !!anthropicKey();
+    note.textContent = t(q ? (on ? "Qwen is on. The key is only stored in this browser and only sent to Alibaba Cloud ({host})." : "Qwen is off. Paste your Model Studio key and choose its region.") : (on ? "Claude is on. The key is only stored in this browser and only sent to api.anthropic.com." : "Claude is off. Create a key in the Anthropic Console (platform.claude.com → API keys) and paste it here. It is only stored in this browser."), { host: (() => { try { return Qwen.host(); } catch { return "?"; } })() });
+  };
+  // the Qwen key is shown when Qwen is used for text or for voice (same Model Studio key for both)
+  const voiceQwen = () => !!(Mandapp.voice && Mandapp.voice.provider && Mandapp.voice.provider() === "qwen");
+  const show = () => { aBox.hidden = prov.value !== "anthropic"; qBox.hidden = prov.value !== "qwen" && !voiceQwen(); wsRow.hidden = !(window.Qwen && Qwen.REGIONS[qReg.value] && Qwen.REGIONS[qReg.value].ws); };
+  const save = () => {
+    if (window.Qwen) { Qwen.setTextProvider(prov.value); Qwen.setKey(qKey.value); Qwen.setRegion(qReg.value); Qwen.setWorkspace(qWs.value); }
+    saveKey(keyIn.value); status();
+  };
+  prov.onchange = () => { show(); save(); }; qReg.onchange = () => { show(); save(); };
+  const test = h("button", { class: "btn", type: "button", onclick: async () => {
+    save(); if (!apiKey()) { note.textContent = t("No key saved."); return; }
+    note.textContent = t("Testing…");
+    try { const r = await claudeJson('Answer with JSON {"ok":true,"zh":"你好"}', { modelTier: "quick" }); note.textContent = t(r && r.ok ? "The key works. {ai} is on." : "Got an unexpected answer, but the key seems to work.", { ai: aiName() }); }
+    catch (e) { note.textContent = sampleMsg(e); }
+  } }, "Save and test");
+  const del = h("button", { class: "btn", type: "button", onclick: () => { if (prov.value === "qwen") qKey.value = ""; else keyIn.value = ""; save(); note.textContent = t("The key is removed. {ai} is off.", { ai: prov.value === "qwen" ? "Qwen" : "Claude" }); } }, "Remove");
+  show(); status();
+  if (STATE.aiShow) document.removeEventListener("mandapp-voice-provider", STATE.aiShow);
+  STATE.aiShow = show; document.addEventListener("mandapp-voice-provider", show);
+  qKey.onchange = qWs.onchange = save;
+  return { save, box: h("div", { class: "stack", style: "gap:8px" }, h("label", { class: "lbl", for: "sProv" }, "AI for texts and the teacher"), prov, aBox, qBox, h("div", { class: "row" }, test, del), note) };
 }
 async function exportData() {
   const logs = await Store.allLogs().catch(() => ({}));
