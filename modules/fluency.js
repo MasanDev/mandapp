@@ -82,7 +82,7 @@
           h("div", { class: "note" }, "Hear a short story at your level, then retell it twice, 2 minutes each. After each try, tick the key points you got in."),
           c.hasClaude() ? null : h("div", { class: "banner" }, c.sampleMsg({ code: "no_key" })),
           input, h("div", { class: "note" }, "Optional: a topic for the story."),
-          h("button", { class: "btn primary", type: "button", disabled: !c.hasClaude() || null, onclick: async ev => { const b = ev.currentTarget; b.disabled = true; b.textContent = t("Claude is writing a story…"); try { S = { mode: "retell", topic: input.value.trim().slice(0, 120), plan: [120, 120], rounds: [], story: await story(input.value.trim()) }; redraw(); } catch (e) { c.toast(c.sampleMsg(e)); b.disabled = false; b.textContent = t("Get a story"); } } }, "Get a story")),
+          h("button", { class: "btn primary", type: "button", disabled: !c.hasClaude() || null, onclick: async ev => { const b = ev.currentTarget; b.disabled = true; b.textContent = t("Generating the story…"); try { S = { mode: "retell", topic: input.value.trim().slice(0, 120), plan: [120, 120], rounds: [], story: await story(input.value.trim()) }; redraw(); } catch (e) { c.toast(c.sampleMsg(e)); b.disabled = false; b.textContent = t("Get a story"); } } }, "Get a story")),
         hist.length ? h("div", { class: "lbl" }, "Earlier") : null,
         ...hist.map(x => h("div", { class: "card", style: "padding:10px 12px" }, h("b", { "data-noi18n": "" }, x.topic || t("Retell a story")), h("div", { class: "note" }, x.date + " · " + x.rounds.map(r => n1(r.rate) + " " + t("syl/s")).join(" → ") + " · " + t("pauses") + " " + x.rounds.map(r => r.pauses).join(" → "))))
       ].filter(Boolean));
@@ -158,7 +158,7 @@ Answer only with JSON: {"zh":"...","sv":"English translation","points":["..."]}`
     "Your weekend": "你的周末", "Your job or studies": "你的工作或学习", "Where you grew up": "你长大的地方", "A trip you remember": "一次难忘的旅行", "Your favourite food": "你最喜欢的食物", "A film or series you like": "你喜欢的电影或电视剧", "Your daily routine": "你的日常",
     "Shorter rounds: 2, 1.5 and 1 minute": "短一点：2 分钟、1.5 分钟和 1 分钟", "Choose a topic first": "先选一个话题", "Start": "开始",
     "Hear a short story at your level, then retell it twice, 2 minutes each. After each try, tick the key points you got in.": "听一个适合你水平的小故事，然后复述两遍，每遍 2 分钟。每次之后勾出你说到的要点。",
-    "Optional: a topic for the story.": "可选：故事的话题。", "Claude is writing a story…": "Claude 正在写故事…", "Get a story": "来一个故事", "Earlier": "以前的", "syl/s": "音节/秒", "pauses": "停顿",
+    "Optional: a topic for the story.": "可选：故事的话题。", "Generating the story…": "正在生成故事…", "Get a story": "来一个故事", "Earlier": "以前的", "syl/s": "音节/秒", "pauses": "停顿",
     "Round {n}": "第 {n} 轮", "▶ Hear the story": "▶ 听故事", "Show text": "显示文字",
     "Tap Start and talk until the time runs out. Do not stop to look things up; go around words you do not know.": "点“开始”，一直说到时间结束。不要停下来查词；不会的词就绕过去。",
     "Listen to the story (as often as you like), then tap Start and retell it.": "先听故事（想听几遍都行），然后点“开始”复述。", "Same content again, in less time.": "同样的内容，时间更短。", "Last round: {r} syl/s, {p} pauses.": "上一轮：每秒 {r} 个音节，{p} 次停顿。",

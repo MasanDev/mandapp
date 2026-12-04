@@ -1619,7 +1619,7 @@ async function lsStart() {
   await READY; await lsSrs(); if (LS.busy) return;
   let ids;
   if (lsGen()) {
-    const b = $("#lsStartBtn"), note = $("#lsStartNote"); LS.busy = true; if (b) b.disabled = true; if (note) note.textContent = T("Claude is writing sentences for your level…");
+    const b = $("#lsStartBtn"), note = $("#lsStartNote"); LS.busy = true; if (b) b.disabled = true; if (note) note.textContent = T("Generating sentences for your level…");
     try { ids = await lsBuildGen(); } catch (e) { LS.busy = false; if (b) b.disabled = false; if (note) note.textContent = e && e.code === "coverage" ? e.message : typeof sampleMsg === "function" ? sampleMsg(e) : T("Something went wrong"); return; }
     LS.busy = false; if (curView() !== "lyssna") return;
   } else ids = await lsBuild();
@@ -1636,7 +1636,7 @@ function lsShowItem() {
       h("button", { class: "lsplay", id: "lsPlayBtn", type: "button", "aria-label": "Play", onclick: lsPlay }, "▶"),
       h("div", { class: "note", id: "lsPlays" }, "The text is hidden. Listen as many times as you like."))),
     h("div", { class: "segctl", id: "lsSpeed", role: "group", "aria-label": "Speed" }, [["1", "1×"], ["0.75", "0.75×"], ["0.5", "0.5×"]].map(([r, t]) => h("button", { type: "button", class: "chip", "data-r": r, onclick: () => lsSetSpeed(r) }, t))),
-    LS.mode === "dict" ? lsDictBox(it) : null,
+    ...(LS.mode === "dict" ? [lsDictBox(it)] : []), // a bare null in append() renders as the text "null"
     h("div", { class: "lbl", id: "lsQ", hidden: LS.mode === "dict" }, "How much did you catch?"),
     h("div", { class: "rate4", id: "lsRate", role: "group", "aria-label": "How much did you catch?", hidden: LS.mode === "dict" }, LS_GRADES.map(([g, t, s]) => h("button", { type: "button", class: "g" + g, "data-g": g, onclick: () => lsGrade(g) }, t, h("small", null, s)))),
     h("div", { id: "lsReveal", class: "stack" }));

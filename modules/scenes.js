@@ -86,7 +86,7 @@ Answer only with JSON: {"hanzi":"...","pinyin":"with tone marks","gloss":"short 
     const go = async () => {
       const v = input.value.trim(); if (!v) { note.textContent = t("Write a situation first."); return; }
       if (!c.hasClaude()) { note.textContent = c.sampleMsg({ code: "no_key" }); return; }
-      if (busy) return; busy = true; btn.disabled = true; note.textContent = t("Claude is building your scene… (up to a minute)");
+      if (busy) return; busy = true; btn.disabled = true; note.textContent = t("Generating the scene… (up to a minute)");
       try { const s = await create(v); location.hash = "scene?q=" + s.id; } catch (e) { note.textContent = c.sampleMsg(e); } finally { busy = false; btn.disabled = false; }
     };
     const btn = h("button", { class: "btn primary", type: "button", onclick: go }, "Build the scene");
@@ -238,7 +238,7 @@ Answer only with JSON: {"reply":"...","sv":"English translation","hint":"...","g
       };
       input.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
       const finish = async ev => {
-        const b = ev.currentTarget; b.disabled = true; note.textContent = t("Claude is reading the conversation…");
+        const b = ev.currentTarget; b.disabled = true; note.textContent = t("Generating the feedback…");
         try {
           const j = await c.claude(`A Mandarin learner just had this role-play conversation (situation «${s.situation}», goal: ${tk.goal}). ${c.profileSummary()}.
 ${hist(tk)}
@@ -363,7 +363,7 @@ Answer only with JSON: {"goal":"one sentence in ${c.explainIn()}","secret":"what
     "Scenes": "场景", "Scene": "场景", "Your scene": "你的场景", "Scene steps": "场景步骤", "steps": "步",
     "Learn the words and phrases": "学词语和句子", "Know the customs": "了解习俗", "Listen and speak": "听和说", "Who you will meet": "你会遇到的人", "Check yourself": "自测",
     "Order food in a restaurant": "在饭馆点菜", "Take a taxi": "打车", "Play a game of mahjong": "打一局麻将", "Shop at a market and bargain": "在市场买东西、讲价", "Check in at a hotel": "在酒店办入住", "Introduce yourself at a dinner": "在饭局上自我介绍", "See a doctor": "看医生", "Buy a train ticket": "买火车票", "Sing at KTV": "去KTV唱歌", "Ask for directions": "问路",
-    "e.g. order food in a Sichuan restaurant with friends": "例如：和朋友在川菜馆点菜", "Write a situation first.": "请先写一个场景。", "Claude is building your scene… (up to a minute)": "Claude 正在为你准备场景…（最多一分钟）", "Build the scene": "生成场景",
+    "e.g. order food in a Sichuan restaurant with friends": "例如：和朋友在川菜馆点菜", "Write a situation first.": "请先写一个场景。", "Generating the scene… (up to a minute)": "正在生成场景…（最多一分钟）", "Build the scene": "生成场景",
     "Learn Chinese one real situation at a time. Each scene is a short, intensive course; when you finish it, go and try it for real. Scenes soon start to overlap.": "一次学会一个真实场景。每个场景都是一个短而密集的小课程；学完就去现实里试一试。场景之间很快就会有重叠。",
     "New scene: which situation do you want to handle?": "新场景：你想应付哪个场景？", "In progress": "进行中", "Situations you can handle ({n})": "你能应付的场景（{n}）", "Tried for real": "已实际试过", "Shares words:": "共同词语：", "{n} with {s}": "与{s}共 {n} 个", "{n} words": "{n} 个词",
     "Use your Chinese": "用你的中文", "Write and rewrite": "写作和重写", "Write, compare with a model, rewrite": "写、和范文比较、重写", "4/3/2 talk and retelling": "4/3/2 说话和复述", "Quick topic: words, a dialogue or a text for anything": "快速主题：任何话题的词语、对话或短文", "This scene was not found.": "找不到这个场景。", "You can handle this situation.": "你能应付这个场景了。",
@@ -379,6 +379,6 @@ Answer only with JSON: {"goal":"one sentence in ${c.explainIn()}","secret":"what
     "Chat in Chinese with someone from this scene. You get a goal; they answer in character, and if your Chinese has a mistake you first get a hint so you can try again. At the end you get your mistakes corrected.": "用中文和这个场景里的人聊天。你会得到一个目标；对方按角色回答。如果你的中文有错误，先给你提示让你再试一次。最后会帮你改正错误。",
     "Translation": "翻译", "Write in Chinese…": "用中文写…", "Thinking…": "思考中…", "Your goal:": "你的目标：", "Goal reached": "目标达成", "Goal not reached yet": "目标还没达成", "Feedback": "反馈",
     "Corrections: {s}": "改正：{s}", "说 Shadow the corrected sentences": "说 跟读改正后的句子", "Finish and get feedback": "结束并获取反馈", "New conversation": "新对话", "Start over": "重新开始",
-    "Setting up the conversation…": "正在准备对话…", "Claude is reading the conversation…": "Claude 正在看对话…", "Send": "发送", "Create a new scene: {s}": "新建场景：{s}", "Read aloud": "朗读"
+    "Setting up the conversation…": "正在准备对话…", "Generating the feedback…": "正在生成反馈…", "Send": "发送", "Create a new scene: {s}": "新建场景：{s}", "Read aloud": "朗读"
   });
 })();
