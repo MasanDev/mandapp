@@ -343,3 +343,9 @@ I18N.add("zh", {
   "The words are read by the Azure voice, or the device voice without an Azure key. Pairs follow the written tone; 3+3 is pronounced 2+3.": "这些词由 Azure 语音朗读；没有 Azure 密钥时用设备语音。组合按书面声调排列；3+3 读作 2+3。"
 });
 I18N.add("zh", { "Marked. Find it in Word bank › Marked.": "已标记，可在 词库 › 已标记 中找到。", "Added to Shadow › Saved": "已加入 跟读 › 已保存", "In Shadow ✓": "已在跟读 ✓", "Example sentence": "例句", "Play over": "重新播放" });
+// Tone pairs (#hor, formerly Ear training; the old #tonpar page was merged into it 2026-12-04)
+I18N.add("zh", { "Your recordings and tone pair results": "你的录音和声调组合结果", "Tones and sounds": "声调和音",
+  "Practising tone pair {k}": "正在练声调组合 {k}", "All pairs": "全部组合", "Hardest pairs:": "最难的组合：",
+  "Hardest first. Tap a pair to practise it.": "最难的排在前面。点一个组合来练习。", "hearing {p}": "听对 {p}",
+  "Tones, tone pairs and recordings ›": "声调、声调组合和录音 ›", "‹ Progress": "‹ 进度", "Export": "导出",
+  "No pronunciation stats yet. Practise Tone pairs under Listen or record in Shadow and they show up here.": "还没有发音统计。在“听”里练声调组合或在“跟读”里录音，结果就会显示在这里。" });

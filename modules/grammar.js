@@ -214,14 +214,7 @@ Answer only with JSON: {"correct":true,"usedPattern":true,"hint":"","corrected":
       if (!a) { a = document.createElement("a"); a.href = "#grammar"; s.append(a); s.style.gridTemplateColumns = "repeat(4,1fr)"; }
       a.textContent = t("Grammar");
     });
-    const hub = document.querySelector("#v-listen .stack");
-    if (hub && !hub.querySelector('a[href="#grammar-hear?from=listen"]')) {
-      const a = document.createElement("a"); a.className = "tile2 wide"; a.href = "#grammar-hear?from=listen";   // back goes to Listen (tester feedback #5)
-      const i = document.createElement("i"); i.textContent = "语"; const sp = document.createElement("span"); const b = document.createElement("b"); const sm = document.createElement("small");
-      sp.append(b, sm); a.append(i, sp); hub.append(a);
-    }
-    const tile = hub && hub.querySelector('a[href="#grammar-hear?from=listen"]');
-    if (tile) { tile.querySelector("b").textContent = t("Hear the grammar"); tile.querySelector("small").textContent = t("Sentences where the grammar decides the meaning"); }
+    // "Hear the grammar" is not a tile in Listen any more (Mattias 2026-12-04: Words is the review tab); it opens from Grammar
   }
   const STEPS = [["understand", "Understand"], ["notice", "Notice"], ["retrieve", "Retrieve"], ["use", "Use"]];
   const dots = (c, r) => c.h("span", { class: "scdots" }, STEPS.map(([k]) => c.h("i", { class: r && r.steps && r.steps[k] ? "d" : "" })));
@@ -596,7 +589,7 @@ Answer only with JSON: {"correct":true,"usedPattern":true,"hint":"","corrected":
   Mandapp.modules.register({
     id: "grammar",
     views: [{ id: "grammar", title: "Grammar", tab: "ord", render: listView }, { id: "grammar-p", title: "Grammar", tab: "ord", render: patternView },
-      { id: "grammar-hear", title: "Hear the grammar", tab: "listen", render: hearView }, { id: "grammar-review", title: "Build sentences", tab: "ord", render: reviewView }],
+      { id: "grammar-hear", title: "Hear the grammar", tab: "ord", render: hearView }, { id: "grammar-review", title: "Build sentences", tab: "ord", render: reviewView }],
     home: { order: 1.7, render: home },
     activities: [{ type: "grammar", label: "Grammar exercises", unit: "exercises", href: "#grammar", perMin: 2, weight: 1.5, focus: ["grammar", "reading", "speaking"] }],
     init(c) { ctx = c; load(); addInfo(); patchSubtabs(); window.addEventListener("langchange", () => setTimeout(patchSubtabs, 0)); window.addEventListener("hashchange", () => { if (!/^#grammar-hear/.test(location.hash)) stopAudio(); }); }

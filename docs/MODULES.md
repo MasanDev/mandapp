@@ -121,9 +121,9 @@ anything the learner made. The built-in write tools are in `modules/teacher-writ
 ## Results
 
 `modules/results.js` gives the teacher `get_results`: how the learner did in each exercise, weakest first, with app links
-(tone pairs per pair and mix-ups, ear training, shadowing and Listen-first ratings, word review). The shadow part supplies
+(tone pairs per pair and mix-ups, single tones and sound contrasts, shadowing and Listen-first ratings, word review). The shadow part supplies
 its numbers through `SK().results()`. A new exercise that keeps scores can add its own read tool the same way.
-`#tonpar?q=31` opens tone pair 3+1.
+`#hor?q=31` practises tone pair 3+1 in Tone pairs (the old `#tonpar` page was merged into `#hor`; `#tonpar` links are redirected).
 
 ## Memory
 

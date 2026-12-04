@@ -32,7 +32,7 @@ Today so far: ${fmt(all[today])}. Yesterday: ${fmt(all[yesterday])}. Days with s
 This week's exercises (done/target): ${goals || "no plan"}. Days studied this week: ${Mandapp.week ? Mandapp.week.daysStudied() : "?"} of ${plan ? plan.days : "?"}.
 Your previous comment (do not repeat it): ${d.text || "none"}.
 Write 2–3 sentences in ${lang}: notice something concrete they did, and suggest the single most useful next step today based on what is behind in the week plan and their focus. Warm and direct, no exclamation overload, no generic praise.
-Answer only with JSON: {"comment":"...","link":"one of: ova, lyssna, tonpar, amne, repetera, idiom, or empty"}`, { modelTier: "quick" });
+Answer only with JSON: {"comment":"...","link":"one of: ova, lyssna, hor, amne, repetera, idiom, or empty"}`, { modelTier: "quick" });
       const text = String((j && j.comment) || "").trim();
       if (text) { save({ date: today, sig, text, link: (j.link || "").replace(/[^a-z]/g, ""), lang: I18N.lang(), seen: false }); if (location.hash === "" || location.hash.startsWith("#hem")) ctx.refreshHome(); }
     } catch (e) { console.warn("teacher", e); save(Object.assign(load(), { date: today })); }
@@ -43,7 +43,7 @@ Answer only with JSON: {"comment":"...","link":"one of: ova, lyssna, tonpar, amn
     ctx = c; const h = c.h; const d = load();
     maybeWrite();
     if (!d.text || d.seen) return false;
-    const LINKS = { ova: "Shadow", lyssna: "Listen first", tonpar: "Tone pairs", amne: "Topic", repetera: "Review", idiom: "Idiom of the day" };
+    const LINKS = { ova: "Shadow", lyssna: "Listen first", hor: "Tone pairs", tonpar: "Tone pairs", amne: "Topic", repetera: "Review", idiom: "Idiom of the day" };
     el.append(h("div", { class: "card stack", style: "gap:6px;border-left:4px solid var(--accent, #2346A8)" },
       h("div", { class: "row", style: "justify-content:space-between;align-items:center" },
         h("span", { class: "lbl" }, t("From your teacher")),

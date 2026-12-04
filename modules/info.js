@@ -202,47 +202,28 @@ body.infoopen{overflow:hidden}
     ]
   }, ["lyssna"]);
 
-  add("tonepairs", {
+  add("ear", {
     en: {
       title: "Tone pairs",
-      what: "Mandarin words are mostly two syllables, and a tone sounds different next to another tone than alone. Here are all 20 two-syllable tone combinations (1+1 to 4+neutral) with common words, read by the Azure voice (or the device voice without an Azure key). You can listen, shadow each pair, and take listening tests in rounds of 10.",
-      how: ["Pick a pair and listen to several words with the same pattern until you can hum the melody.", "Shadow the words and say the pattern on its own (da-da) to feel it.", "Take the mixed listening test. After a round, practise the pairs you missed.", "Come back for short rounds over several days rather than one long session.", "“Many voices” (only while native recordings are switched on; off for now) plays two-syllable words inside real sentences from hundreds of native speakers. The word is blanked in the text; choose the tones you hear as they are said (after tone sandhi). Pairs you miss come back more often, and 2+3, 3+2 and 3+3 a little more often anyway."],
-      why: "Learning tones as two-syllable patterns, with many different words, trains the shapes you actually hear in speech. Perception training of Mandarin tones has been shown to improve recognition, carry over to new words and voices, and even improve how learners pronounce tones. Tone 2 against tone 3 is the confusion that stays longest, also for advanced learners from Germanic languages, which is why 2+3, 3+2 and 3+3 come up a little more often in Many voices."
+      what: "Short listening drills. Tones: hear a two-syllable word and pick both tones. Mandarin words are mostly two syllables, and a tone sounds different next to another tone than alone, so you learn the 20 tone combinations (1+1 to 4+neutral) as units. Minimal pairs: tell apart syllables that differ in one sound, such as zh/j or an/ang. The app counts every answer per tone, per pair and per sound, and shows what is hard and easy under Words › Progress › Pronunciation.",
+      how: ["Listen, answer, and look at the right answer straight away.", "Replay the ones you got wrong and listen for the difference.", "Pairs you miss come back more often (2+3, 3+2 and 3+3 a little more often anyway). Tap one of the hardest pairs above the question to practise only that pair.", "Do a few minutes often, over several days. Your results appear under Words › Progress › Pronunciation and the teacher can see them.", "Set your first language under 我 (Swedish, German or Spanish): Minimal pairs then pick the contrasts hardest for its speakers more often."],
+      why: "You cannot reliably say a difference you cannot hear. Short drills with immediate feedback retrain your ear, and learning tones as two-syllable patterns with many different words trains the shapes you actually hear in speech. Research finds that this kind of training carries over to new words and voices, lasts, and even improves how learners pronounce tones. Tone 2 against tone 3 is the confusion that stays longest, which is why those pairs come up more often."
     },
     zh: {
       title: "声调组合",
-      what: "普通话的词大多是两个音节，一个声调在别的声调旁边和单独读时听起来不一样。这里有全部 20 种双音节声调组合（1+1 到 4+轻声），配有常用词，由 Azure 语音朗读（没有 Azure 密钥时用设备语音）。你可以听、跟读每一组，并做每轮 10 题的听辨测试。",
-      how: ["选一组，听几个同样模式的词，直到你能哼出它的旋律。", "跟读这些词，再单独说出这个模式（da-da）来体会它。", "做混合听辨测试。每轮结束后练习听错的组合。", "分几天做几轮短练习，而不是一次练很久。", "“多种声音”（只在母语录音打开时有；目前关闭）播放真实句子里的双音节词，说话人来自几百位母语者。文字里这个词是空着的，选出你听到的声调（变调之后的实际读音）。听错的组合会更常出现，2+3、3+2 和 3+3 本来也会多出现一些。"],
-      why: "把声调当作双音节模式、用很多不同的词来学，练的正是你在口语里真正听到的形状。研究表明，普通话声调的听辨训练能提高识别率，能迁移到新词和新声音上，甚至能改善学习者的声调发音。二声和三声的混淆持续最久，母语是日耳曼语的高级学习者也是这样，所以在“多种声音”里 2+3、3+2 和 3+3 出现得稍多一些。"
-    },
-    refs: [
-      { en: "Eight short training sessions improved American learners' tone identification by about 21 percentage points; the gain carried over to new words and speakers and was still there six months later.", zh: "八次短训练让美国学习者的声调识别提高了约 21 个百分点；进步迁移到新词和新说话人，六个月后依然保持。", cite: C.wang99 },
-      { en: "The same perception-only training also made learners' own tone production better.", zh: "同样只练听辨的训练，也让学习者自己的声调发音变好了。", cite: C.wang03 },
-      { en: "For learners with a Germanic first language (Dutch), Tone 2 versus Tone 3 was the most persistent confusion, for beginners and advanced learners alike.", zh: "对母语是日耳曼语（荷兰语）的学习者来说，二声和三声是最顽固的混淆，初学者和高级学习者都一样。", cite: C.zou22 },
-      { en: "Many voices was not always better than a few: individual aptitude mattered too. So the app mixes the one-speaker word set with the many-voices sentences.", zh: "声音多并不总是比声音少更好：个人能力也有影响。所以应用把单一说话人的词和多种声音的句子结合起来。", cite: C.dong19 },
-      { en: "A meta-analysis of 79 studies: training works when it combines many voices, many contexts (words, sentences) and feedback on every answer, which is how Many voices is built.", zh: "79 项研究的元分析：训练要同时有多种声音、多种语境（词、句子）和每次作答的反馈才有效，“多种声音”就是这样设计的。", cite: C.uchihara25 }
-    ]
-  }, ["tonpar"]);
-
-  add("ear", {
-    en: {
-      title: "Ear training",
-      what: "Short listening drills: pick the tone of single syllables (Tones), or tell apart syllables that differ in one sound, such as zh/j or an/ang (Minimal pairs). The app keeps track of which tones and sounds you mix up.",
-      how: ["Listen, answer, and look at the right answer straight away.", "Replay the ones you got wrong and listen for the difference.", "Do a few minutes often. Your mix-ups appear under Pronunciation and the teacher can see them.", "Use a variety of words and voices (sentences, tone pairs) so you learn the sound, not one recording.", "Set your first language under 我 (Swedish, German or Spanish): Minimal pairs then pick the contrasts hardest for its speakers more often."],
-      why: "You cannot reliably say a difference you cannot hear. Short drills with immediate feedback retrain your ear. Research on this kind of training finds that hearing many different words and voices is what makes the skill carry over to real speech."
-    },
-    zh: {
-      title: "听辨训练",
-      what: "简短的听力练习：判断单个音节的声调（声调），或者区分只有一个音不同的音节，比如 zh/j、an/ang（最小对立组）。应用会记录你混淆的声调和音。",
-      how: ["听、作答，马上看正确答案。", "重听答错的，仔细听出差别。", "经常练几分钟。你的混淆会显示在“发音”页，老师也能看到。", "使用各种不同的词和声音（句子、声调组合），这样学到的是音本身，而不是某一段录音。", "在“我”里设置你的母语（瑞典语、德语或西班牙语）：最小对立对会更多地练这门语言的人最难分的音。"],
-      why: "听不出的差别，就很难稳定地说出来。有即时反馈的短练习能重新训练你的耳朵。关于这类训练的研究发现，听很多不同的词和声音，才能让这种能力迁移到真实的口语中。"
+      what: "简短的听力练习。声调：听一个双音节词，选出两个声调。普通话的词大多是两个音节，一个声调在别的声调旁边和单独读时听起来不一样，所以把 20 种声调组合（1+1 到 4+轻声）当作整体来学。最小对立组：区分只有一个音不同的音节，比如 zh/j、an/ang。应用会按声调、组合和音记录每次作答，并在“词汇 › 进度 › 发音”显示哪些难、哪些容易。",
+      how: ["听、作答，马上看正确答案。", "重听答错的，仔细听出差别。", "答错的组合会更常出现（2+3、3+2 和 3+3 本来也会多出现一些）。点题目上方最难的组合之一，就只练这一组。", "分几天、经常练几分钟。你的结果会显示在“词汇 › 进度 › 发音”，老师也能看到。", "在“我”里设置你的母语（瑞典语、德语或西班牙语）：最小对立组会更多地练这门语言的人最难分的音。"],
+      why: "听不出的差别，就很难稳定地说出来。有即时反馈的短练习能重新训练你的耳朵；把声调当作双音节模式、用很多不同的词来学，练的正是你在口语里真正听到的形状。研究发现，这类训练能迁移到新词和新声音，效果持久，甚至能改善声调发音。二声和三声的混淆持续最久，所以这些组合出现得更多。"
     },
     refs: [
       { en: "Training with many words and many speakers (high-variability training) generalised to new words and voices.", zh: "使用大量词和多个说话人的训练（高变异性训练）能迁移到新词和新声音。", cite: C.logan },
       { en: "A review of decades of high-variability pronunciation training: it reliably improves perception and often production.", zh: "对几十年高变异性发音训练研究的综述：它能稳定提高听辨，也常常改善发音。", cite: C.thomson },
       { en: "Applied to Mandarin tones, this kind of training gave lasting gains.", zh: "用于普通话声调时，这类训练带来了持久的进步。", cite: C.wang99 },
       { en: "People who already know several languages learn a new one more easily, partly through awareness of how languages differ; this is why Settings has a first-language choice (Swedish, German, Spanish) that steers the minimal pairs and the pronunciation tips.", zh: "已经会几门语言的人学新语言更容易，部分原因是他们知道语言之间的差别；所以设置里可以选母语（瑞典语、德语、西班牙语），用来调整最小对立对和发音提示。", cite: C.hirosh },
-      { en: "Perception training also improved pronunciation, though less than perception itself.", zh: "听辨训练也改善了发音，但不如对听辨本身的改善大。", cite: C.sakai18 }
+      { en: "Perception training also improved pronunciation, though less than perception itself.", zh: "听辨训练也改善了发音，但不如对听辨本身的改善大。", cite: C.sakai18 },
+      { en: "The same perception-only training also made learners' own tone production better.", zh: "同样只练听辨的训练，也让学习者自己的声调发音变好了。", cite: C.wang03 },
+      { en: "For learners with a Germanic first language (Dutch), Tone 2 versus Tone 3 was the most persistent confusion, for beginners and advanced learners alike.", zh: "对母语是日耳曼语（荷兰语）的学习者来说，二声和三声是最顽固的混淆，初学者和高级学习者都一样。", cite: C.zou22 },
+      { en: "A meta-analysis of 79 studies: training works when it combines many voices, many contexts (words, sentences) and feedback on every answer, which is why the words vary and every answer is shown right away.", zh: "79 项研究的元分析：训练要同时有多种声音、多种语境（词、句子）和每次作答的反馈才有效，所以这里的词经常换、每次作答都马上给出答案。", cite: C.uchihara25 }
     ]
   }, ["hor"]);
 
@@ -265,14 +246,14 @@ body.infoopen{overflow:hidden}
   add("pron", {
     en: {
       title: "Pronunciation progress",
-      what: "An overview of your shadowing: how many recordings you have made, what you shadowed day by day, and your results in ear training (which tones and sounds you confuse).",
-      how: ["Look for patterns: one tone or one sound that keeps going wrong.", "Go to Tone pairs or Ear training and drill exactly that.", "Shadow sentences that contain it, and compare pitch curves."],
+      what: "An overview of your shadowing: how many recordings you have made, what you shadowed day by day, and your results in Tone pairs (which tones, pairs and sounds are hard or easy).",
+      how: ["Look for patterns: one tone or one sound that keeps going wrong.", "Tap a pair to practise exactly that in Tone pairs.", "Shadow sentences that contain it, and compare pitch curves."],
       why: "Knowing your specific weak spots lets you spend your practice time where it matters. The numbers are from your drills (shadowing has no grades); the app does not judge your pronunciation automatically. Why no automatic score: speech-recognition feedback helps mostly single sounds, and all the studies are on English; no Mandarin tone scorer has been validated, and a wrong verdict is worse than none."
     },
     zh: {
       title: "发音进度",
-      what: "跟读的总览：你录了多少次、每天跟读了什么，以及听辨训练的结果（你混淆的声调和音）。",
-      how: ["找规律：某个声调或某个音总是出错。", "去“声调组合”或“听辨训练”专门练它。", "跟读含有这个音的句子，比较音高曲线。"],
+      what: "跟读的总览：你录了多少次、每天跟读了什么，以及“声调组合”的结果（哪些声调、组合和音难、哪些容易）。",
+      how: ["找规律：某个声调或某个音总是出错。", "点一个组合，在“声调组合”里专门练它。", "跟读含有这个音的句子，比较音高曲线。"],
       why: "知道自己的具体弱点，就能把练习时间花在最需要的地方。这些数字来自你的练习（跟读没有评分），应用不会自动评判你的发音。为什么没有自动评分：语音识别反馈主要对单个音有帮助，而且研究都是关于英语的；还没有经过验证的普通话声调评分，错误的判断比没有判断更糟。"
     },
     refs: [

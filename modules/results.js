@@ -31,12 +31,12 @@
     try { shadow = sk && sk.results ? await sk.results() : null; } catch (e) { shadow = { error: String(e && e.message || e) }; }
     const week = Mandapp.week ? Mandapp.week.plan().goals.map(g => ({ exercise: g.type, done: Mandapp.activity.thisWeek()[g.type] || 0, target: g.target })) : [];
     return { periodDaysForReview: n, wordReview: await reviewResults(n), ...(shadow || {}), thisWeek: week,
-      howToRead: "correctPct is the share answered right; weakest items come first. Suggest one to three concrete next exercises from the weakest areas, each with its link. Tone pair links open that pair (#tonpar?q=31 = pair 3+1). Few answers means little evidence; say so." };
+      howToRead: "correctPct is the share answered right; weakest items come first. Suggest one to three concrete next exercises from the weakest areas, each with its link. Tone pair links practise that pair (#hor?q=31 = pair 3+1). Few answers means little evidence; say so." };
   }
 
   if (Mandapp.teacherTools) Mandapp.teacherTools.register({
     name: "get_results", status: "Looking at your results…",
-    description: "How the learner did in each exercise (not just how much): tone-pair listening test per pair and common mix-ups, ear training per tone and sound contrast, what was shadowed (free practice, no grades), Listen-first ratings and hardest sentences, word review (Again rate, words missed recently, words often forgotten), and this week's targets. Weakest first, with app links. Use it before suggesting what to practise.",
+    description: "How the learner did in each exercise (not just how much): Tone pairs exercise per pair and common mix-ups, per single tone and per sound contrast (minimal pairs), what was shadowed (free practice, no grades), Listen-first ratings and hardest sentences, word review (Again rate, words missed recently, words often forgotten), and this week's targets. Weakest first, with app links. Use it before suggesting what to practise.",
     input_schema: { type: "object", properties: { days: { type: "integer", description: "days of word review history, 1–30, default 14" } }, additionalProperties: false },
     run: (i, c) => { ctx = ctx || c; return getResults(i || {}); }
   });

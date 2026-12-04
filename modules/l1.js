@@ -4,7 +4,7 @@
    edge on falling pitch from Swedish word accents.
    It controls three things:
    - Mandapp.l1.tip(ini, fin)   a comparison with the first language for "Pronunciation sound by sound"
-   - Mandapp.l1.focus()         contrast categories that ear training (#hor) picks more often
+   - Mandapp.l1.focus()         contrast categories that Tone pairs › Minimal pairs (#hor) picks more often
    - Mandapp.l1.prompt()        a sentence for Claude prompts (pitfalls compare with that language), via profileSummary
    Stored in localStorage "mandapp-l1": "" (English only / other), "sv", "de" or "es". */
 (function () {
@@ -72,13 +72,13 @@
     const sel = h("select", { id: "sL1" }, Object.entries(NAMES).map(([k, v]) => h("option", { value: k }, v)));
     sel.value = get(); sel.onchange = () => { set(sel.value); Mandapp.app.toast(t("Saved")); };
     return h("div", { class: "stack", style: "gap:4px" }, h("label", { class: "lbl", for: "sL1" }, "Your first language"), sel,
-      h("div", { class: "note" }, "Pronunciation tips compare with this language, ear training practises the contrasts that are hardest for its speakers, and Claude's pitfalls compare with it."));
+      h("div", { class: "note" }, "Pronunciation tips compare with this language, Tone pairs practises the contrasts that are hardest for its speakers, and Claude's pitfalls compare with it."));
   }
   Mandapp.l1 = { get, set, tip, toneTip, focus, prompt, speakers, name: () => NAMES[get()], settings };
   Mandapp.modules.register({ id: "l1" });
   I18N.add("zh", {
     "English only / other": "只有英语 / 其他", "Swedish": "瑞典语", "German": "德语", "Spanish": "西班牙语", "Your first language": "你的母语",
-    "Pronunciation tips compare with this language, ear training practises the contrasts that are hardest for its speakers, and Claude's pitfalls compare with it.": "发音提示会和这门语言比较，听辨训练多练这门语言的人最难分的音，Claude 写的易错点也会和它比较。",
+    "Pronunciation tips compare with this language, Tone pairs practises the contrasts that are hardest for its speakers, and Claude's pitfalls compare with it.": "发音提示会和这门语言比较，“声调组合”多练这门语言的人最难分的音，Claude 写的易错点也会和它比较。",
     "Saved": "已保存", "More practice on contrasts that are hard for {l} speakers: {c}.": "多练说{l}的人难分的音：{c}。"
   });
 })();

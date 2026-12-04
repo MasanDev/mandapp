@@ -871,17 +871,42 @@ const PAIRS = [
   ["toner", [["妈", "ma1"], ["麻", "ma2"], ["马", "ma3"], ["骂", "ma4"]]], ["toner", [["汤", "tang1"], ["糖", "tang2"], ["躺", "tang3"], ["烫", "tang4"]]]
 ];
 let hMode = "tones";
+// Tone pairs (#hor; the old #tonpar page was merged into this one 2026-12-04). Tones mode plays two-syllable words, so every
+// answer is also a tone pair answer: it is counted per pair (kv "listen" .tp/.tpConf, log k:"tone") for Pronunciation, the
+// trends and the teacher's get_results. hPair = practise one pair (#hor?q=31). Otherwise 60 % of the words come from a pair
+// picked by weakness (pairs answered wrong more often, unseen pairs, and 2+3/3+2/3+3 a little more often), so weak pairs come back sooner.
+let hPair = null;
+function weakPair(keys, L) {
+  const w = k => { const o = (L.tp || {})[k]; const miss = o && o.n ? 1 - o.ok / o.n : 0.5; return (0.15 + miss) * (k === "23" || k === "32" || k === "33" ? 1.5 : 1); };
+  let r = Math.random() * keys.reduce((a, k) => a + w(k), 0);
+  for (const k of keys) { r -= w(k); if (r <= 0) return k; }
+  return keys[0];
+}
 $("#hTones").onclick = () => { hMode = "tones"; $("#hTones").classList.add("on"); $("#hPairs").classList.remove("on"); nextListen(); };
 $("#hPairs").onclick = () => { hMode = "pairs"; $("#hPairs").classList.add("on"); $("#hTones").classList.remove("on"); nextListen(); };
 async function getListenStats() { return (await DB.get("kv", "listen")) || { tones: {}, conf: {}, pairs: {} }; }
 async function bumpListen(fn) { const s = await getListenStats(); fn(s); await DB.put("kv", s, "listen"); }
-function nextListen() {
+// the row above a tone pair question: which pair is practised, or the weakest pairs so far (tap one to practise only that pair)
+function hPairBar(L) {
+  if (hPair) return h("div", { class: "row", style: "align-items:center;flex-wrap:wrap" }, h("span", { class: "note" }, T("Practising tone pair {k}", { k: pairLabel(hPair) })), pairIcon(hPair), h("a", { class: "chip", href: "#hor" }, T("All pairs")));
+  const weak = Object.entries(L.tp || {}).filter(([k, o]) => o.n >= 3 && /^[1-4][1-5]$/.test(k)).sort((a, b) => a[1].ok / a[1].n - b[1].ok / b[1].n).slice(0, 3).filter(([, o]) => o.ok / o.n < 0.9);
+  if (!weak.length) return h("span");
+  return h("div", { class: "row", style: "align-items:center;flex-wrap:wrap" }, h("span", { class: "note" }, T("Hardest pairs:")), ...weak.map(([k, o]) => h("a", { class: "chip", href: "#hor?q=" + k }, pairLabel(k) + " · " + Math.round(o.ok / o.n * 100) + " %")));
+}
+async function nextListen() {
   const area = $("#hArea"); area.replaceChildren();
   const hSrc = WORD_NATIVE ? T("Native recordings from audio-cmn (CC BY-SA).") : T(window.Mandapp && Mandapp.voice && Mandapp.voice.on() ? "Read by the Azure voice." : "Read by the device voice. Add an Azure key under 我 for a natural voice.");
   $("#hNote").textContent = hSrc;
   if (hMode === "tones") {
     const lib = ITEMS.filter(i => MA.parsePinyin(i.pinyin).length === 2).map(i => [i.zh, i.pinyin]);
-    const pool = TONE_WORDS.concat(lib); const [zh, py] = pool[Math.floor(Math.random() * pool.length)];
+    let tpw = []; try { tpw = Object.values(await tonparData()).flat().map(w => [w.zh, w.pinyin]); } catch { }
+    const L = await getListenStats();
+    let pool = TONE_WORDS.concat(lib, tpw).filter(([, p]) => /^[1-4][1-5]$/.test(pairKey(p) || ""));
+    const byKey = {}; for (const x of pool) (byKey[pairKey(x[1])] = byKey[pairKey(x[1])] || []).push(x);
+    if (hPair && byKey[hPair]) pool = byKey[hPair];
+    else if (Math.random() < 0.6) pool = byKey[weakPair(Object.keys(byKey), L)];
+    const [zh, py] = pool[Math.floor(Math.random() * pool.length)];
+    area.append(hPairBar(L));
     const syls = MA.parsePinyin(py); const ans = syls.map(s => s.tone); const pick = syls.map(() => 0);
     const play = h("button", { class: "btn primary block", onclick: () => playWord(zh) }, "▶ Listen");
     area.append(play);
@@ -891,11 +916,13 @@ function nextListen() {
     check.onclick = async () => {
       if (pick.some(p => !p)) { toast(T("Choose a tone for each syllable")); return; }
       rows.forEach((r, i) => [...r.children].forEach((b, k) => { const t = k + 1; b.classList.remove("sel"); if (t === ans[i]) b.classList.add("right"); else if (t === pick[i]) b.classList.add("wrong"); }));
-      const ok = pick.every((p, i) => p === ans[i]);
-      await bumpListen(s => { ans.forEach((a, i) => { s.tones[a] = s.tones[a] || { n: 0, ok: 0 }; s.tones[a].n++; if (pick[i] === a) s.tones[a].ok++; else { const k = a + "→" + pick[i]; s.conf[k] = (s.conf[k] || 0) + 1; } }); });
+      const ok = pick.every((p, i) => p === ans[i]); const pk = "" + ans[0] + ans[1];
+      await bumpListen(s => { ans.forEach((a, i) => { s.tones[a] = s.tones[a] || { n: 0, ok: 0 }; s.tones[a].n++; if (pick[i] === a) s.tones[a].ok++; else { const k = a + "→" + pick[i]; s.conf[k] = (s.conf[k] || 0) + 1; } });
+        s.tp = s.tp || {}; const o = s.tp[pk] = s.tp[pk] || { n: 0, ok: 0 }; o.n++; if (ok) o.ok++; else { s.tpConf = s.tpConf || {}; const c = pairLabel(pk) + "→" + pick[0] + "+" + (pick[1] === 5 ? 0 : pick[1]); s.tpConf[c] = (s.tpConf[c] || 0) + 1; } });
+      try { Store.appendLog({ k: "tone", p: pk, ok: ok ? 1 : 0, v: 0, t: Date.now() }); } catch { }
       area.append(h("div", { class: "card" }, h("div", { class: ok ? "ok" : "bad" }, T(ok ? "Correct!" : "Not quite.")), h("div", { style: "font-size:1.4rem" }, rb(zh, syls.map(x => x.syl + x.tone).join(" "), { mode: "show" })), MA.sandhi(syls, zh).notes.map(n => h("div", { class: "note" }, T(n)))));
       check.replaceWith(h("button", { class: "btn primary block", onclick: nextListen }, "Next"));
-      Mandapp.activity.record("earTraining");
+      Mandapp.activity.record("tonepairs");
     };
     area.append(check);
     setTimeout(() => playWord(zh), 200);
@@ -913,7 +940,7 @@ function nextListen() {
       [...grid.children].forEach((b, k) => { if (opts[k] === target) b.classList.add("right"); else if (b === ev.currentTarget) b.classList.add("wrong"); });
       await bumpListen(st => { st.pairs[cat] = st.pairs[cat] || { n: 0, ok: 0 }; st.pairs[cat].n++; if (ok) st.pairs[cat].ok++; });
       area.append(h("div", { class: ok ? "ok" : "bad" }, ok ? T("Correct!") : T("It was {w}.", { w: target[0] + " " + MA.marked(MA.parsePinyin(target[1])[0].syl, MA.parsePinyin(target[1])[0].tone) })), h("div", { class: "row" }, opts.map(x => h("button", { class: "chip", onclick: () => playSyl(x[1], x[0]) }, "▶ " + x[0]))), h("button", { class: "btn primary block", onclick: nextListen }, "Next"));
-      Mandapp.activity.record("earTraining");
+      Mandapp.activity.record("tonepairs");
     } }, MA.marked(s.syl, s.tone)));
     });
     area.append(grid);
@@ -942,20 +969,21 @@ async function renderStats() {
       h("div", { class: "stack", style: "gap:4px;margin-top:8px" }, [...o.zh.entries()].map(([zh, z]) => { const it = ITEMS.find(i => i.id === z.id); return h("button", { class: "hrow", type: "button", disabled: !it, onclick: () => freeItem(it) }, h("span", { class: "zh", style: "min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" }, zh), h("span", { class: "cnt" }, "×" + z.n)); })))));
     area.append(list);
   }
-  area.append(h("h2", null, "Ear training"));
+  area.append(h("h2", null, "Tones and sounds"));
   const L = S.listen;
   area.append(h("table", null, h("tbody", null, [1, 2, 3, 4, 5].map(t => h("tr", null, h("td", { class: "t" + t }, t === 5 ? T("neutral tone") : T("tone {n}", { n: t })), h("td", { class: "mono" }, pctS(L.tones[t])), h("td", { class: "note" }, L.tones[t] ? T("{n} done", { n: L.tones[t].n }) : ""))), Object.entries(L.pairs).map(([k, v]) => h("tr", null, h("td", null, T(k)), h("td", { class: "mono" }, pctS(v)), h("td", { class: "note" }, T("{n} done", { n: v.n })))))));
   const PS = await pairStats(); const tpk = Object.keys(PS.listen);
   if (tpk.length) {
-    area.append(h("h2", null, "Tone pairs"));
-    const rows = [...new Set(tpk)].sort().map(k => h("tr", null, h("td", { class: "mono" }, pairLabel(k)), h("td", { class: "mono" }, T("hearing {p}", { p: pctS(PS.listen[k]) }))));
+    area.append(h("h2", null, "Tone pairs"), h("div", { class: "note" }, T("Hardest first. Tap a pair to practise it.")));
+    const pc = k => PS.listen[k].n ? PS.listen[k].ok / PS.listen[k].n : 1;
+    const rows = [...new Set(tpk)].filter(k => /^[1-4][1-5]$/.test(k)).sort((x, y) => pc(x) - pc(y) || PS.listen[y].n - PS.listen[x].n).map(k => h("tr", null, h("td", null, h("a", { href: "#hor?q=" + k, class: "mono" }, pairLabel(k)), " ", pairIcon(k)), h("td", { class: "mono" }, T("hearing {p}", { p: pctS(PS.listen[k]) })), h("td", { class: "note" }, T("{n} done", { n: PS.listen[k].n }))));
     area.append(h("table", null, h("tbody", null, rows)));
     const tc = Object.entries(L.tpConf || {}).sort((a, b) => b[1] - a[1]).slice(0, 5);
     if (tc.length) area.append(h("div", { class: "note" }, T("Most common tone pair mix-ups:") + " " + tc.map(([k, n]) => k + " (" + n + ")").join(", ")));
   }
-  area.append(h("h2", null, "Show under Progress"));
-  area.append(h("div", { class: "note" }, "Update the pronunciation part under Words → Progress with the latest numbers."));
-  area.append(h("div", { class: "row" }, h("button", { class: "btn primary", onclick: () => exportStats(S, "app") }, "Update Progress"), h("button", { class: "btn", onclick: () => exportStats(S, false) }, "Save file"), h("button", { class: "btn", onclick: () => exportStats(S, true) }, "Copy")));
+  // Progress picks up these numbers by itself (syncPron); export is still here
+  area.append(h("h2", null, "Export"));
+  area.append(h("div", { class: "row" }, h("button", { class: "btn", onclick: () => exportStats(S, false) }, "Save file"), h("button", { class: "btn", onclick: () => exportStats(S, true) }, "Copy")));
 }
 async function exportStats(S, copy) {
   const data = JSON.stringify({ app: "mandapp-studio-stats", version: 1, exported: new Date().toISOString(), listen: S.listen, pairs: await pairStats(),
@@ -989,12 +1017,6 @@ async function tryNativeAudio(it) {
   it.audio = b; it.audioSrc = "audio-cmn"; await DB.put("items", it);
   if (CUR && CUR.id === it.id) { toast(T("Got a real recording")); renderItemSel(); renderItem(); }
 }
-async function ensureItem(w, src) {
-  let it = ITEMS.find(i => i.zh === w.zh);
-  if (!it) { it = { id: uid(), zh: w.zh, pinyin: w.pinyin, sv: w.en || "", audio: null, added: Date.now(), source: src || "tonpar" }; }
-  if (!it.audio) { const b = await fetchNative(w.zh); if (b) { it.audio = b; it.audioSrc = "audio-cmn"; } }
-  await DB.put("items", it); await loadItems(); return ITEMS.find(i => i.id === it.id);
-}
 const pairKey = py => { const s = MA.parsePinyin(py); return s.length === 2 ? "" + s[0].tone + s[1].tone : null; };
 const pairLabel = k => k[0] + "+" + (k[1] === "5" ? "0" : k[1]);
 // a small picture of each tone's pitch contour (Chao numbers: 1 = 55, 2 = 35, 3 = 214, 4 = 51, neutral = short dot), coloured like the tone
@@ -1011,195 +1033,7 @@ async function pairStats() {
   // Ear training only: spoken tone pairs are not judged automatically (the analysis was not reliable).
   const L = await getListenStats(); return { listen: L.tp || {} };
 }
-let tpSel = null;
-async function renderTonpar() {
-  const tp = await tonparData(); const st = await pairStats(); const g = $("#tpGrid"); g.replaceChildren(h("div"));
-  [1, 2, 3, 4, 5].forEach(t => g.append(h("div", { class: "hd", title: t === 5 ? "+0" : "+" + t }, toneIcon(t))));
-  for (const a of [1, 2, 3, 4]) {
-    g.append(h("div", { class: "hd", title: a + "+" }, toneIcon(a)));
-    for (const b of [1, 2, 3, 4, 5]) {
-      const k = "" + a + b; const li = st.listen[k];
-      const n = li ? li.n : 0, ok = li ? li.ok : 0; const pc = n ? ok / n : null;
-      const bg = pc == null ? "" : pc >= 0.8 ? "background:var(--good-soft)" : pc >= 0.5 ? "background:var(--warn-soft)" : "background:var(--bad-soft)";
-      g.append(h("button", { class: tpSel === k ? "sel" : "", style: bg, "aria-label": T("Tone pair {k}", { k: pairLabel(k) }), onclick: () => { tpSel = k; renderTonpar(); showPair(k); } }, h("b", null, pairIcon(k)), h("small", { class: "mono" }, pairLabel(k)), h("small", null, pc == null ? T.n("{n} word", "{n} words", (tp[k] || []).length) : Math.round(pc * 100) + " %")));
-    }
-  }
-  if (tpSel && !$("#tpArea").childNodes.length) showPair(tpSel);
-}
-async function showPair(k) {
-  const tp = await tonparData(); const words = tp[k] || []; const area = $("#tpArea"); area.replaceChildren();
-  area.append(h("h2", null, T("Tone pair {k}", { k: pairLabel(k) }) + (k === "33" ? " " + T("(pronounced 2+3)") : ""), " ", pairIcon(k)));
-  area.append(h("div", { class: "row" },
-    h("button", { class: "btn primary", onclick: () => pairQuiz([k]) }, "Listening test for the pair"),
-    h("button", { class: "btn", onclick: async ev => { ev.target.disabled = true; let first = null; for (const w of words) { const it = await ensureItem(w, "tonpar " + pairLabel(k)); first = first || it; } toast(T.n("{n} word in the library", "{n} words in the library", words.length)); ev.target.disabled = false; if (first) { await selectItem(first.id); location.hash = "ova"; } } }, "Shadow all")));
-  for (const w of words) {
-    const s = MA.parsePinyin(w.pinyin);
-    area.append(h("div", { class: "item" },
-      h("div", { style: "min-width:0;flex:1" }, rb(w.zh, w.pinyin, { mode: "show" }), " ", w.hsk ? h("span", { class: "tag" }, "HSK " + w.hsk) : null, h("div", { class: "note" }, w.en)),
-      h("div", { class: "row", style: "flex:none" },
-        h("button", { class: "chip", "aria-label": "Listen", onclick: () => playTp(w.zh) }, "▶"),
-        h("button", { class: "chip", onclick: async () => { const it = await ensureItem(w, "tonpar " + pairLabel(k)); await selectItem(it.id); location.hash = "ova"; } }, "Shadow"))));
-  }
-}
-const tpAudio = new Audio();
-function playTp(zh) { if (!WORD_NATIVE) return sayWord(zh, 0.85); return new Promise(res => { tpAudio.src = "audio/tonpar/" + encodeURIComponent(zh) + ".mp3"; tpAudio.onended = res; tpAudio.onerror = () => { speak(zh).then(res); }; tpAudio.play().catch(() => speak(zh).then(res)); }); }
-const ROUND = 10;   // words per listening round, so a round has a clear end
-async function pairQuiz(keys, only) {
-  const tp = await tonparData(); const area = $("#tpArea"); area.replaceChildren();
-  const all = only || keys.flatMap(k => (tp[k] || []).map(w => [k, w])); if (!all.length) return;
-  const round = all.slice().sort(() => Math.random() - 0.5).slice(0, ROUND);   // no repeats within a round
-  const title = only ? T("Missed words") : keys.length > 1 ? T("Mixed tone pairs") : T("Tone pair {k}", { k: pairLabel(keys[0]) });
-  let i = 0, right = 0; const missed = [];
-  const summary = () => {
-    area.replaceChildren(); const n = i;
-    area.append(h("div", { class: "card stack" },
-      h("b", null, title),
-      h("div", { style: "font-size:1.6rem;font-weight:700" }, T("{a} of {b} correct", { a: right, b: n })),
-      missed.length ? h("div", { class: "lbl" }, "Missed") : h("div", { class: "ok" }, n ? T("All correct!") : ""),
-      ...missed.map(([k, w]) => h("div", { class: "item" },
-        h("div", { style: "min-width:0;flex:1" }, rb(w.zh, w.pinyin, { mode: "show" }), " ", pairIcon(k), h("div", { class: "note" }, w.en)),
-        h("button", { class: "chip", "aria-label": "Listen", onclick: () => playTp(w.zh) }, "▶"))),
-      h("div", { class: "row", style: "flex-wrap:wrap" },
-        missed.length ? h("button", { class: "btn primary", onclick: () => pairQuiz(keys, missed.slice()) }, "Practise the missed words") : null,
-        h("button", { class: missed.length ? "btn" : "btn primary", onclick: () => pairQuiz(keys) }, "New round"),
-        h("button", { class: "btn", onclick: () => { area.replaceChildren(); renderTonpar(); } }, "Back to tone pairs"))));
-    area.scrollIntoView({ block: "start" });
-  };
-  const next = () => {
-    if (i >= round.length) return summary();
-    area.replaceChildren();
-    const [k, w] = round[i];
-    const pick = [0, 0];
-    area.append(h("div", { class: "row", style: "justify-content:space-between" }, h("b", null, title), h("span", { class: "note mono" }, T("Word {a} of {b}", { a: i + 1, b: round.length }) + (i ? " · " + T("{a} correct", { a: right }) : ""))));
-    area.append(h("div", { class: "bar" }, h("i", { style: "width:" + Math.round(i / round.length * 100) + "%" })));
-    area.append(h("button", { class: "btn primary block", onclick: () => playTp(w.zh) }, "▶ Listen again"));
-    const rows = [0, 1].map(j => { const r = h("div", { class: "toneopts" }); [1, 2, 3, 4, 5].forEach(t => { if (j === 0 && t === 5) { r.append(h("span")); return; } r.append(h("button", { "aria-label": T("Tone {n}", { n: t === 5 ? 0 : t }), onclick: ev => { pick[j] = t; [...r.children].forEach(b => b.classList && b.classList.toggle("sel", b === ev.currentTarget)); } }, toneFace(t))); }); return r; });
-    area.append(h("label", { class: "lbl" }, "First syllable"), rows[0], h("label", { class: "lbl" }, "Second syllable"), rows[1]);
-    const chk = h("button", { class: "btn block" }, "Check");
-    chk.onclick = async () => {
-      if (!pick[0] || !pick[1]) { toast(T("Choose both tones")); return; }
-      Mandapp.activity.record("tonepairs");
-      const ans = [+k[0], +k[1]]; const ok = pick[0] === ans[0] && pick[1] === ans[1]; i++; if (ok) right++; else missed.push([k, w]); try { Store.appendLog({ k: "tone", p: k, ok: ok ? 1 : 0, v: 0, t: Date.now() }); } catch { }
-      rows.forEach((r, j) => [...r.children].forEach((b, idx) => { if (!b.classList) return; const t = idx + 1; b.classList.remove("sel"); if (t === ans[j]) b.classList.add("right"); else if (t === pick[j]) b.classList.add("wrong"); }));
-      await bumpListen(s => { s.tp = s.tp || {}; const o = s.tp[k] = s.tp[k] || { n: 0, ok: 0 }; o.n++; if (ok) o.ok++; if (!ok) { s.tpConf = s.tpConf || {}; const c = pairLabel(k) + "→" + pick[0] + "+" + (pick[1] === 5 ? 0 : pick[1]); s.tpConf[c] = (s.tpConf[c] || 0) + 1; } });
-      area.append(h("div", { class: "card" }, h("div", { class: ok ? "ok" : "bad" }, ok ? T("Correct!") : T("It was {w}.", { w: pairLabel(k) }), " ", pairIcon(k)), h("div", null, h("span", { style: "font-size:1.4rem" }, rb(w.zh, w.pinyin, { mode: "show" })), " ", h("span", { class: "note" }, w.en)), k === "33" ? h("div", { class: "note" }, "Two third tones: the first is pronounced as a second tone.") : null));
-      const last = i >= round.length;
-      chk.replaceWith(h("div", { class: "row" }, h("button", { class: "btn primary", onclick: next }, last ? "See result" : "Next"), last ? null : h("button", { class: "btn", onclick: summary }, "Finish")));
-    };
-    area.append(chk);
-    setTimeout(() => playTp(w.zh), 150);
-  };
-  next();
-}
-$("#tpMix").onclick = async () => { const tp = await tonparData(); pairQuiz(Object.keys(tp)); };
-
-/* ---------- Many voices: tone pairs inside native sentences ----------
-   High-variability training: two-syllable words heard inside real sentences from hundreds of speakers (ST-CMDS, AISHELL-3,
-   Tatoeba). The word is blanked in the text, you choose the tones you hear (after sandhi). A word is only used when the
-   corpus pinyin agrees with CC-CEDICT, so machine-made pinyin errors are left out. Each heard pair has a box 0–4:
-   a miss puts it in box 0, a hit moves it up, and low boxes are picked more often (weak pairs come back sooner). */
-let TV_POOL = null;
-const TV_W = [8, 4, 2, 1, 0.5];
-async function tvStats() { return (await DB.get("kv", "tvoice")) || { pairs: {}, conf: {} }; }
-async function tvPool() {
-  if (TV_POOL) return TV_POOL;
-  await READY; if (typeof loadDict === "function" && !(typeof DICT !== "undefined" && DICT.ready)) { try { await loadDict(); } catch { } }
-  const out = []; const ok = typeof segment === "function" && typeof lookup === "function";
-  if (!ok) return (TV_POOL = out);
-  for (const it of ITEMS) {
-    if (!isNative(it) || !it.pinyin || !isSentence(it)) continue;
-    const chars = [...it.zh].filter(c => /[\u3400-\u9fff]/.test(c)); const sy = MA.parsePinyin(it.pinyin);
-    if (sy.length !== chars.length) continue;
-    const spoken = MA.sandhi(sy, it.zh).tones; let k = 0;
-    for (const p of segment(it.zh)) {
-      const n = [...p.t].filter(c => /[\u3400-\u9fff]/.test(c)).length;
-      if (p.w && n === 2 && !/[一不]/.test(p.t) && [1, 2, 3, 4].includes(spoken[k])) {
-        const a = sy[k], b = sy[k + 1];
-        const fits = lookup(p.t).some(e => { const r = MA.parsePinyin(e.p); return r.length === 2 && r[0].syl === a.syl && r[1].syl === b.syl && ((r[0].tone === a.tone && r[1].tone === b.tone) || (r[0].tone === 3 && r[1].tone === 3 && a.tone === 2 && b.tone === 3)); });
-        if (fits) out.push({ id: it.id, pos: k, word: p.t, key: "" + spoken[k] + spoken[k + 1], written: "" + a.tone + b.tone, who: it.speaker || it.credit || "?" });
-      }
-      k += n;
-    }
-  }
-  return (TV_POOL = out);
-}
-function tvPick(pool, st, n) {
-  const byKey = {}; for (const c of pool) (byKey[c.key] = byKey[c.key] || []).push(c);
-  const keys = Object.keys(byKey); const used = new Set(); const who = new Set(); const round = [];
-  const w = k => { const b = st.pairs[k] ? st.pairs[k].box : 1; return TV_W[Math.max(0, Math.min(4, b))] * (/2/.test(k) && /3/.test(k) || k === "33" ? 1.5 : 1); };
-  for (let tries = 0; round.length < n && tries < n * 30; tries++) {
-    let r = Math.random() * keys.reduce((a, k) => a + w(k), 0), key = keys[0];
-    for (const k of keys) { r -= w(k); if (r <= 0) { key = k; break; } }
-    const list = byKey[key].filter(c => !used.has(c.id + ":" + c.pos)); if (!list.length) continue;
-    const fresh = list.filter(c => !who.has(c.who)); const c = (fresh.length ? fresh : list)[Math.floor(Math.random() * (fresh.length ? fresh : list).length)];
-    used.add(c.id + ":" + c.pos); who.add(c.who); round.push(c);
-  }
-  return round;
-}
-const tvAudio = new Audio(); let tvUrl = null;
-async function tvPlay(it) {
-  if (!it.audio) await ensureAudio(it); if (!it.audio) { await speak(it.zh); return; }
-  if (tvUrl) URL.revokeObjectURL(tvUrl); tvUrl = URL.createObjectURL(it.audio); tvAudio.src = tvUrl;
-  return new Promise(res => { tvAudio.onended = res; tvAudio.onerror = res; tvAudio.play().catch(res); });
-}
-async function voicesQuiz(only) {
-  const area = $("#tpArea"); area.replaceChildren(h("div", { class: "note" }, T("Finding sentences with many voices…")));
-  const pool = await tvPool(); const st = await tvStats();
-  if (pool.length < 10) { area.replaceChildren(h("div", { class: "banner" }, T("Not enough native sentences are loaded yet. Open Shadow once, then try again."))); return; }
-  const round = only || tvPick(pool, st, ROUND);
-  const voices = new Set(pool.map(c => c.who)).size;
-  let i = 0, right = 0; const missed = [];
-  const summary = () => {
-    area.replaceChildren();
-    area.append(h("div", { class: "card stack" }, h("b", null, only ? T("Missed words") : T("Many voices")),
-      h("div", { style: "font-size:1.6rem;font-weight:700" }, T("{a} of {b} correct", { a: right, b: i })),
-      missed.length ? h("div", { class: "lbl" }, "Missed") : h("div", { class: "ok" }, i ? T("All correct!") : ""),
-      ...missed.map(c => { const it = ITEMS.find(x => x.id === c.id); return h("div", { class: "item" }, h("div", { style: "min-width:0;flex:1" }, h("span", { class: "zh" }, c.word), " ", pairIcon(c.key), h("div", { class: "note", lang: "zh-CN" }, it ? it.zh : "")), it ? h("button", { class: "chip", "aria-label": "Listen", onclick: () => tvPlay(it) }, "▶") : null); }),
-      h("div", { class: "row", style: "flex-wrap:wrap" },
-        missed.length ? h("button", { class: "btn primary", onclick: () => voicesQuiz(missed.slice()) }, "Practise the missed words") : null,
-        h("button", { class: missed.length ? "btn" : "btn primary", onclick: () => voicesQuiz() }, "New round"),
-        h("button", { class: "btn", onclick: () => { area.replaceChildren(); renderTonpar(); } }, "Back to tone pairs"))));
-    area.scrollIntoView({ block: "start" });
-  };
-  const next = () => {
-    if (i >= round.length) return summary();
-    const c = round[i]; const it = ITEMS.find(x => x.id === c.id); if (!it) { i++; return next(); }
-    area.replaceChildren(); const pick = [0, 0];
-    area.append(h("div", { class: "row", style: "justify-content:space-between" }, h("b", null, T("Many voices")), h("span", { class: "note mono" }, T("Word {a} of {b}", { a: i + 1, b: round.length }) + (i ? " · " + T("{a} correct", { a: right }) : ""))));
-    area.append(h("div", { class: "bar" }, h("i", { style: "width:" + Math.round(i / round.length * 100) + "%" })));
-    if (!i) area.append(h("div", { class: "note" }, T("A real sentence from one of {n} native speakers. The word with the gap has two syllables: choose the tones you hear, as they are said in the sentence.", { n: voices })));
-    let k = 0; const line = h("div", { class: "lszh", lang: "zh-CN", style: "text-align:center" });
-    for (const ch of it.zh) { if (/[\u3400-\u9fff]/.test(ch)) { line.append(k === c.pos || k === c.pos + 1 ? h("span", { class: "gapc" }, "＿") : ch); k++; } else line.append(ch); }
-    area.append(line, h("button", { class: "btn primary block", onclick: () => tvPlay(it) }, "▶ Listen again"));
-    const rows = [0, 1].map(j => { const r = h("div", { class: "toneopts" }); [1, 2, 3, 4, 5].forEach(t => { if (j === 0 && t === 5) { r.append(h("span")); return; } r.append(h("button", { "aria-label": T("Tone {n}", { n: t === 5 ? 0 : t }), onclick: ev => { pick[j] = t; [...r.children].forEach(b => b.classList && b.classList.toggle("sel", b === ev.currentTarget)); } }, toneFace(t))); }); return r; });
-    area.append(h("label", { class: "lbl" }, "First syllable"), rows[0], h("label", { class: "lbl" }, "Second syllable"), rows[1]);
-    const chk = h("button", { class: "btn block" }, "Check");
-    chk.onclick = async () => {
-      if (!pick[0] || !pick[1]) { toast(T("Choose both tones")); return; }
-      Mandapp.activity.record("tonepairs");
-      const ans = [+c.key[0], +c.key[1]]; const ok = pick[0] === ans[0] && pick[1] === ans[1]; i++; if (ok) right++; else missed.push(c); try { Store.appendLog({ k: "tone", p: c.key, ok: ok ? 1 : 0, v: 1, t: Date.now() }); } catch { }
-      rows.forEach((r, j) => [...r.children].forEach((b, idx) => { if (!b.classList) return; const t = idx + 1; b.classList.remove("sel"); if (t === ans[j]) b.classList.add("right"); else if (t === pick[j]) b.classList.add("wrong"); }));
-      const S = await tvStats(); const o = S.pairs[c.key] = S.pairs[c.key] || { n: 0, ok: 0, box: 1 }; o.n++; o.t = Date.now();
-      if (ok) { o.ok++; o.box = Math.min(4, o.box + 1); } else { o.box = 0; const cf = pairLabel(c.key) + "→" + pick[0] + "+" + (pick[1] === 5 ? 0 : pick[1]); S.conf[cf] = (S.conf[cf] || 0) + 1; }
-      await DB.put("kv", S, "tvoice");
-      const sy = MA.parsePinyin(it.pinyin); const sp = MA.sandhi(sy, it.zh).tones;
-      line.replaceChildren(it.zh);
-      area.append(h("div", { class: "card stack", style: "gap:4px" }, h("div", { class: ok ? "ok" : "bad" }, ok ? T("Correct!") : T("It was {w}.", { w: pairLabel(c.key) }), " ", pairIcon(c.key)),
-        h("div", { style: "font-size:1.4rem" }, rb(c.word, sy.slice(c.pos, c.pos + 2).map(x => x.syl + x.tone).join(" "), { mode: "show", tones: sp.slice(c.pos, c.pos + 2) })),
-        c.written !== c.key ? h("div", { class: "note" }, T("Written {a}, said {b} (tone sandhi).", { a: pairLabel(c.written), b: pairLabel(c.key) })) : null,
-        h("div", null, rb(it.zh, it.pinyin, { mode: "show", tones: sp })), it.sv ? h("div", { class: "note" }, it.sv) : null,
-        h("div", { class: "note" }, it.voice ? vLabel(it.voice) : it.credit || "")));
-      const last = i >= round.length;
-      chk.replaceWith(h("div", { class: "row" }, h("button", { class: "btn primary", onclick: next }, last ? "See result" : "Next"), last ? null : h("button", { class: "btn", onclick: summary }, "Finish")));
-    };
-    area.append(chk);
-    setTimeout(() => tvPlay(it), 150);
-  };
-  next();
-}
-$("#tpVoices").onclick = () => voicesQuiz();
-$("#tpVoices").hidden = !nativeOn();
-{ const n = $("#tpCredit"); if (n && !WORD_NATIVE) n.textContent = T("The words are read by the Azure voice, or the device voice without an Azure key. Pairs follow the written tone; 3+3 is pronounced 2+3."); }   // Many voices needs real recordings from many speakers
+const tpAudio = new Audio();   // Tatoeba previews in the library
 
 /* ---------- Tatoeba ---------- */
 let TQ = null;
@@ -1570,7 +1404,8 @@ function renderTopicLists(lists) {
 window.SK_onVoice = () => { if (curView() === "skugga") renderStart(); };
 function topicCount(words) { const ws = (words || []).filter(Boolean); return sentencePool().filter(i => ws.some(w => i.zh.includes(w) && i.zh !== w)).length; }
 async function syncPron() {
-  const S = await computeStats(); if (!S.atts.length) return;
+  const S = await computeStats(); const L = S.listen || {};
+  if (!S.atts.length && !Object.keys(L.tones || {}).length && !Object.keys(L.pairs || {}).length) return;   // tone results count too, not only recordings
   const o = { listen: S.listen, attempts: S.atts.slice(-300).map(a => ({ t: a.t, zh: a.zh })) };
   await importPron(o, true);
 }
@@ -1630,14 +1465,14 @@ async function results() {
   const L = await getListenStats(); const byId = new Map(ITEMS.map(i => [i.id, i]));
   const rows = (obj, label) => Object.entries(obj || {}).map(([k, o]) => ({ [label]: k, answered: o.n, correctPct: pct(o) })).filter(r => r.answered).sort((a, b) => a.correctPct - b.correctPct || b.answered - a.answered);
   const top = (obj, n) => Object.entries(obj || {}).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, c]) => ({ mixup: k, times: c }));
-  const tp = rows(L.tp, "pair").map(r => Object.assign(r, { pair: pairLabel(r.pair), link: "#tonpar?q=" + r.pair }));
+  const tp = rows(L.tp, "pair").map(r => Object.assign(r, { pair: pairLabel(r.pair), link: "#hor?q=" + r.pair }));
   const sent = (S, n, keep) => Object.entries(S || {}).filter(([id, c]) => byId.has(id) && keep(c)).sort((a, b) => (b[1].lapses || 0) - (a[1].lapses || 0) || (a[1].g || 9) - (b[1].g || 9)).slice(0, n).map(([id, c]) => ({ zh: byId.get(id).zh, lastGrade: c.g || null, timesForgotten: c.lapses || 0 }));
   const gradeCount = (S, names) => { const out = {}; for (const c of Object.values(S || {})) if (c.g) out[names[c.g] || c.g] = (out[names[c.g] || c.g] || 0) + 1; return out; };
   const LSR = await lsSrs(); const now = Date.now();
   return {
-    tonePairs: { note: "Listening test: hear a two-syllable word, pick both tones. Weakest pairs first.", pairs: tp.slice(0, 20), commonMixups: top(L.tpConf, 6), notTriedYet: 20 - tp.length },
-    singleTones: { note: "Ear training: pick the tone of each syllable.", tones: rows(L.tones, "tone").map(r => Object.assign(r, { tone: r.tone === "5" ? "neutral" : r.tone })), commonMixups: top(L.conf, 5), link: "#hor" },
-    soundContrasts: { note: "Ear training: tell similar syllables apart.", contrasts: rows(L.pairs, "contrast"), link: "#hor" },
+    tonePairs: { note: "Tone pairs (#hor): hear a two-syllable word, pick both tones (written tones; 3+3 is said 2+3). Weakest pairs first. Includes answers from the older separate tone pair test.", link: "#hor", pairs: tp.slice(0, 20), commonMixups: top(L.tpConf, 6), notTriedYet: 20 - tp.length },
+    singleTones: { note: "Tone pairs: the same answers counted per syllable tone.", tones: rows(L.tones, "tone").map(r => Object.assign(r, { tone: r.tone === "5" ? "neutral" : r.tone })), commonMixups: top(L.conf, 5), link: "#hor" },
+    soundContrasts: { note: "Tone pairs, Minimal pairs mode: tell similar syllables apart.", contrasts: rows(L.pairs, "contrast"), link: "#hor" },
     shadowing: { note: "Free practice: the learner picks a recording or text and practises it as long as they like. No grades and no schedule, so there is nothing to say about how well it went; this is only what they practised.", sentencesPractised: Object.values(HIST).filter(o => o.n).length, recordingsMade: Object.values(HIST).reduce((a, o) => a + (o.takes || 0), 0), recent: Object.entries(HIST).filter(([id, o]) => o.t && byId.has(id)).sort((a, b) => b[1].t - a[1].t).slice(0, 10).map(([id, o]) => ({ zh: byId.get(id).zh, lastPractised: new Date(o.t).toISOString().slice(0, 10), times: o.n || 0 })), link: "#skugga" },
     listenFirst: { note: "Listening comprehension: hear a sentence, then rate how much you understood (Again / Hard / Good / Easy).", sentencesHeard: Object.keys(LSR).length, lastGrades: gradeCount(LSR, { 1: "again", 2: "hard", 3: "good", 4: "easy" }), hardest: sent(LSR, 8, c => (c.g || 9) <= 2), link: "#lyssna" }
   };
@@ -1902,7 +1737,7 @@ function show(v, qs) {
   const q = qs ? new URLSearchParams(qs).get("q") : null; if (q && v === "ova") setTimeout(() => deepLink(q), 0);
   if (v === "ova" && qs && new URLSearchParams(qs).get("fri")) { PASS.on = false; renderDots(); history.replaceState(null, "", "#ova"); openMore(); $("#pickBox").open = true; }
   if (v === "bibliotek") { renderLib(); if (!$("#tqList").childNodes.length) tqSearch(); }
-  if (v === "tonpar") { renderTonpar(); const q = new URLSearchParams(location.hash.split("?")[1] || "").get("q"); if (/^[1-4][1-5]$/.test(q || "")) { tpSel = q; showPair(q).then(() => { const a = $("#tpArea"); if (a) a.scrollIntoView({ block: "start" }); }); } } if (v === "lyssna") lsShow(); else lsEl.pause(); if (v === "stat") renderStats(); if (v === "hor") nextListen();
+  if (v === "lyssna") lsShow(); else lsEl.pause(); if (v === "stat") renderStats(); if (v === "hor") { const q = qs ? new URLSearchParams(qs).get("q") : null; hPair = /^[1-4][1-5]$/.test(q || "") ? q : null; if (hPair) { hMode = "tones"; $("#hTones").classList.add("on"); $("#hPairs").classList.remove("on"); } nextListen(); }
   if (v === "skugga") renderStart();
   if (v === "ova") { renderDots(); requestAnimationFrame(() => drawMimic()); }
   if (v !== "ova") { stopPlayer(); closeMore(); }
