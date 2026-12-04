@@ -127,7 +127,7 @@ Answer only with JSON: {"title":"...","premise":"...","people":["王丽 – a nu
         h("div", { class: "note" }, t("First hear the whole episode, then read it, then mark it as read. Tap a step to go back to it.")));
       const topBack = h("div", { class: "subhead" }, h("a", { href: "#stories?q=" + se.id }, "‹ " + t("All episodes")));
       const pauseBtn = () => h("button", { class: "btn", type: "button", onclick: ev => { const V = Mandapp.voice; let ok = false; if (V && V.pauseToggle) ok = V.pauseToggle(); else { try { if (speechSynthesis.speaking) { speechSynthesis.paused ? speechSynthesis.resume() : speechSynthesis.pause(); ok = true; } } catch { } }
-        if (ok) { const paused = V && V.isPaused ? V.isPaused() : speechSynthesis.paused; ev.currentTarget.textContent = paused ? "▶ " + t("Resume") : "❚❚ " + t("Pause"); } } }, "❚❚ " + t("Pause"));
+        if (ok) { const paused = V && V.isPaused ? V.isPaused() : speechSynthesis.paused; ev.currentTarget.textContent = "\u23EF\uFE0E " + t(paused ? "Resume" : "Pause"); } } }, "\u23EF\uFE0E " + t("Pause"));
       const body = [];
       if (stage === "listen") {
         body.push(h("div", { class: "card stack" },
@@ -140,7 +140,7 @@ Answer only with JSON: {"title":"...","premise":"...","people":["王丽 – a nu
         const tr = h("details", { class: "ctx" }, h("summary", { class: "small" }, "English translation"), h("div", { class: "small", "data-noi18n": "", style: "white-space:pre-wrap" }, ep.sv));
         body.push(h("div", { class: "card stack" },
           !ep.read && skipOn() ? h("div", { class: "note" }, t("Listening first is turned off."), " ", h("button", { class: "chip", type: "button", onclick: () => { try { localStorage.setItem("story-skip-listen", "0"); } catch { } stage = "listen"; draw(); } }, t("Turn it back on"))) : null,
-          h("div", { class: "row" }, h("button", { class: "chip", type: "button", onclick: () => c.speak(ep.zh) }, "▶ " + t("Play")), h("button", { class: "chip", type: "button", onclick: () => { const V = Mandapp.voice; if (V && V.pauseToggle) V.pauseToggle(); else { try { speechSynthesis.paused ? speechSynthesis.resume() : speechSynthesis.pause(); } catch { } } } }, "❚❚ " + t("Pause")), c.SK && c.SK() && c.SK().shadowTexts && Mandapp.shadowTexts ? h("button", { class: "chip", type: "button", onclick: () => c.SK().shadowTexts(Mandapp.shadowTexts.split(ep.zh).map(zh => ({ zh })), { title: se.title.slice(0, 20) + " " + ep.n, source: "gen" }) }, "说 " + t("Shadow it")) : null),
+          h("div", { class: "row" }, h("button", { class: "chip", type: "button", onclick: () => c.speak(ep.zh) }, "▶ " + t("Play")), h("button", { class: "chip", type: "button", onclick: () => { const V = Mandapp.voice; if (V && V.pauseToggle) V.pauseToggle(); else { try { speechSynthesis.paused ? speechSynthesis.resume() : speechSynthesis.pause(); } catch { } } } }, "\u23EF\uFE0E " + t("Pause")), c.SK && c.SK() && c.SK().shadowTexts && Mandapp.shadowTexts ? h("button", { class: "chip", type: "button", onclick: () => c.SK().shadowTexts(Mandapp.shadowTexts.split(ep.zh).map(zh => ({ zh })), { title: se.title.slice(0, 20) + " " + ep.n, source: "gen" }) }, "说 " + t("Shadow it")) : null),
           h("div", { class: "note" }, "Tap a word you do not know to look it up. Try to read on without stopping; guess from context."),
           h("div", { class: "storytext", lang: "zh-CN" }, ...String(ep.zh).split(/\n+/).map(par => h("p", null, c.zhText(par)))),
           tr, Mandapp.coverage ? Mandapp.coverage.block(ep.zh, 0.98, names(se)) : null));
