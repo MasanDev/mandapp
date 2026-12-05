@@ -43,6 +43,11 @@ Client side: `core/config.js` (written at build time by `tools/write-config.mjs`
      (it contains `{{ .Token }}`, the 6-digit code).
    - Authentication → URL Configuration: Site URL = the app's URL (prod: `https://mandapp.pages.dev` or the own domain;
      test: `https://test.mandapp.pages.dev`); Redirect URLs: add `https://*.mandapp.pages.dev/**`.
+   - Google sign-in: in Google Cloud Console (one project is enough) → Google Auth Platform → Branding (app name Mandapp,
+     support e-mail, privacy policy URL) → Clients → Create client → Web application. Authorized JavaScript origins: the app's
+     URLs; Authorized redirect URIs: `https://<project-ref>.supabase.co/auth/v1/callback` for **both** Supabase projects.
+     Then Supabase → Authentication → Sign In / Providers → Google: paste the client ID and secret. Scopes: only the defaults
+     (email, profile, openid), so Google needs no verification.
    - Prod during the private beta: Authentication → Sign In / Providers → turn off "Allow new users to sign up", and invite
      testers under Authentication → Users → Invite.
    - Before inviting testers: Authentication → Emails → SMTP Settings with an EU mail service (e.g. Resend, Brevo); the

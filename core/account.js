@@ -1,7 +1,7 @@
 /* Accounts and the AI quota (Supabase). Only active when core/config.js names a backend; otherwise the app runs as before
    with the learner's own keys.
 
-   Sign-in: the learner types an e-mail address and gets an e-mail with a 6-digit code and a link. The code is the main way,
+   Sign-in: "Continue with Google" (Supabase OAuth, back with tokens in the URL hash), or the learner types an e-mail address and gets an e-mail with a 6-digit code and a link. The code is the main way,
    because on a phone the link often opens in another browser than the installed app. The link also works (tokens arrive in
    the URL hash and are picked up here before the router runs).
 
@@ -22,7 +22,7 @@
   const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k) || ""; if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { } return ""; };
 
   if (window.I18N) I18N.add("zh", {
-    "Account": "账户", "E-mail": "电子邮箱", "Send sign-in code": "发送登录验证码", "Code from the e-mail": "邮件里的验证码", "Sign in": "登录", "Signing in…": "正在登录…", "Sending…": "正在发送…",
+    "Account": "账户", "Continue with Google": "使用 Google 继续", "or with your e-mail": "或使用电子邮箱", "E-mail": "电子邮箱", "Send sign-in code": "发送登录验证码", "Code from the e-mail": "邮件里的验证码", "Sign in": "登录", "Signing in…": "正在登录…", "Sending…": "正在发送…",
     "Signed in": "已登录", "Sign out": "退出登录", "Delete account": "删除账户", "Tap again to delete the account for good": "再点一次，永久删除账户",
     "Signed in as {email}": "已登录：{email}", "AI today": "今天的 AI 额度", "AI this month": "本月的 AI 额度", "Loading your AI quota…": "正在加载 AI 额度…", "Could not load the quota.": "无法加载额度。",
     "Your account has no AI limit.": "你的账户没有 AI 限额。",
@@ -90,6 +90,8 @@
     await auth("otp?redirect_to=" + encodeURIComponent(redirectTo()), { email, create_user: true });
     ls(LS_EMAIL, email); return true;
   }
+  // Google: Supabase sends the learner to Google and back to the app with the tokens in the URL hash (picked up above)
+  function google() { location.href = URL0 + "/auth/v1/authorize?provider=google&redirect_to=" + encodeURIComponent(redirectTo()); }
   async function verify(email, code) {
     const j = await auth("verify", { type: "email", email: String(email).trim().toLowerCase(), token: String(code).replace(/\D/g, "") });
     setSession(j); return true;
@@ -206,7 +208,12 @@
       b.disabled = false;
     } }, tr("Send sign-in code"));
     linkError = "";
-    return [h("label", { class: "lbl", for: "accEmail" }, tr("E-mail")), email, send, codeBox, note];
+    // Google's sign-in button: white, the multicolour G, "Continue with Google" (Google's branding rules)
+    const g = h("button", { class: "btn", type: "button", style: "display:flex;align-items:center;justify-content:center;gap:10px;background:#fff;color:#1f1f1f;border:1px solid #747775", onclick: google });
+    g.innerHTML = '<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
+    g.append(h("span", null, tr("Continue with Google")));
+    return [g, h("div", { class: "note", style: "text-align:center" }, tr("or with your e-mail")),
+      h("label", { class: "lbl", for: "accEmail" }, tr("E-mail")), email, send, codeBox, note];
   }
   function signedInView(app, draw) {
     const meters = h("div", { class: "stack", style: "gap:6px" }, h("div", { class: "note" }, tr("Loading your AI quota…")));
@@ -243,6 +250,6 @@
 
   window.Mandapp = Object.assign(window.Mandapp || {}, { account: {
     enabled, signedIn: () => !!ses, email: () => (ses && ses.user && ses.user.email) || "", userId: () => (ses && ses.user && ses.user.id) || "",
-    sendCode, verify, signOut, token, ai, tts, quota, lastQuota: () => last, deleteAccount, ownKeyAllowed, settingsBox, msg, env: C.env || ""
+    sendCode, verify, google, signOut, token, ai, tts, quota, lastQuota: () => last, deleteAccount, ownKeyAllowed, settingsBox, msg, env: C.env || ""
   } });
 })();
