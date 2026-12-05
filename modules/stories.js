@@ -26,7 +26,7 @@
     for (const d of Object.keys(logs)) for (const e of (logs[d].entries || [])) if (e.k === "read" && e.n) { all += e.n; if (e.t >= wk) n += e.n; }
     return { week: n, all };
   }
-  const levelLine = () => { try { const L = Mandapp.level.get(); return "The learner's level is about HSK " + L.band + "."; } catch { return ""; } };
+  const levelLine = () => { try { const L = Mandapp.level.get(); return "The learner's level is about " + (Mandapp.level.name ? Mandapp.level.name(L.band) : "HSK " + L.band) + " (new HSK 3.0 scale)."; } catch { return ""; } };
   async function writeEpisode(se, extra) {
     const known = typeof knownSample === "function" ? knownSample(200) : [];
     const n = se.eps.length + 1;

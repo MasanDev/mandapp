@@ -18,7 +18,7 @@
   const set = (area, v) => { if (!LEVELS.includes(v)) return; const o = load(); if (area === "all") Object.keys(AREAS).forEach(a => o[a] = v); else if (AREAS[area]) o[area] = v; save(o); };
   const all = () => Object.fromEntries(Object.keys(AREAS).map(a => [a, get(a)]));
 
-  // the learner's HSK level as a number 1–7 (7 = beyond HSK 6), from the placement test; default 4
+  // the learner's HSK 3.0 level as a number 1–7 (7 = HSK 7–9), from the placement test; default 4
   function base() {
     try { if (Mandapp.level && Mandapp.level.get) { const L = Mandapp.level.get(); if (L && L.band != null) return Math.max(1, Math.min(7, Math.round(L.band) || 1)); } } catch { }
     let p = {}; try { p = (Mandapp.app && Mandapp.app.profile && Mandapp.app.profile()) || {}; } catch { }
@@ -27,12 +27,15 @@
     return Math.max(1, Math.min(7, Math.round(n) || 4));
   }
   const hskName = n => n >= 7 ? "HSK 7–9" : "HSK " + Math.max(1, n);
+  // cumulative vocabulary of each HSK 3.0 level (2025 syllabus); models know HSK 2.0 better, so prompts say the size
+  const WORDS = [0, 300, 500, 1000, 2000, 3600, 5400, 11000];
+  const scale = b => ` (new HSK 3.0 scale; ${hskName(b)} ≈ ${WORDS[Math.max(1, Math.min(7, b))].toLocaleString("en")} words)`;
   const hsk = area => { const b = base(), d = get(area); return Math.max(1, Math.min(7, b + (d === "easy" ? -1 : d === "hard" ? 1 : 0))); };
   function prompt(area) {
     const b = base(), d = get(area), n = hsk(area);
-    if (d === "easy") return `Difficulty: easy. The learner is at about ${hskName(b)}; pitch the Chinese a little below that, at about ${hskName(n)}: short, clear sentences, almost only words they know (about 98 % known), no rare words or idioms.`;
-    if (d === "hard") return `Difficulty: hard. The learner is at about ${hskName(b)}; pitch the Chinese clearly above that, at about ${hskName(n)}: longer and more natural sentences, more new words and some idiomatic language, but still understandable from context.`;
-    return `Difficulty: medium. The learner is at about ${hskName(b)}; pitch the Chinese at that level or slightly above (about 95 % known words, a few new words that the context makes clear).`;
+    if (d === "easy") return `Difficulty: easy. The learner is at about ${hskName(b)}; pitch the Chinese a little below that, at about ${hskName(n)}${scale(n)}: short, clear sentences, almost only words they know (about 98 % known), no rare words or idioms.`;
+    if (d === "hard") return `Difficulty: hard. The learner is at about ${hskName(b)}; pitch the Chinese clearly above that, at about ${hskName(n)}${scale(n)}: longer and more natural sentences, more new words and some idiomatic language, but still understandable from context.`;
+    return `Difficulty: medium. The learner is at about ${hskName(b)}${scale(b)}; pitch the Chinese at that level or slightly above (about 95 % known words, a few new words that the context makes clear).`;
   }
   // the Easy / Medium / Hard control; onChange(level) runs after a change
   function picker(area, onChange) {

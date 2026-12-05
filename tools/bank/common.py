@@ -12,6 +12,7 @@ from functools import lru_cache
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 HAN = re.compile(r"[㐀-鿿]")
 FUNC = set("的了是在我你他她它们不也都很就和吗呢吧啊着过一个这那有没但")
+TOP = 7   # HSK 7–9 (one vocabulary band in the 2025 syllabus)
 NUM = re.compile(r"^[一二三四五六七八九十百千万两零几]+$")
 
 
@@ -21,7 +22,8 @@ def path(*p):
 
 @lru_cache(None)
 def hsk():
-    """word -> HSK level 1–6 (hsk.json, HSK 2.0). Paired connectives (因为……所以……) count as two words."""
+    """word -> HSK 3.0 level 1–7 (hsk.json: the 2025 exam syllabus, 7 = HSK 7–9; see tools/hsk/build_hsk.py).
+    Paired connectives written as one entry (因为……所以……, only in the old HSK 2.0 list) count as two words."""
     raw = json.load(open(path("hsk.json"), encoding="utf-8"))
     out = {}
     for k, v in raw.items():
@@ -140,14 +142,15 @@ def known_upto(level, min_char=1):
 
 
 def sentence_level(zh, names=()):
-    """Lowest HSK level (1–6) at which every word is known; 7 = above HSK 6. Also the coverage at each level."""
+    """Lowest HSK 3.0 level (1–7, 7 = HSK 7–9) at which every word is known; 8 = outside the lists. Also the coverage
+    at each level."""
     ws = [w for w in han_words(zh) if w not in names]
     cov = {}
-    for L in range(1, 7):
+    for L in range(1, TOP + 1):
         K = known_upto(L)
         k = sum(1 for w in ws if known_word(w, K))
         cov[L] = k / len(ws) if ws else 1.0
-    level = next((L for L in range(1, 7) if cov[L] >= 1.0), 7)
+    level = next((L for L in range(1, TOP + 1) if cov[L] >= 1.0), TOP + 1)
     return level, cov, ws
 
 
@@ -229,7 +232,7 @@ def single_reading(c, prev, nxt, guess):
     return guess
 
 
-def match_patterns(zh, max_level=6):
+def match_patterns(zh, max_level=TOP):
     return [p["id"] for p in patterns() if p["hsk"] <= max_level and p["re"].search(zh)]
 
 

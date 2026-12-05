@@ -156,7 +156,7 @@ const SRV_LOW = 150, SRV_GET = 300, SRV_Q = "mandapp-bank-seen-q";
 const srvOn = () => { const A = window.Mandapp && Mandapp.account; return !!(A && A.enabled && A.rpc); };
 const srvIn = () => srvOn() && Mandapp.account.signedIn();
 const unseenBank = () => ITEMS.filter(i => i.source === "bank" && !i.seen);
-function srvRange() { const L = window.Mandapp && Mandapp.level ? Mandapp.level.get().band : 4; return [Math.max(1, L - 2), L >= 5 ? 7 : Math.max(2, L + 1)]; }
+function srvRange() { const L = window.Mandapp && Mandapp.level ? Mandapp.level.get().band : 4; return [Math.max(1, L - 2), L >= 5 ? 8 : Math.max(2, L + 1)]; }   // HSK 3.0 bands; 7 = HSK 7–9, 8 = outside the lists
 // rows from bank_pick → library items (hidden until shown); returns the items, also ones the library already had
 async function srvAdd(rows) {
   const byZh = new Map(ITEMS.map(i => [i.zh, i])); const out = []; let n = 0;
@@ -184,14 +184,14 @@ function srvTopUp() {
       const I = window.Mandapp && Mandapp.interests; const ids = I && I.ids ? I.ids() : [];
       if (ids.length) got += (await srvPick({ topics: ids, limit: SRV_GET / 2 })).length;
       got += (await srvPick({ limit: SRV_GET - got })).length;
-      if (got < 50) got += (await srvPick({ range: [1, 7], limit: SRV_GET - got })).length;   // the level is nearly used up
+      if (got < 50) got += (await srvPick({ range: [1, 8], limit: SRV_GET - got })).length;   // the level is nearly used up
     } catch (e) { console.warn("bank_pick", e); }
     srvBusy = null; return got;
   })();
   return srvBusy;
 }
 // sentences containing a word (the search box, word links): asks the server for unseen ones too
-async function srvWord(w) { if (!srvIn() || !w) return []; try { return await srvPick({ word: w, range: [1, 7], limit: 30 }); } catch { return []; } }
+async function srvWord(w) { if (!srvIn() || !w) return []; try { return await srvPick({ word: w, range: [1, 8], limit: 30 }); } catch { return []; } }
 function srvSeen(it) {
   if (!srvOn() || !it.bankId) return;
   let q = []; try { q = JSON.parse(localStorage.getItem(SRV_Q) || "[]"); } catch { }
@@ -230,6 +230,12 @@ async function seedSentences() {
     if (!Array.isArray(pack)) pack = (pack && pack.items) || [];
     // corrected translations in the pack reach sentences that are already in the library
     if (P.name === "tatoeba") for (const x of pack) { const old = byZh.get(x.zh); if (old && old.source === "tatoeba" && x.en && old.sv !== x.en) { old.sv = x.en; await DB.put("items", old); } }
+    // level tags moved to HSK 3.0 on 2026-12-05 (bank.py retag-bank): sentences already in the library get the new tag once
+    if (P.extra && pack.length && !(await DB.get("kv", "hsk3-tags-" + P.name))) {
+      const byZhPack = new Map(pack.map(x => [x.zh, x]));
+      for (const it of ITEMS.filter(i => i.source === P.name)) { const x = byZhPack.get(it.zh); if (x && x.hsk != null && it.hsk !== x.hsk) { it.hsk = x.hsk; it.patterns = x.p || it.patterns; await DB.put("items", it); } }
+      await DB.put("kv", true, "hsk3-tags-" + P.name);
+    }
     const mode = P.native ? "native" : "text", key = "seeded-" + P.name + "-" + pack.length + "-" + mode; if (!pack.length || await DB.get("kv", key)) continue;
     // switch the pack's sentences already in the library between native audio and text (once per change of P.native)
     const packZh = new Map(pack.map(x => [x.zh, x]));
