@@ -106,7 +106,11 @@
   const provider = () => ls(LS_PROV) === "qwen" ? "qwen" : "azure";
   const qm = () => ls(LS_QMODEL) === "q3" ? "q3" : "qa31";
   const qwenOn = () => provider() === "qwen" && !!(window.Qwen && Qwen.key());
-  const QV = () => qm() === "q3" ? QW_VOICES : QA_VOICES.concat(QA_MULTI);
+  // Outside Beijing, Qwen-Audio 3.1 only has the multilingual/dialect voices (the standard Mandarin system voices give
+  // "[cosyvoice:]Engine error [411]" in Singapore, 2026-12-05). They speak standard Mandarin without language_hints.
+  const QA_INTL = QA_MULTI.map(v => Object.assign({}, v, { n: v.n.replace(/ \(方言\)$/, ""), r: undefined }));
+  const qaAll = () => (window.Qwen && Qwen.region() === "cn-beijing") ? QA_VOICES.concat(QA_MULTI) : QA_INTL;
+  const QV = () => qm() === "q3" ? QW_VOICES : qaAll();
   const VOICES_OF = () => provider() === "qwen" ? QV() : AZ_VOICES;
   const STYLES = ["chat", "cheerful", "calm", "serious", "gentle", "friendly", "angry", "sad", "disgruntled", "fearful", "embarrassed", "affectionate", "excited", "customerservice", "newscast"];
   const byId = id => VOICES_OF().find(v => v.id === id);
@@ -117,7 +121,7 @@
   const region = () => ls(LS_REGION).trim() || "swedencentral";
   // options per provider (voice ids differ); the Qwen ones also hold the dialect
   const optKey = () => provider() !== "qwen" ? LS_OPTS : qm() === "q3" ? LS_QOPTS : LS_QOPTS + "-qa31";
-  const defOpts = () => ({ narrator: provider() !== "qwen" ? "zh-CN-XiaoxiaoNeural" : qm() === "q3" ? "Cherry" : "yuxiaoyun_v3.1", learner: "", rate: -10, accents: false, dialect: "" });
+  const defOpts = () => ({ narrator: provider() !== "qwen" ? "zh-CN-XiaoxiaoNeural" : qm() === "q3" ? "Cherry" : qaAll()[0].id, learner: "", rate: -10, accents: false, dialect: "" });
   const opts = () => { try { const o = Object.assign(defOpts(), JSON.parse(ls(optKey()) || "{}")); if (!byId(o.narrator)) o.narrator = defOpts().narrator; return o; } catch { return defOpts(); } };
   const setOpts = o => ls(optKey(), JSON.stringify(Object.assign(opts(), o)));
   const available = () => { if (provider() === "qwen") return QV(); try { const l = JSON.parse(ls(LS_LIST) || "null"); return Array.isArray(l) && l.length ? AZ_VOICES.filter(v => l.includes(v.id)) : AZ_VOICES; } catch { return AZ_VOICES; } };
@@ -158,7 +162,7 @@
     const o = opts(); if (o.learner && byId(o.learner)) return o.learner;
     const used = new Set((others || []).map(p => p.voice)); const g = (others || [])[0] && (others[0].gender === "m" ? "f" : "m");
     const v = available().find(v => !v.r && !v.news && v.a === "y" && !used.has(v.id) && (!g || v.g === g)) || available().find(v => !used.has(v.id));
-    return v ? v.id : provider() !== "qwen" ? "zh-CN-YunxiNeural" : qm() === "q3" ? "Ethan" : "anmingyuan_v3.1";
+    return v ? v.id : provider() !== "qwen" ? "zh-CN-YunxiNeural" : qm() === "q3" ? "Ethan" : (qaAll().find(v => v.g === "m") || qaAll()[0]).id;
   }
 
   /* ---------- synthesis ---------- */
@@ -267,7 +271,7 @@
       }
     }
     if (o.voice && byId(o.voice)) return { voice: o.voice, style: o.style || "", lang: o.lang, ins: o.ins || "" };
-    if (o.role === "learner") return { voice: learnerVoice(o.others), style: o.style || "chat" };
+    if (o.role === "learner") return { voice: learnerVoice(o.others), style: o.style || "chat", lang: "" };   // own lines: always standard Mandarin
     if (o.person) { cast([o.person]); return { voice: o.person.voice, style: o.style || o.person.style || "chat", lang: o.person.lang || undefined, ins: o.person.sound || "" }; }
     if (o.role === "news") return { voice: available().some(v => v.id === "zh-CN-YunyangNeural") ? "zh-CN-YunyangNeural" : op.narrator, style: "newscast" };
     return { voice: op.narrator, style: o.style || "" };
