@@ -9,7 +9,7 @@ working without any of this: when `core/config.js` names no backend, the app use
 |---|---|---|
 | Database + auth | Supabase, two projects in Frankfurt: `mandapp-test`, `mandapp-prod` | Accounts (e-mail code), `profiles`, `ai_usage`, `settings`, `service_daily`; schema in `supabase/migrations/` |
 | AI proxy | Edge Functions `ai`, `tts`, `account` (`supabase/functions/`) | Checks the quota, calls Claude / Azure with the server's keys, logs the cost |
-| App hosting | Cloudflare Pages, project `mandapp` | `main` → production (prod Supabase), every PR → preview URL (test Supabase) |
+| App hosting | Cloudflare Pages, project `mandapp` | `main` → production (prod Supabase), every PR → preview URL (test Supabase). `/` = landing page (`landing.html`), `/app` = the app |
 | Region block | `functions/_middleware.js` (Cloudflare Pages Function) | China, Hong Kong, Macau and other regions where Claude is not offered get a "not available" page |
 | Analytics | PostHog EU (optional) | `core/telemetry.js`, no cookies, anonymous account id only |
 | Deploys | `.github/workflows/supabase.yml` | PR → migrations + functions to test; `main` → prod |
@@ -41,8 +41,8 @@ Client side: `core/config.js` (written at build time by `tools/write-config.mjs`
    - Authentication → Sign In / Providers → Email: on. "Confirm email" can stay on (the code confirms it).
    - Authentication → Emails → Templates: paste `supabase/templates/magic_link.html` into **Magic link** and **Confirm signup**
      (it contains `{{ .Token }}`, the 6-digit code).
-   - Authentication → URL Configuration: Site URL = the app's URL (prod: `https://mandapp.pages.dev` or the own domain;
-     test: `https://test.mandapp.pages.dev`); Redirect URLs: add `https://*.mandapp.pages.dev/**`.
+   - Authentication → URL Configuration: Site URL = the app's URL, which is `/app` (prod: `https://mandapp.pages.dev/app` or
+     the own domain + `/app`; test: `https://test.mandapp.pages.dev/app`); Redirect URLs: add `https://*.mandapp.pages.dev/**`.
    - Google sign-in: in Google Cloud Console (one project is enough) → Google Auth Platform → Branding (app name Mandapp,
      support e-mail, privacy policy URL) → Clients → Create client → Web application. Authorized JavaScript origins: the app's
      URLs; Authorized redirect URIs: `https://<project-ref>.supabase.co/auth/v1/callback` for **both** Supabase projects.

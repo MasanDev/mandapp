@@ -7,7 +7,7 @@
 //   SUPABASE_ANON_KEY      the project's anon / publishable key (public by design)
 //   POSTHOG_KEY            optional: phc_… (PostHog EU project key, public by design)
 //   POSTHOG_HOST           optional: default https://eu.i.posthog.com
-import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 
 const SKIP = new Set([".git", ".github", ".gitignore", "supabase", "tools", "docs", "functions", "dist", "node_modules", "artifact", "plan.html", "models"]);
 rmSync("dist", { recursive: true, force: true }); mkdirSync("dist");
@@ -27,8 +27,19 @@ writeFileSync("dist/core/config.js", "/* written by tools/write-config.mjs at bu
 // a new service worker cache name per build, so phones pick up the new files
 const sw = readFileSync("dist/sw.js", "utf8").replace(/const C="([^"]+)"/, (m, c) => `const C="${c}-${cfg.build || Date.now().toString(36)}"`);
 writeFileSync("dist/sw.js", sw);
-// the region check (functions/_middleware.js) only runs for the start page
-writeFileSync("dist/_routes.json", JSON.stringify({ version: 1, include: ["/", "/index.html"], exclude: [] }));
+// The landing page (landing.html) is the start page; the app moves to app.html, which Cloudflare serves at /app.
+// Supabase sends sign-ins back to location.origin + location.pathname (core/account.js), so they land on /app by themselves.
+// The personal copy (GitHub Pages, local files) is not built: there index.html is still the app.
+if (existsSync("dist/landing.html")) {
+  renameSync("dist/index.html", "dist/app.html");
+  renameSync("dist/landing.html", "dist/index.html");
+  const edit = (f, fn) => writeFileSync(f, fn(readFileSync(f, "utf8")));
+  edit("dist/manifest.webmanifest", s => s.replace(/\.\/index\.html/g, "./app"));        // installed app opens /app
+  edit("dist/sw.js", s => s.replace('"index.html"', '"app"'));                            // cache the app for offline use
+  edit("dist/skugga.html", s => s.replace(/index\.html/g, "app"));                        // old Shadow address
+}
+// the region check (functions/_middleware.js) only runs for the start page and the app page
+writeFileSync("dist/_routes.json", JSON.stringify({ version: 1, include: ["/", "/index.html", "/app", "/app.html"], exclude: [] }));
 writeFileSync("dist/_headers", `/*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin

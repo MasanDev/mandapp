@@ -22,7 +22,7 @@
   const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k) || ""; if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { } return ""; };
 
   if (window.I18N) I18N.add("zh", {
-    "Account": "账户", "Continue with Google": "使用 Google 继续", "or with your e-mail": "或使用电子邮箱", "E-mail": "电子邮箱", "Send sign-in code": "发送登录验证码", "Code from the e-mail": "邮件里的验证码", "Sign in": "登录", "Signing in…": "正在登录…", "Sending…": "正在发送…",
+    "Account": "账户", "What is Mandapp?": "Mandapp 是什么？", "Continue with Google": "使用 Google 继续", "or with your e-mail": "或使用电子邮箱", "E-mail": "电子邮箱", "Send sign-in code": "发送登录验证码", "Code from the e-mail": "邮件里的验证码", "Sign in": "登录", "Signing in…": "正在登录…", "Sending…": "正在发送…",
     "Signed in": "已登录", "Sign out": "退出登录", "Delete account": "删除账户", "Tap again to delete the account for good": "再点一次，永久删除账户",
     "Signed in as {email}": "已登录：{email}", "AI today": "今天的 AI 额度", "AI this month": "本月的 AI 额度", "Loading your AI quota…": "正在加载 AI 额度…", "Could not load the quota.": "无法加载额度。",
     "Your account has no AI limit.": "你的账户没有 AI 限额。",
@@ -261,7 +261,9 @@
       h("img", { class: "login-logo", src: "icon.svg", alt: "" }),
       h("h1", null, "Mandapp"),
       h("p", { class: "login-tag" }, tr("Learn to speak Chinese for real: shadowing, listening and a teacher that knows your words.")),
-      ...signInView()));
+      ...signInView(),
+      // the landing page is the site's start page in the published build (tools/write-config.mjs); not in the personal copy
+      /\/app(\.html)?$/.test(location.pathname) ? h("a", { class: "login-about", href: "./?about" }, tr("What is Mandapp?")) : null));
   }
   if (enabled) {
     const css = document.createElement("style");
@@ -271,7 +273,8 @@ html.signed-out .app,html.signed-out nav.tabs,html.signed-out #btnSettings,html.
 .login-in{width:100%;max-width:420px;gap:10px}
 .login-logo{width:64px;height:64px;border-radius:16px;margin:8px 0 2px}
 .login-page h1{margin:0;font-size:2rem}
-.login-tag{margin:0 0 10px;color:var(--muted,#5A6477)}`;
+.login-tag{margin:0 0 10px;color:var(--muted,#5A6477)}
+.login-about{align-self:center;margin-top:14px;font-size:.9rem;color:var(--muted,#5A6477)}`;
     document.head.append(css);
     document.documentElement.classList.toggle("signed-out", !ses);
     if (document.body) drawPage(); else document.addEventListener("DOMContentLoaded", drawPage);
