@@ -1,99 +1,134 @@
-/* Skolhäftet 作业本: the whole app as a Chinese exercise book from the 90s (Mattias 2026-12-05, design in
-   /mnt/project-files/mandapp/design-3/Skolhafte.dc.html and landing.html). Yellowed paper with a fibre texture, blue
-   fountain-pen ink for text, the teacher's red pen for actions, 田字格 green for squares and lines, typewriter labels.
-   The biggest title on every page is styled like old Chinese letter paper: red brush script, a thick red line and a thin one.
+/* Rent häfte (clean exercise book), Mattias 2026-12-05, option A in the design canvas
+   https://claude.ai/artifact/J6EjLkuvDKHPsHq1xy4KPk (copy in /mnt/project-files/mandapp/modern-app/).
+   The landing page's paper, blue ink and red pen, but modern: one sans-serif (Plus Jakarta Sans, same as the landing page),
+   rounded buttons and soft cards, no typewriter labels or stamps. Most users are not Chinese, so Chinese appears where you
+   learn (sentences, words, pinyin), never as icons or labels; the brush font is decoration only.
    Loaded after the inline styles in index.html; selectors start with html so they also win over styles that modules inject
-   later. Colours go through the same tokens as before, so modules follow automatically. Dark mode = blackboard and chalk. */
+   later. Colours go through the same tokens as before, so modules follow automatically. Dark mode = blackboard. */
 :root{
-  --paper:#F4EDD6; --paper2:#F8F1DA; --sheet:#FBF7E8; --desk:#DCD3B8; --red-line:#DDA19C; --sq:#4E9A68; --sq-line:#A9CFB2;
-  --bg:#F4EDD6; --surface:#FBF7E8; --sunk:#EDE3C6; --fg:#22305E; --muted:#6A6455; --line:#D8CDA8;
-  --accent:#C8312B; --accent-soft:#F6DCD6; --on-accent:#FFF8EC;
-  --seal:#C8312B; --seal-soft:#F6DCD6;
-  --warn:#9A5B12; --warn-soft:#F3E2BF; --bad:#B3261E; --bad-soft:#F5D9D2; --good:#2F7A4E; --good-soft:#DCEBD8; --blue:#2B4E9A;
+  --paper:#F6F1E3; --paper2:#FBF7EC; --sheet:#FFFDF7; --desk:#EAE2C9; --red-line:#E3B4AE; --sq:#4E9A68; --sq-line:#CFE3D4;
+  --bg:#F6F1E3; --surface:#FFFDF7; --sunk:#EFE7D2; --fg:#1F2A52; --muted:#6B6658; --line:#E6DDC6; --line2:#D9CFB4;
+  --accent:#C8312B; --accent-soft:#FBE6E2; --on-accent:#FFFFFF; --accent-dark:#8E1F1A;
+  --seal:#C8312B; --seal-soft:#FBE6E2;
+  --warn:#9A5B12; --warn-soft:#F3E2BF; --bad:#B3261E; --bad-soft:#F5D9D2; --good:#2F7A4E; --good-soft:#DCEBD8; --blue:#2B4E9A; --blue-soft:#E3ECF9;
   --t1:#B8322A; --t2:#2F7A4E; --t3:#2B4E9A; --t4:#7D3A8E; --t5:#8A8472;
-  --display:"Source Serif 4",Georgia,serif;
-  --body:"Source Serif 4",Georgia,"Times New Roman",serif;
-  --mono:"Courier Prime",ui-monospace,Menlo,monospace;
+  --sans:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --display:var(--sans); --body:var(--sans); --mono:var(--sans);
   --brush:"Ma Shan Zheng","Noto Serif SC",cursive;
-  --tex:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .38 0 0 0 0 .2 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E");
+  --shadow:0 1px 2px rgba(31,42,82,.06),0 6px 18px -12px rgba(31,42,82,.25);
+  --tex:none;
   color-scheme:light;
 }
 /* blackboard at night */
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --paper:#26382F; --paper2:#2C4036; --sheet:#2E4238; --desk:#1C2A23; --red-line:#7A4A44; --sq:#7FB892; --sq-line:#4F7360;
-  --bg:#26382F; --surface:#2E4238; --sunk:#22332B; --fg:#EEF0E4; --muted:#B7C2B5; --line:#4A6255;
-  --accent:#F08A7E; --accent-soft:#4A3330; --on-accent:#1C2A23; --seal:#F08A7E; --seal-soft:#4A3330;
-  --warn:#EBC46B; --warn-soft:#3F3B24; --bad:#F2877E; --bad-soft:#4A2B28; --good:#8FD3A4; --good-soft:#284534; --blue:#A9C3FF;
+  --paper:#22332B; --paper2:#2A3D33; --sheet:#2C4036; --desk:#1A2721; --red-line:#7A4A44; --sq:#7FB892; --sq-line:#3F5D4E;
+  --bg:#22332B; --surface:#2C4036; --sunk:#1D2D25; --fg:#F1F2E8; --muted:#B7C2B5; --line:#3C5347; --line2:#4A6255;
+  --accent:#F08A7E; --accent-soft:#4A3330; --on-accent:#1A2721; --accent-dark:#B8574C; --seal:#F08A7E; --seal-soft:#4A3330;
+  --warn:#EBC46B; --warn-soft:#3F3B24; --bad:#F2877E; --bad-soft:#4A2B28; --good:#8FD3A4; --good-soft:#284534; --blue:#A9C3FF; --blue-soft:#2B3B5A;
   --t1:#FF8A80; --t2:#8FD3A4; --t3:#A9C3FF; --t4:#D6A6F0; --t5:#A3AC9E;
-  --tex:none; color-scheme:dark;}}
+  --shadow:0 1px 2px rgba(0,0,0,.25),0 8px 20px -12px rgba(0,0,0,.5); color-scheme:dark;}}
 :root[data-theme="dark"]{
-  --paper:#26382F; --paper2:#2C4036; --sheet:#2E4238; --desk:#1C2A23; --red-line:#7A4A44; --sq:#7FB892; --sq-line:#4F7360;
-  --bg:#26382F; --surface:#2E4238; --sunk:#22332B; --fg:#EEF0E4; --muted:#B7C2B5; --line:#4A6255;
-  --accent:#F08A7E; --accent-soft:#4A3330; --on-accent:#1C2A23; --seal:#F08A7E; --seal-soft:#4A3330;
-  --warn:#EBC46B; --warn-soft:#3F3B24; --bad:#F2877E; --bad-soft:#4A2B28; --good:#8FD3A4; --good-soft:#284534; --blue:#A9C3FF;
+  --paper:#22332B; --paper2:#2A3D33; --sheet:#2C4036; --desk:#1A2721; --red-line:#7A4A44; --sq:#7FB892; --sq-line:#3F5D4E;
+  --bg:#22332B; --surface:#2C4036; --sunk:#1D2D25; --fg:#F1F2E8; --muted:#B7C2B5; --line:#3C5347; --line2:#4A6255;
+  --accent:#F08A7E; --accent-soft:#4A3330; --on-accent:#1A2721; --accent-dark:#B8574C; --seal:#F08A7E; --seal-soft:#4A3330;
+  --warn:#EBC46B; --warn-soft:#3F3B24; --bad:#F2877E; --bad-soft:#4A2B28; --good:#8FD3A4; --good-soft:#284534; --blue:#A9C3FF; --blue-soft:#2B3B5A;
   --t1:#FF8A80; --t2:#8FD3A4; --t3:#A9C3FF; --t4:#D6A6F0; --t5:#A3AC9E;
-  --tex:none; color-scheme:dark;}
+  --shadow:0 1px 2px rgba(0,0,0,.25),0 8px 20px -12px rgba(0,0,0,.5); color-scheme:dark;}
 
-html body{background-color:var(--bg);background-image:var(--tex);background-size:240px;font-size:16px}
-/* red margin line, like an exercise book */
-html body::before{content:"";position:fixed;top:0;bottom:0;left:max(8px,calc(50% - 292px));width:1.5px;background:var(--red-line);opacity:.55;pointer-events:none;z-index:0}
-html .app{position:relative;z-index:1}
+html body{background:var(--bg);font:15px/1.55 var(--sans);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
 
-/* letter-paper title: the biggest title on every page */
-html header.top{flex-wrap:wrap;padding-block:16px 4px;border-bottom:2.5px solid var(--accent);box-shadow:0 4px 0 -2.5px var(--bg),0 5px 0 -2.5px var(--red-line);margin-bottom:12px}
-/* Latin in a bold serif, Chinese in red brush script (the brush font only has Chinese glyphs) */
-html header.top h1{font:700 1.65rem/1.2 "Source Serif 4","Ma Shan Zheng",Georgia,serif;color:var(--accent);letter-spacing:.06em}
-html header.top .sub{font-family:var(--mono)}
-html .me{border:1.5px solid var(--accent);background:transparent;color:var(--accent);font:400 1.2rem var(--brush)}
-html h2{font:700 1.1rem var(--display);color:var(--fg)}
+/* page title: big bold ink with a short red pen stroke under it */
+html header.top{padding-block:18px 8px;margin-bottom:6px}
+html header.top h1{font:800 1.7rem/1.15 var(--sans);color:var(--fg);letter-spacing:-.025em;position:relative;padding-bottom:7px}
+html header.top h1::after{content:"";position:absolute;left:0;bottom:0;width:36px;height:3px;border-radius:2px;background:var(--accent)}
+html header.top .sub{font:500 .8rem var(--sans);color:var(--muted)}
+/* round icon buttons in the header (profile, map) */
+html .me{width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--fg);box-shadow:var(--shadow);font:600 1rem var(--sans);text-decoration:none}
+html .me svg{width:20px;height:20px;display:block}
+html .me.on,html .me[aria-current]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+html h2{font:800 1.08rem/1.3 var(--sans);color:var(--fg);letter-spacing:-.01em}
 
-/* paper cards with fibre texture */
-html .card{background-color:var(--surface);background-image:var(--tex);background-size:240px;border:1px solid var(--line);border-radius:4px;box-shadow:2px 3px 0 rgba(40,36,20,.07)}
-html .ctx{border-radius:4px;background-color:var(--sheet)}
+/* cards: soft paper, rounded */
+html .card{background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow)}
+html .ctx{border-radius:12px;background:var(--bg);border-color:transparent}
+html .ctx .lblrow{font:700 .74rem var(--sans);letter-spacing:0;text-transform:none}
 
-/* buttons: red stamp for the main action, ink outline for the rest */
-html .btn{border-radius:2px;border:1.5px solid var(--fg);background:var(--sheet);color:var(--fg);font:700 .95rem var(--mono);letter-spacing:.02em;box-shadow:2px 2px 0 rgba(34,48,94,.18)}
-html .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);box-shadow:3px 3px 0 #8E1F1A}
-html .btn.rec{box-shadow:3px 3px 0 #8E1F1A}
-html .btn.ghost{background:transparent;box-shadow:none}
-html .btn.danger{color:var(--bad);border-color:var(--bad)}
-html .btn:active:not(:disabled){transform:translate(1px,1px);box-shadow:1px 1px 0 rgba(34,48,94,.2)}
-html .chip{border-radius:2px;border:1px dashed var(--line);background:var(--sheet);font-family:var(--mono)}
+/* buttons: red for the main action, ink outline for the next, soft fill for the rest */
+html .btn{border-radius:14px;border:1px solid var(--line2);background:var(--surface);color:var(--fg);font:700 .95rem var(--sans);letter-spacing:0;padding:11px 16px;box-shadow:none;transition:transform .08s,background-color .15s,box-shadow .15s}
+html .btn:hover:not(:disabled){border-color:var(--fg)}
+html .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);box-shadow:0 1px 0 var(--accent-dark),0 10px 20px -12px color-mix(in srgb,var(--accent) 80%,transparent)}
+html .btn.primary:hover:not(:disabled){background:color-mix(in srgb,var(--accent) 90%,#000);border-color:transparent}
+html .btn.rec{background:var(--seal);border-color:var(--seal);color:var(--on-accent);box-shadow:0 0 0 5px var(--seal-soft),0 10px 22px -10px color-mix(in srgb,var(--seal) 70%,transparent)}
+html .btn.ghost{background:transparent;border-color:transparent;color:var(--fg)}
+html .btn.ghost:hover:not(:disabled){background:var(--sunk);border-color:transparent}
+html .btn.danger{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 45%,transparent)}
+html .btn:active:not(:disabled){transform:scale(.98)}
+html .btn:disabled{opacity:.45}
+
+/* chips: pills; the selected one filled in ink */
+html .chip{border-radius:999px;border:1px solid var(--line2);background:transparent;color:var(--fg);font:600 .82rem var(--sans);padding:6px 12px}
+html button.chip:hover:not(:disabled){border-color:var(--fg)}
 html .chip.on{background:var(--fg);border-color:var(--fg);color:var(--bg)}
-html .pill,html .tag{border-radius:2px;font-family:var(--mono)}
+html .pill,html .tag{border-radius:999px;font:700 .72rem var(--sans)}
+/* segmented controls: soft track, the current segment a raised white tab */
+html .segctl{background:var(--sunk);border-radius:12px;padding:4px;gap:4px}
+html .segctl .chip{border:0;background:transparent;color:var(--muted);border-radius:9px}
+html .segctl .chip.on{background:var(--surface);color:var(--fg);box-shadow:0 1px 2px rgba(31,42,82,.14)}
 
-/* inputs: a ruled line to write on */
-html input[type=text],html input[type=search],html input[type=number],html input[type=password],html input[type=email],html textarea,html select{border-radius:2px;background:var(--sheet);border:1px solid var(--line);font-family:var(--body)}
-/* ruled lines sit under each line of text: fixed line height, lines start after the top padding and scroll with the text */
-html textarea{line-height:1.9em;padding:6px 12px;background-image:repeating-linear-gradient(180deg,transparent 0 calc(1.9em - 1px),var(--sq-line) calc(1.9em - 1px) 1.9em);background-position:0 6px;background-attachment:local}
-html label.lbl,html .lbl{font-family:var(--mono);color:var(--muted)}
+/* text fields: filled paper, red focus ring */
+html input[type=text],html input[type=search],html input[type=number],html input[type=password],html input[type=email],html textarea,html select{border-radius:12px;background:var(--bg);border:1px solid var(--line2);color:var(--fg);font:400 15px/1.5 var(--sans);padding:11px 14px;transition:border-color .15s,box-shadow .15s,background-color .15s}
+html input::placeholder,html textarea::placeholder{color:color-mix(in srgb,var(--muted) 80%,transparent)}
+html input[type=text]:focus,html input[type=search]:focus,html input[type=number]:focus,html input[type=password]:focus,html input[type=email]:focus,html textarea:focus,html select:focus{outline:none;border-color:var(--accent);background:var(--surface);box-shadow:0 0 0 4px var(--accent-soft)}
+html textarea{line-height:1.55}
+html label.lbl,html .lbl{font:700 .8rem var(--sans);letter-spacing:0;text-transform:none;color:var(--muted)}
+html :focus-visible{outline-color:var(--accent)}
 
-/* sub-tabs: boxes, the current one filled in ink */
-html .subtabs{background:transparent;gap:6px;padding:0}
-html .subtabs a{border:1.5px solid var(--fg);border-radius:2px;font:700 .76rem var(--mono);color:var(--fg);padding:7px 1px}
-html .subtabs a.on{background:var(--fg);color:var(--bg);box-shadow:none}
+/* sub-tabs: pills, the current one filled in ink */
+html .subtabs{background:transparent;gap:6px;padding:0;flex-wrap:wrap}
+html .subtabs a{flex:0 0 auto;border:1px solid var(--line2);border-radius:999px;font:600 .84rem var(--sans);color:var(--fg);padding:7px 14px;letter-spacing:0}
+html .subtabs a.on{background:var(--fg);border-color:var(--fg);color:var(--bg);box-shadow:none}
+html .subtabs .sbadge{font:700 .64rem var(--sans)}
 
-/* review grades: stamps */
-html .grades button{border-radius:2px;border:2px solid currentColor;background:var(--sheet);font:700 .95rem var(--mono);transform:rotate(-1deg)}
-html .grades button:nth-child(even){transform:rotate(1deg)}
-html .grades.pinned{border-radius:4px;background-color:var(--surface);background-image:var(--tex)}
+/* review grades: soft coloured tiles (labels and times unchanged) */
+html .grades{gap:8px}
+html .grades button{border:0;border-radius:14px;padding:11px 2px;font:800 .95rem var(--sans)}
+html .grades small{font:600 .72rem var(--sans);color:inherit;opacity:.85}
+html .grades .g1{background:var(--bad-soft);color:var(--bad)}
+html .grades .g2{background:var(--warn-soft);color:var(--warn)}
+html .grades .g3{background:var(--good-soft);color:var(--good)}
+html .grades .g4{background:var(--blue-soft);color:var(--blue)}
+html .grades.pinned{border-radius:18px;background:var(--surface);box-shadow:var(--shadow)}
 html .big{font-family:var(--han)}
+html .progress{font:600 .78rem var(--sans)}
+html .bar{height:5px;border-radius:3px}
 
-/* tab bar: the bottom of the page with a ruler */
-html nav.tabs{background-color:var(--paper2);background-image:repeating-linear-gradient(90deg,var(--fg) 0 1px,transparent 1px 10px),var(--tex);background-size:100% 7px,240px;background-repeat:no-repeat,repeat;border-top:2px solid var(--fg)}
-html nav.tabs a{font:700 .68rem var(--mono);color:var(--muted)}
-html nav.tabs a i{font:400 1.45rem/1.25 var(--brush);color:var(--fg)}
-html nav.tabs a.on,html nav.tabs a.on i{color:var(--accent)}
+/* tab bar: icons with English names; the current one in a red pill */
+html nav.tabs{background:var(--surface);border-top:1px solid var(--line);box-shadow:0 -6px 20px -16px rgba(31,42,82,.35)}
+html nav.tabs a{font:600 .7rem var(--sans);color:var(--muted);padding:8px 2px 10px;display:flex;flex-direction:column;align-items:center;gap:3px}
+html nav.tabs a i{display:grid;place-items:center;width:48px;height:30px;border-radius:999px;font:400 1.15rem/1 var(--han);color:inherit;transition:background-color .15s}
+html nav.tabs a i svg{width:21px;height:21px;display:block}
+html nav.tabs a.on{color:var(--accent);font-weight:700}
+html nav.tabs a.on i{background:var(--accent-soft);color:var(--accent)}
 
-/* bottom sheets, toasts, the teacher button */
-html .sheet{background-color:var(--surface);background-image:var(--tex);background-size:240px;border-radius:6px 6px 0 0;border-top:2.5px solid var(--accent)}
-html .toast{border-radius:2px;font-family:var(--mono);background:var(--fg);color:var(--bg)}
-html .tfab{background:var(--sheet);font-family:var(--brush);box-shadow:0 0 0 3px var(--bg),0 0 0 4.5px var(--seal),0 8px 16px -6px rgba(40,36,20,.45)}
-html canvas{border-radius:2px;background-color:var(--sheet);background-image:linear-gradient(var(--sq-line) 1px,transparent 1px),linear-gradient(90deg,var(--sq-line) 1px,transparent 1px);background-size:16px 16px}
-html table th{font-family:var(--mono)}
+/* bottom sheets, toasts */
+html .sheet{background:var(--surface);border-radius:22px 22px 0 0;border-top:1px solid var(--line);box-shadow:0 -10px 30px -12px rgba(31,42,82,.35)}
+html .toast{border-radius:12px;font:600 .88rem var(--sans);background:var(--fg);color:var(--bg);box-shadow:var(--shadow)}
+/* the teacher button: an ink pill "Ask teacher" with 师 in a red circle */
+html .tfab{background:var(--fg);color:var(--bg);border:0;padding:0 5px;height:50px;font:700 .88rem var(--sans);box-shadow:0 12px 24px -12px rgba(31,42,82,.75)}
+html .tfab.wide{padding-right:16px}
+html .tfab i{background:var(--seal);color:#fff;border-radius:50%;width:38px;height:38px;font-size:1.05rem}
+html .tfab.tip{background:var(--seal);color:#fff}
+html .tfab.tip i{background:#fff;color:var(--seal)}
+html canvas{border-radius:14px;background-color:var(--surface);background-image:linear-gradient(var(--sq-line) 1px,transparent 1px),linear-gradient(90deg,var(--sq-line) 1px,transparent 1px);background-size:16px 16px;border-color:var(--line)}
+html table th{font:700 .72rem var(--sans);letter-spacing:.02em}
+html details summary{font-weight:700}
+html .banner{border-radius:12px;border-left:0;background:var(--warn-soft)}
 
 /* the sign-in page (core/account.js) */
-html .login-page{background-color:var(--bg);background-image:var(--tex);background-size:240px}
-html .login-page h1{font:700 2.3rem "Source Serif 4","Ma Shan Zheng",Georgia,serif;color:var(--accent);letter-spacing:.14em;text-align:center;border-bottom:2.5px solid var(--accent);padding-bottom:4px;box-shadow:0 4px 0 -2.5px var(--bg),0 5px 0 -2.5px var(--red-line)}
+html .login-page{background:var(--bg)}
+html .login-page h1{font:800 2.2rem var(--sans);color:var(--fg);letter-spacing:-.03em;text-align:center}
 html .login-logo{align-self:center}
 html .login-tag{text-align:center}
+
+/* the round info button next to page titles (modules/info.js) */
+html .infobtn{font:800 .78rem/1 var(--sans);border:1.5px solid var(--line2);color:var(--muted);background:var(--surface)}

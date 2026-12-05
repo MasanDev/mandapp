@@ -69,7 +69,7 @@
   function addButton() {
     const me = document.getElementById("btnSettings"); if (!me || document.getElementById("btnMap")) return;
     const wrap = document.createElement("div"); wrap.className = "topbtns"; me.replaceWith(wrap);
-    const a = document.createElement("a"); a.id = "btnMap"; a.className = "me"; a.href = "#karta"; a.textContent = "图"; a.setAttribute("aria-label", t("Map"));
+    const a = document.createElement("a"); a.id = "btnMap"; a.className = "me"; a.href = "#karta"; a.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg>'; a.setAttribute("aria-label", t("Map"));
     wrap.append(a, me);
     // only on the Scenes pages (scene list, a scene, the map), not on every tab (Mattias, tester feedback mandapp-tester#7)
     const sync = () => { const v = location.hash.slice(1).split("?")[0]; a.hidden = !["scenes", "scene", "karta"].includes(v); a.classList.toggle("on", v === "karta"); a.setAttribute("aria-label", t("Map")); };
