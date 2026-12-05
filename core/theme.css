@@ -49,7 +49,7 @@ html h2{font:700 1.1rem var(--display);color:var(--fg)}
 
 /* paper cards with fibre texture */
 html .card{background-color:var(--surface);background-image:var(--tex);background-size:240px;border:1px solid var(--line);border-radius:4px;box-shadow:2px 3px 0 rgba(40,36,20,.07)}
-html .ctx{border-radius:4px;background-color:var(--sheet);background-image:repeating-linear-gradient(180deg,transparent 0 27px,var(--sq-line) 27px 28px)}
+html .ctx{border-radius:4px;background-color:var(--sheet)}
 
 /* buttons: red stamp for the main action, ink outline for the rest */
 html .btn{border-radius:2px;border:1.5px solid var(--fg);background:var(--sheet);color:var(--fg);font:700 .95rem var(--mono);letter-spacing:.02em;box-shadow:2px 2px 0 rgba(34,48,94,.18)}
@@ -64,7 +64,8 @@ html .pill,html .tag{border-radius:2px;font-family:var(--mono)}
 
 /* inputs: a ruled line to write on */
 html input[type=text],html input[type=search],html input[type=number],html input[type=password],html input[type=email],html textarea,html select{border-radius:2px;background:var(--sheet);border:1px solid var(--line);font-family:var(--body)}
-html textarea{background-image:repeating-linear-gradient(180deg,transparent 0 25px,var(--sq-line) 25px 26px);line-height:26px}
+/* ruled lines sit under each line of text: fixed line height, lines start after the top padding and scroll with the text */
+html textarea{line-height:1.9em;padding:6px 12px;background-image:repeating-linear-gradient(180deg,transparent 0 calc(1.9em - 1px),var(--sq-line) calc(1.9em - 1px) 1.9em);background-position:0 6px;background-attachment:local}
 html label.lbl,html .lbl{font-family:var(--mono);color:var(--muted)}
 
 /* sub-tabs: boxes, the current one filled in ink */
