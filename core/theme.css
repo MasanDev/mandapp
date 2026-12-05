@@ -1,0 +1,98 @@
+/* Skolhäftet 作业本: the whole app as a Chinese exercise book from the 90s (Mattias 2026-12-05, design in
+   /mnt/project-files/mandapp/design-3/Skolhafte.dc.html and landing.html). Yellowed paper with a fibre texture, blue
+   fountain-pen ink for text, the teacher's red pen for actions, 田字格 green for squares and lines, typewriter labels.
+   The biggest title on every page is styled like old Chinese letter paper: red brush script, a thick red line and a thin one.
+   Loaded after the inline styles in index.html; selectors start with html so they also win over styles that modules inject
+   later. Colours go through the same tokens as before, so modules follow automatically. Dark mode = blackboard and chalk. */
+:root{
+  --paper:#F4EDD6; --paper2:#F8F1DA; --sheet:#FBF7E8; --desk:#DCD3B8; --red-line:#DDA19C; --sq:#4E9A68; --sq-line:#A9CFB2;
+  --bg:#F4EDD6; --surface:#FBF7E8; --sunk:#EDE3C6; --fg:#22305E; --muted:#6A6455; --line:#D8CDA8;
+  --accent:#C8312B; --accent-soft:#F6DCD6; --on-accent:#FFF8EC;
+  --seal:#C8312B; --seal-soft:#F6DCD6;
+  --warn:#9A5B12; --warn-soft:#F3E2BF; --bad:#B3261E; --bad-soft:#F5D9D2; --good:#2F7A4E; --good-soft:#DCEBD8; --blue:#2B4E9A;
+  --t1:#B8322A; --t2:#2F7A4E; --t3:#2B4E9A; --t4:#7D3A8E; --t5:#8A8472;
+  --display:"Source Serif 4",Georgia,serif;
+  --body:"Source Serif 4",Georgia,"Times New Roman",serif;
+  --mono:"Courier Prime",ui-monospace,Menlo,monospace;
+  --brush:"Ma Shan Zheng","Noto Serif SC",cursive;
+  --tex:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .38 0 0 0 0 .2 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E");
+  color-scheme:light;
+}
+/* blackboard at night */
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --paper:#26382F; --paper2:#2C4036; --sheet:#2E4238; --desk:#1C2A23; --red-line:#7A4A44; --sq:#7FB892; --sq-line:#4F7360;
+  --bg:#26382F; --surface:#2E4238; --sunk:#22332B; --fg:#EEF0E4; --muted:#B7C2B5; --line:#4A6255;
+  --accent:#F08A7E; --accent-soft:#4A3330; --on-accent:#1C2A23; --seal:#F08A7E; --seal-soft:#4A3330;
+  --warn:#EBC46B; --warn-soft:#3F3B24; --bad:#F2877E; --bad-soft:#4A2B28; --good:#8FD3A4; --good-soft:#284534; --blue:#A9C3FF;
+  --t1:#FF8A80; --t2:#8FD3A4; --t3:#A9C3FF; --t4:#D6A6F0; --t5:#A3AC9E;
+  --tex:none; color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --paper:#26382F; --paper2:#2C4036; --sheet:#2E4238; --desk:#1C2A23; --red-line:#7A4A44; --sq:#7FB892; --sq-line:#4F7360;
+  --bg:#26382F; --surface:#2E4238; --sunk:#22332B; --fg:#EEF0E4; --muted:#B7C2B5; --line:#4A6255;
+  --accent:#F08A7E; --accent-soft:#4A3330; --on-accent:#1C2A23; --seal:#F08A7E; --seal-soft:#4A3330;
+  --warn:#EBC46B; --warn-soft:#3F3B24; --bad:#F2877E; --bad-soft:#4A2B28; --good:#8FD3A4; --good-soft:#284534; --blue:#A9C3FF;
+  --t1:#FF8A80; --t2:#8FD3A4; --t3:#A9C3FF; --t4:#D6A6F0; --t5:#A3AC9E;
+  --tex:none; color-scheme:dark;}
+
+html body{background-color:var(--bg);background-image:var(--tex);background-size:240px;font-size:16px}
+/* red margin line, like an exercise book */
+html body::before{content:"";position:fixed;top:0;bottom:0;left:max(8px,calc(50% - 292px));width:1.5px;background:var(--red-line);opacity:.55;pointer-events:none;z-index:0}
+html .app{position:relative;z-index:1}
+
+/* letter-paper title: the biggest title on every page */
+html header.top{flex-wrap:wrap;padding-block:16px 4px;border-bottom:2.5px solid var(--accent);box-shadow:0 4px 0 -2.5px var(--bg),0 5px 0 -2.5px var(--red-line);margin-bottom:12px}
+/* Latin in a bold serif, Chinese in red brush script (the brush font only has Chinese glyphs) */
+html header.top h1{font:700 1.65rem/1.2 "Source Serif 4","Ma Shan Zheng",Georgia,serif;color:var(--accent);letter-spacing:.06em}
+html header.top .sub{font-family:var(--mono)}
+html .me{border:1.5px solid var(--accent);background:transparent;color:var(--accent);font:400 1.2rem var(--brush)}
+html h2{font:700 1.1rem var(--display);color:var(--fg)}
+
+/* paper cards with fibre texture */
+html .card{background-color:var(--surface);background-image:var(--tex);background-size:240px;border:1px solid var(--line);border-radius:4px;box-shadow:2px 3px 0 rgba(40,36,20,.07)}
+html .ctx{border-radius:4px;background-color:var(--sheet);background-image:repeating-linear-gradient(180deg,transparent 0 27px,var(--sq-line) 27px 28px)}
+
+/* buttons: red stamp for the main action, ink outline for the rest */
+html .btn{border-radius:2px;border:1.5px solid var(--fg);background:var(--sheet);color:var(--fg);font:700 .95rem var(--mono);letter-spacing:.02em;box-shadow:2px 2px 0 rgba(34,48,94,.18)}
+html .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);box-shadow:3px 3px 0 #8E1F1A}
+html .btn.rec{box-shadow:3px 3px 0 #8E1F1A}
+html .btn.ghost{background:transparent;box-shadow:none}
+html .btn.danger{color:var(--bad);border-color:var(--bad)}
+html .btn:active:not(:disabled){transform:translate(1px,1px);box-shadow:1px 1px 0 rgba(34,48,94,.2)}
+html .chip{border-radius:2px;border:1px dashed var(--line);background:var(--sheet);font-family:var(--mono)}
+html .chip.on{background:var(--fg);border-color:var(--fg);color:var(--bg)}
+html .pill,html .tag{border-radius:2px;font-family:var(--mono)}
+
+/* inputs: a ruled line to write on */
+html input[type=text],html input[type=search],html input[type=number],html input[type=password],html input[type=email],html textarea,html select{border-radius:2px;background:var(--sheet);border:1px solid var(--line);font-family:var(--body)}
+html textarea{background-image:repeating-linear-gradient(180deg,transparent 0 25px,var(--sq-line) 25px 26px);line-height:26px}
+html label.lbl,html .lbl{font-family:var(--mono);color:var(--muted)}
+
+/* sub-tabs: boxes, the current one filled in ink */
+html .subtabs{background:transparent;gap:6px;padding:0}
+html .subtabs a{border:1.5px solid var(--fg);border-radius:2px;font:700 .76rem var(--mono);color:var(--fg);padding:7px 1px}
+html .subtabs a.on{background:var(--fg);color:var(--bg);box-shadow:none}
+
+/* review grades: stamps */
+html .grades button{border-radius:2px;border:2px solid currentColor;background:var(--sheet);font:700 .95rem var(--mono);transform:rotate(-1deg)}
+html .grades button:nth-child(even){transform:rotate(1deg)}
+html .grades.pinned{border-radius:4px;background-color:var(--surface);background-image:var(--tex)}
+html .big{font-family:var(--han)}
+
+/* tab bar: the bottom of the page with a ruler */
+html nav.tabs{background-color:var(--paper2);background-image:repeating-linear-gradient(90deg,var(--fg) 0 1px,transparent 1px 10px),var(--tex);background-size:100% 7px,240px;background-repeat:no-repeat,repeat;border-top:2px solid var(--fg)}
+html nav.tabs a{font:700 .68rem var(--mono);color:var(--muted)}
+html nav.tabs a i{font:400 1.45rem/1.25 var(--brush);color:var(--fg)}
+html nav.tabs a.on,html nav.tabs a.on i{color:var(--accent)}
+
+/* bottom sheets, toasts, the teacher button */
+html .sheet{background-color:var(--surface);background-image:var(--tex);background-size:240px;border-radius:6px 6px 0 0;border-top:2.5px solid var(--accent)}
+html .toast{border-radius:2px;font-family:var(--mono);background:var(--fg);color:var(--bg)}
+html .tfab{background:var(--sheet);font-family:var(--brush);box-shadow:0 0 0 3px var(--bg),0 0 0 4.5px var(--seal),0 8px 16px -6px rgba(40,36,20,.45)}
+html canvas{border-radius:2px;background-color:var(--sheet);background-image:linear-gradient(var(--sq-line) 1px,transparent 1px),linear-gradient(90deg,var(--sq-line) 1px,transparent 1px);background-size:16px 16px}
+html table th{font-family:var(--mono)}
+
+/* the sign-in page (core/account.js) */
+html .login-page{background-color:var(--bg);background-image:var(--tex);background-size:240px}
+html .login-page h1{font:700 2.3rem "Source Serif 4","Ma Shan Zheng",Georgia,serif;color:var(--accent);letter-spacing:.14em;text-align:center;border-bottom:2.5px solid var(--accent);padding-bottom:4px;box-shadow:0 4px 0 -2.5px var(--bg),0 5px 0 -2.5px var(--red-line)}
+html .login-logo{align-self:center}
+html .login-tag{text-align:center}
