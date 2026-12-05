@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Privacy policy · Mandapp</title>
+<meta name="description" content="What Mandapp stores about you, why, where, for how long, and how to delete it.">
+<meta name="theme-color" content="#B5262A">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<!-- Draft privacy policy for the free beta. Keep it in step with the code: a new service, table or kind of data = a new
+     line here (see docs/BACKEND.md, "Privacy policy"). Fill in CONTROLLER and CONTACT before testers join. -->
+<style>
+:root{--bg:#F4EDD6;--sheet:#FBF7E8;--ink:#22305E;--ink2:#4A4A52;--red:#B5262A;--line:#DDD3B4}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:720px;margin:0 auto;background:var(--sheet);padding:calc(24px + env(safe-area-inset-top)) 22px calc(40px + env(safe-area-inset-bottom));min-height:100vh}
+@media (min-width:760px){main{margin:28px auto;min-height:0;border-radius:14px;padding:40px 48px;box-shadow:0 20px 50px -30px rgba(40,36,20,.45)}}
+h1{font-size:1.9rem;line-height:1.2;margin:.2em 0 .1em;color:var(--red)}
+h2{font-size:1.15rem;margin:1.8em 0 .4em}
+p,li{color:var(--ink2)} ul{padding-left:1.2em} li{margin:.25em 0}
+a{color:var(--red)}
+.meta{font-size:.9rem;color:var(--ink2);margin-bottom:1.4em}
+.back{display:inline-block;margin-bottom:10px;font-size:.95rem;text-decoration:none}
+table{width:100%;border-collapse:collapse;font-size:.92rem;margin:.6em 0}
+th,td{text-align:left;vertical-align:top;padding:8px 6px;border-bottom:1px solid var(--line)}
+th{color:var(--ink);font-weight:600}
+@media (max-width:560px){table,tbody,tr,td{display:block;width:100%}thead{display:none}tr{border-bottom:1px solid var(--line);padding:6px 0}td{border:0;padding:2px 0}td:first-child{font-weight:600;color:var(--ink)}}
+.todo{background:#FFF1B8;padding:0 .25em;border-radius:3px}
+</style>
+</head>
+<body>
+<main>
+<a class="back" href="./" id="back">← Back</a>
+<h1>Privacy policy</h1>
+<p class="meta">Mandapp free beta · last updated 5 December 2026</p>
+
+<p>Mandapp is a personal project for learning Chinese. This page explains, in plain words, what we store about you, why, where it is kept, for how long, and how you get it deleted. We collect as little as we can: no ads, no selling of data, no tracking cookies.</p>
+
+<h2>Who is responsible</h2>
+<p>The data controller is <span class="todo" data-fill="controller">[name of the person running Mandapp]</span>, Sweden. Questions or requests: <span class="todo" data-fill="contact">[contact e-mail]</span>.</p>
+
+<h2>What we store and why</h2>
+<table>
+<thead><tr><th>Data</th><th>Why</th><th>Legal basis (GDPR)</th></tr></thead>
+<tbody>
+<tr><td>Your e-mail address, and if you use Google sign-in your name and profile picture from Google</td><td>To create your account and sign you in</td><td>Contract (art. 6.1 b)</td></tr>
+<tr><td>Your plan and AI quota (for example "free"), and one usage row per AI request: time, type, model, size and cost</td><td>To give everyone a fair free quota and keep the service within budget</td><td>Contract, and legitimate interest in preventing abuse (6.1 f)</td></tr>
+<tr><td>A scrambled code made from your IP address (salted hash, not the address itself)</td><td>To stop one person from creating many accounts to get more free AI</td><td>Legitimate interest in preventing abuse</td></tr>
+<tr><td>What you study: saved words, reviews, progress, settings and interests you choose</td><td>So the app adapts to you. It is kept on your device and also saved to your account, so it follows you to new devices. Your voice recordings and other audio stay on your device and are never uploaded</td><td>Contract</td></tr>
+<tr><td>Which sentences from the shared sentence bank you have seen</td><td>So you are not shown the same sentence twice</td><td>Contract</td></tr>
+<tr><td>Simple usage events (which screen you open, that an AI request happened), linked to a random account id, never your e-mail</td><td>To see which parts of the app help and which are broken</td><td>Legitimate interest in improving the app</td></tr>
+<tr><td>Technical logs (IP address, browser, time) kept by our hosting providers</td><td>Security and keeping the service running</td><td>Legitimate interest</td></tr>
+</tbody>
+</table>
+<p>Please don't write sensitive personal details (health, religion, political views and similar) in the chat with the teacher or in your texts. We don't need them, and they are sent to the AI service like everything else you write there.</p>
+
+<h2>The AI teacher and voices</h2>
+<p>When you use AI features, the text you write and the context the app adds (for example your level and words you are learning) is sent to Anthropic (Claude) to write the answer. Text that should be read aloud is sent to Microsoft Azure Speech. Neither gets your e-mail address; Anthropic gets a random account id so it can help us stop abuse. Anthropic does not use API data to train its models and deletes it after a short period, unless it is needed to investigate misuse. Shared sentences in the sentence bank are written ahead of time and contain no personal data.</p>
+
+<h2>Who we share data with</h2>
+<p>Only with the services that run Mandapp for us, under data processing agreements:</p>
+<ul>
+<li><strong>Supabase</strong>: accounts, sign-in and database, stored in Frankfurt, Germany (EU).</li>
+<li><strong>Cloudflare</strong>: hosting of the website.</li>
+<li><strong>Anthropic</strong>: AI answers (USA).</li>
+<li><strong>Microsoft Azure</strong>: text-to-speech (EU region).</li>
+<li><strong>PostHog</strong>: usage statistics, stored in the EU, without cookies.</li>
+<li><strong>Google</strong>: only if you choose "Continue with Google".</li>
+<li><strong>Resend</strong>: sends the sign-in e-mail.</li>
+</ul>
+<p>When data goes to the USA, it is covered by the EU–US Data Privacy Framework or the EU's standard contractual clauses. We never sell your data or share it for advertising.</p>
+
+<h2>How long we keep it</h2>
+<ul>
+<li>Your account and study data: until you delete your account.</li>
+<li>AI usage rows: 13 months, then deleted automatically. The scrambled IP code in them is removed after 30 days.</li>
+<li>Usage statistics: at most 12 months.</li>
+<li>Hosting logs: as set by the providers, normally days to a few weeks.</li>
+</ul>
+
+<h2>Cookies and storage on your device</h2>
+<p>Mandapp uses no tracking cookies. The app saves your sign-in and your study data in your browser's local storage so it works offline. Usage statistics are kept in memory only and are not stored on your device.</p>
+
+<h2>Your rights</h2>
+<p>You can ask to see, correct, export or delete your data, object to processing based on legitimate interest, or restrict it. You can <strong>delete your account yourself</strong> in the app: 我 (Me) → Account → Delete account. That removes your account, usage rows and everything saved on the server at once. For anything else, write to us at the contact address above; we answer within a month. If you think we handle your data wrongly, you can complain to the Swedish Authority for Privacy Protection (IMY, imy.se) or the authority where you live.</p>
+
+<h2>Age</h2>
+<p>Mandapp is meant for people aged 13 or older. If you are younger, please ask a parent or guardian before you use it.</p>
+
+<h2>Changes</h2>
+<p>If we change this policy in a way that matters, we will say so in the app before the change takes effect. The date at the top shows the latest version.</p>
+</main>
+<script>
+/* "Back" goes to the page the reader came from (the app or the landing page) when there is one */
+document.getElementById("back").addEventListener("click", function (e) { if (history.length > 1 && document.referrer.indexOf(location.origin) === 0) { e.preventDefault(); history.back(); } });
+</script>
+</body>
+</html>
