@@ -71,9 +71,11 @@ Answer only with JSON: {"idioms":[ ...7 objects in day order... ]}`, { modelTier
     ctx = c; const h = c.h; const W = load().weeks[weekKey()]; const x = today(W);
     const card = h("a", { class: "card stack", href: "#idiom", style: "text-decoration:none;color:inherit;gap:4px" });
     if (!x) { card.append(h("span", { class: "lbl" }, t("Idiom of the day")), h("div", { class: "note" }, t("Choosing this week's idioms…"))); prepare().then(() => c.refreshHome && c.refreshHome()); }
-    else card.append(h("div", { class: "row", style: "justify-content:space-between;align-items:baseline" }, h("span", { class: "lbl" }, t("Idiom of the day")), isLearned() ? h("span", { class: "note" }, "✓") : null),
-      h("div", { class: "row", style: "align-items:baseline;gap:10px;flex-wrap:wrap" }, h("span", { style: "font-size:1.6rem" }, Ruby.text(x.zh, x.pinyin))),
-      h("div", { class: "note", "data-noi18n": "" }, x.meaning || ""));
+    // one compact line (Home made neater 2026-12-05): the idiom, what it means, ✓ when learned today
+    else { card.className = "card"; card.style.cssText = "text-decoration:none;color:inherit;display:flex;align-items:center;gap:12px";
+      card.append(h("span", { style: "font-size:1.35rem;flex:none" }, Ruby.text(x.zh, x.pinyin)),
+        h("span", { style: "flex:1;min-width:0" }, h("span", { class: "lbl", style: "display:block" }, t("Idiom of the day")), h("span", { class: "note", "data-noi18n": "" }, x.meaning || "")),
+        h("span", { class: "muted", "aria-hidden": "true" }, isLearned() ? "✓" : "›")); }
     el.append(card);
   }
 

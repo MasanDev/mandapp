@@ -22,8 +22,8 @@ end of the main script in `index.html`; new parts live in their own file.
       focus: false,                                   // true hides the header (full-screen exercise)
       render(el, qs, ctx) { el.replaceChildren(ctx.h("p", null, "Hello")); }   // el = <section id="v-idiom">, created on first use
     }],
-    home: { order: 20, render(el, ctx) { /* append a card to el, or return false to show nothing */ } },
-    activities: [{ type: "idiom", label: "Learn an idiom", unit: "idioms", href: "#idiom", perDay: () => 1 }],   // counted per day, for weekly goals
+    home: { order: 20, label: "Idiom of the day", render(el, ctx) { /* append a card to el, or return false to show nothing */ } },   // label: name in Customize Home
+    activities: [{ type: "idiom", label: "Learn an idiom", unit: "idioms", href: "#idiom", perDay: () => 1, group: "ord" }],   // counted per day, for weekly goals; group = the Home bar (tab) it sits under: skugga, listen, scenes or ord (built-in types are mapped in modules/week.js)
     init(ctx) { /* runs once when storage is ready */ }
   });
   I18N.add("zh", { "Idiom": "成语", "Idiom of the day": "每日成语", "Hello": "你好" });   // the module's own strings
