@@ -2293,7 +2293,7 @@ Mandapp.app = {
   sampleMsg, explainIn, profileSummary, dayKey, fmtIvl, models: MODELS,
   claudeCall: (body, tier, opts) => { if (!STATE.sample) return Promise.reject({ code: "no_key" }); countCall(); return claudeCall(body, tier, opts); }, words: () => [...STATE.words.values()], SK: () => window.SK,
   addWord: (hanzi, extra) => addWord(hanzi, extra).then(w => { onWordsChanged(); return w; }), hasWord: hanzi => STATE.byHanzi.has(hanzi),
-  wordByHanzi: hanzi => STATE.byHanzi.get(hanzi) || null, sentencePinyin, openWordSheet, saveWord: w => Store.saveWord(w).then(() => onWordsChanged()), deleteWord: id => Store.deleteWord(id).then(() => onWordsChanged()), refreshHome: () => renderHomeCards(),
+  wordByHanzi: hanzi => STATE.byHanzi.get(hanzi) || null, sentencePinyin, openWordSheet, saveWord: w => Store.saveWord(w).then(() => onWordsChanged()), deleteWord: id => Store.deleteWord(id).then(() => onWordsChanged()), refreshHome: () => renderHomeCards(), dueCount: () => dueCountForBadge(),
   // bulk add without a toast per word: [{ hanzi, extra }], optional card(card) → card (e.g. mark as known); returns how many were added
   addWords: async (list, card) => {
     await loadDict().catch(() => { }); let n = 0;
@@ -2331,7 +2331,7 @@ function practiceSeg(pick) {
 }
 document.querySelectorAll("#prSeg button").forEach(b => b.addEventListener("click", () => practiceSeg(b.dataset.s)));
 // Progress is one page (words, tones and recordings via #stat, speaking trends, voice diary), opened from Home and from 我
-MOD.register({ id: "progress-link", home: { order: 90, render: el => { el.append(h("a", { class: "card", href: "#statistik", style: "display:flex;align-items:center;gap:12px;text-decoration:none;color:inherit" }, h("b", { style: "font:700 1.3rem var(--han);color:var(--accent)" }, "统"), h("span", { style: "flex:1;min-width:0" }, h("b", null, "Progress"), h("div", { class: "note" }, "Words, tones, speaking and trends on one page")), h("span", { class: "muted" }, "›"))); } } });
+MOD.register({ id: "progress-link", home: { order: 90, label: "Progress", render: el => { el.append(h("a", { class: "card", href: "#statistik", style: "display:flex;align-items:center;gap:12px;text-decoration:none;color:inherit" }, h("b", { style: "font:700 1.3rem var(--han);color:var(--accent)" }, "统"), h("span", { style: "flex:1;min-width:0" }, h("b", null, "Progress"), h("div", { class: "note" }, "Words, tones, speaking and trends on one page")), h("span", { class: "muted" }, "›"))); } } });
 // the quick topic generator is under Practice › Read & write; #amne?q=… fills in the topic
 MOD.register({ id: "amne",
   views: [{ id: "amne", title: "Quick topic", tab: "listen", render: (el, qs) => { renderRecent(); if (Mandapp.difficulty) $("#amneLevel").replaceChildren(Mandapp.difficulty.picker("topic")); const q = new URLSearchParams(qs || "").get("q"); if (q) $("#topicText").value = q; } }],
@@ -2349,7 +2349,9 @@ MOD.register({ id: "ord", tab: { label: "Words", icon: "词", order: 40, badgeId
 function renderHomeCards() {
   const sec = MOD.section("hem"); let host = $("#homeCards"); if (!host) { host = h("div", { id: "homeCards", class: "stack" }); sec.append(host); }
   host.replaceChildren();
-  for (const m of MOD.homeCards()) { const el = h("div"); try { const r = m.home.render(el, Mandapp.app); if (r === false) continue; } catch (e) { console.warn("home", m.id, e); continue; } if (el.childNodes.length) host.append(el); }
+  const list = Mandapp.home ? Mandapp.home.cards(MOD.homeCards()) : MOD.homeCards();
+  for (const m of list) { const el = h("div"); try { const r = m.home.render(el, Mandapp.app); if (r === false) continue; } catch (e) { console.warn("home", m.id, e); continue; } if (el.childNodes.length) host.append(el); }
+  if (Mandapp.home) { const el = h("div", { class: "stack" }); Mandapp.home.homeLink(el, Mandapp.app); host.append(el); }
 }
 let lastView = null;
 function route() {
@@ -2397,6 +2399,7 @@ initStorage().then(async () => { await MOD.boot(Mandapp.app); route(); loadDict(
 <script src="modules/level.js"></script>
 <script src="modules/interests.js"></script>
 <script src="modules/placement.js"></script>
+<script src="modules/home.js"></script>
 <script src="modules/week.js"></script>
 <script src="modules/teacher.js"></script>
 <script src="modules/teacher-chat.js"></script>
