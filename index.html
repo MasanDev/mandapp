@@ -704,6 +704,7 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 8px);background:var(--
 <script src="core/modules.js"></script>
 <script src="core/config.js"></script>
 <script src="core/account.js"></script>
+<script src="core/sync.js"></script>
 <script src="core/telemetry.js"></script>
 <script src="vendor/ts-fsrs-5.4.2.umd.js"></script>
 <script src="analysis.js"></script>
@@ -872,6 +873,7 @@ function localLoad() { return LOCAL; }
 function localSave(o) {
   LOCAL = o; clearTimeout(localTimer);
   localTimer = setTimeout(() => { localWrite = localWrite.then(() => idb.set("data-v1", JSON.parse(JSON.stringify(LOCAL)))); }, 150);
+  window.dispatchEvent(new Event("mandapp-saved"));   // core/sync.js pushes a few seconds later (signed in only)
 }
 function localFlush() { clearTimeout(localTimer); localWrite = localWrite.then(() => idb.set("data-v1", JSON.parse(JSON.stringify(LOCAL)))); return localWrite; }
 window.addEventListener("pagehide", () => { localFlush(); });
@@ -933,6 +935,8 @@ async function initStorage() {
     const a = h("a", { href: URL.createObjectURL(file), download: filename }); document.body.append(a); a.click(); a.remove();
   } };
   STATE.mode = "local";
+  // signed in: core/sync.js first brings in what other devices changed (waits at most a few seconds)
+  if (Mandapp.sync) await Mandapp.sync.ready;
   let o = await idb.get("data-v1");
   if (!o) { try { o = JSON.parse(localStorage.getItem(LOCAL_KEY) || "null"); } catch { } }
   LOCAL = o || {};
@@ -943,6 +947,18 @@ async function initStorage() {
   indexWords();
   onWordsChanged();
   updateSubtitle();
+  // from now on the sync reads and writes words, profile and log through the app (what is in memory is the newest)
+  if (Mandapp.sync) Mandapp.sync.attach({
+    main: () => ({ words: STATE.words, profile: LOCAL.profile ? STATE.profile : null, logs: LOCAL.log || {} }),
+    applyMain: ch => {
+      const o = LOCAL; o.words = o.words || {}; o.log = o.log || {};
+      for (const [id, w] of Object.entries(ch.words || {})) { if (w) { STATE.words.set(id, w); o.words[id] = w; } else { STATE.words.delete(id); delete o.words[id]; } }
+      if (ch.profile) { STATE.profile = Object.assign({}, PROFILE_DEFAULT, ch.profile); o.profile = STATE.profile; }
+      for (const [d, doc] of Object.entries(ch.logs || {})) { o.log[d] = doc; STATE.logCache.set(d, doc); }
+      indexWords(); localSave(o); onWordsChanged();
+      const home = $("#v-hem"); if (home && !home.hidden && !sheetEls) renderHomeCards();
+    }
+  });
 }
 function updateSubtitle() { const s = $("#subtitle"); if (s) s.remove(); } // header subtitle (word count · provider) removed
 function showBanner(t) { const b = $("#banner"); b.textContent = t; b.hidden = false; }
@@ -2184,7 +2200,7 @@ function openSettings() {
     h("div", { class: "note" }, "Adds words you marked with Shadow or ★ (otherwise the latest 30) plus their example sentences to the Shadow library."),
     h("h2", null, "About"),
     h("a", { class: "btn", href: "#licenses", style: "text-decoration:none;text-align:center", onclick: () => closeSheet() }, "Sources and licences"),
-    h("div", { class: "note" }, t("Storage: only this browser on this device. Export a backup now and then.") + " " + t("Read-aloud:") + " " + (Mandapp.voice && Mandapp.voice.on() ? Mandapp.voice.label() : zhVoice ? zhVoice.name : t("no Chinese voice found on the device")) + ".")
+    h("div", { class: "note" }, t(Mandapp.sync && Mandapp.sync.enabled ? "Storage: this device and your account (words, reviews, progress and settings follow you to new devices)." : "Storage: only this browser on this device. Export a backup now and then.") + " " + t("Read-aloud:") + " " + (Mandapp.voice && Mandapp.voice.on() ? Mandapp.voice.label() : zhVoice ? zhVoice.name : t("no Chinese voice found on the device")) + ".")
   );
   openSheet(box);
 }

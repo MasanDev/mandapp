@@ -230,7 +230,7 @@ I18N.add("zh", {
   "Claude level for example sentences": "例句使用的 Claude 级别", "Theme": "主题颜色", "Backup": "备份", "Export everything (JSON)": "导出全部（JSON）", "Import": "导入",
   "Import accepts a Mandapp backup (JSON), pronunciation stats, or a text file with one word per line (Pleco/Anki: characters, tab, pinyin, tab, meaning).": "可导入 Mandapp 备份（JSON）、发音统计，或每行一个词的文本文件（Pleco/Anki：汉字、制表符、拼音、制表符、意思）。",
   "Send words to Shadow": "把词发送到跟读", "Adds words you marked with Shadow or ★ (otherwise the latest 30) plus their example sentences to the Shadow library.": "把你标记为“跟读”或 ★ 的词（否则是最近的 30 个）及其例句加入跟读素材库。",
-  "Storage: only this browser on this device. Export a backup now and then.": "存储：只在这台设备的这个浏览器里。请不时导出备份。", "Read-aloud:": "朗读：",
+  "Storage: only this browser on this device. Export a backup now and then.": "存储：只在这台设备的这个浏览器里。请不时导出备份。", "Storage: this device and your account (words, reviews, progress and settings follow you to new devices).": "存储：这台设备和你的账户（词汇、复习、进度和设置会同步到新设备）。", "Read-aloud:": "朗读：",
   "no Chinese voice found on the device": "设备上没有找到中文语音", "Backup saved": "备份已保存", "Copy the text and save it as a file:": "复制文字并保存为文件：",
   "Imported {n} word": "已导入 {n} 个词", "Imported {n} words": "已导入 {n} 个词", "The import failed": "导入失败",
   "Level:": "水平：", "Placement test:": "分级测试：", "Interests:": "兴趣：", "Goals:": "目标：", "Focus:": "重点：",
