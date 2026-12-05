@@ -36,7 +36,7 @@ jobs:
         run: supabase link --project-ref "$REF"
       - name: Database migrations
         if: steps.chk.outputs.ok == '1'
-        run: supabase db push
+        run: supabase db push --remote --password "$SUPABASE_DB_PASSWORD" --yes
       - name: Edge Functions
         if: steps.chk.outputs.ok == '1'
-        run: supabase functions deploy --project-ref "$REF"
+        run: supabase functions deploy --remote="$REF" --use-api --yes
