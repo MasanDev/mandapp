@@ -1108,7 +1108,7 @@ function sampleMsg(e) {
 function profileSummary() {
   const p = STATE.profile; const parts = ["Level: " + (p.level || "HSK 4–5")];
   if (p.placement && p.placement.summary) parts.push("Placement test: " + p.placement.summary);
-  if (p.interests) parts.push("Interests: " + p.interests);
+  { const it = window.Mandapp && Mandapp.interests ? Mandapp.interests.summary() : p.interests; if (it) parts.push("Interests: " + it); }
   if (p.goals) parts.push("Goals: " + p.goals + (p.goalDate ? " (by " + p.goalDate + ")" : ""));
   if (p.focus && p.focus.length) parts.push("Focus: " + p.focus.join(", "));
   const hard = [...STATE.words.values()].filter(w => (w.card?.lapses || 0) >= 2).sort((a, b) => b.card.lapses - a.card.lapses).slice(0, 8).map(w => w.hanzi);
@@ -2088,7 +2088,8 @@ function distBlock(rows, total, pct) {
 function openSettings() {
   const p = STATE.profile;
   const level = h("input", { type: "text", id: "sLevel", value: p.level || "" });
-  const interests = h("input", { type: "text", id: "sInt", value: p.interests || "", placeholder: "e.g. food, economics, travel" });
+  const intBox = Mandapp.interests ? Mandapp.interests.settings() : null;
+  const interests = intBox ? intBox.querySelector("#sInt") : h("input", { type: "text", id: "sInt", value: p.interests || "", placeholder: "e.g. food, economics, travel" });
   const goals = h("input", { type: "text", id: "sGoals", value: p.goals || "", placeholder: "e.g. pass HSK 5 in June" });
   const npd = h("input", { type: "number", id: "sNew", value: p.newPerDay || 15, min: 0, max: 100 });
   const tier = h("select", { id: "sTier" }, h("option", { value: "quick" }, "Fast and cheap (Haiku / Qwen Flash)"), h("option", { value: "default" }, "Better, slower (Sonnet / Qwen Plus)"));
@@ -2118,7 +2119,7 @@ function openSettings() {
     Mandapp.feedback ? Mandapp.feedback.settings(Mandapp.app) : null,
     h("label", { class: "lbl", for: "sLevel" }, "Level"), level,
     h("a", { class: "btn", href: "#placement?new=1", style: "text-decoration:none;text-align:center", onclick: () => closeSheet() }, p.placement ? "Redo the placement test" : "Take the placement test"),
-    h("label", { class: "lbl", for: "sInt" }, "Interests (used in example sentences)"), interests,
+    intBox || [h("label", { class: "lbl", for: "sInt" }, "Interests (used in example sentences)"), interests],
     h("label", { class: "lbl", for: "sGoals" }, "Goal"), goals,
     h("label", { class: "lbl", for: "sNew" }, "New words per day"), npd,
     reviewUiSettings(),
@@ -2337,6 +2338,7 @@ initStorage().then(async () => { await MOD.boot(Mandapp.app); route(); loadDict(
 <script src="modules/voice.js"></script>
 <script src="modules/style.js"></script>
 <script src="modules/level.js"></script>
+<script src="modules/interests.js"></script>
 <script src="modules/placement.js"></script>
 <script src="modules/week.js"></script>
 <script src="modules/teacher.js"></script>

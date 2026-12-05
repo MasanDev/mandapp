@@ -5,7 +5,10 @@
   "use strict";
   const t = (s, v) => window.t(s, v);
   // one character per suggested situation, drawn in the circle (same order as IDEAS in scenes.js)
-  const IDEA_GLYPH = { "Order food in a restaurant": "饭", "Take a taxi": "车", "Play a game of mahjong": "麻", "Shop at a market and bargain": "市", "Check in at a hotel": "店", "Introduce yourself at a dinner": "宴", "See a doctor": "医", "Buy a train ticket": "票", "Sing at KTV": "歌", "Ask for directions": "路" };
+  const IDEA_GLYPH = { "Order food in a restaurant": "饭", "Take a taxi": "车", "Play a game of mahjong": "麻", "Shop at a market and bargain": "市", "Check in at a hotel": "店", "Introduce yourself at a dinner": "宴", "See a doctor": "医", "Buy a train ticket": "票", "Sing at KTV": "歌", "Ask for directions": "路",
+    "Watch a football match with fans": "球", "Talk about a game with colleagues": "赛", "Meet a new client": "客", "Negotiate a price with a supplier": "价", "Fix your phone at a repair shop": "修",
+    "Set up WeChat Pay": "付", "Go to a concert": "乐", "Buy tickets at the cinema": "影", "Find a book in a bookshop": "书", "Rent an apartment": "租", "Join a gym": "健", "Go hiking with friends": "山",
+    "Take your pet to the vet": "宠", "Visit a tea house": "茶", "Celebrate Spring Festival with a family": "春", "Open a bank account": "银", "Ask a classmate for help with homework": "学", "Chat at a party": "聊" };
   const SUGGEST = 3, GAP = 112, TOP = 56;
   const XS = [28, 72, 50, 24, 70, 46];   // horizontal position (%) of each stop, so the road winds
 
