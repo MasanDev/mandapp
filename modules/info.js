@@ -230,13 +230,13 @@ body.infoopen{overflow:hidden}
   add("library", {
     en: {
       title: "Shadow library",
-      what: "All the sentences and phrases you can shadow: the sentence bank, phrases from scenes, words from your word bank with their example sentences, and texts you imported or generated.",
+      what: "All the sentences and phrases you can shadow: new sentences picked for your level, phrases from scenes, words from your word bank with their example sentences, and texts you imported or generated.",
       how: ["Get words from your word bank, or import a file or pasted list.", "Tap Practice on any line to open it in the shadow player.", "Delete what you no longer need so the list stays useful."],
       why: "Shadowing works best on language you actually want to use. Practising whole phrases, not just single words, gives you ready-made chunks you can say fluently in real conversations."
     },
     zh: {
       title: "跟读素材库",
-      what: "所有可以跟读的句子和短语：句子库、场景里的短语、词库中的词和例句，以及你导入或生成的文本。",
+      what: "所有可以跟读的句子和短语：按你水平挑选的新句子、场景里的短语、词库中的词和例句，以及你导入或生成的文本。",
       how: ["从词库获取，或者导入文件、粘贴列表。", "点任意一行的“练习”，在跟读播放器里打开。", "删掉不再需要的，让列表保持有用。"],
       why: "跟读你真正想用的语言效果最好。练整句短语而不只是单词，能给你现成的语块，在真实对话里说得流利。"
     },

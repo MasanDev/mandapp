@@ -138,7 +138,7 @@ function renderItemSel() {
 // library stay there as the learner's own items but no longer count as the sentence bank.
 // To add native audio later: a pack with native: true and recordings in dir (see audio/README.md).
 const SENT_PACKS = [
-  { name: "bank", native: false, file: "bank/sentences.json", dir: "", credit: () => "Mandapp sentence bank",
+  { name: "bank", native: false, file: "bank/sentences.json", dir: "", credit: () => "",
     extra: x => ({ hsk: x.hsk, bankId: x.id, topics: x.t || [], patterns: x.p || [], focus: x.focus || null, register: x.r || null }) }
 ];
 const SENT_SRC = new Set(SENT_PACKS.map(P => P.name));
@@ -812,7 +812,7 @@ $("#nextItem").onclick = () => { const P = practiceItems(); const i = P.indexOf(
 async function renderLib() {
   const list = $("#libList"); list.replaceChildren(); $("#libCount").textContent = T.n("{n} phrase", "{n} phrases", ITEMS.length);
   const own = ITEMS.filter(i => !i.audioPath && i.gen !== "listen"); const shown = own.slice().reverse().slice(0, 200);
-  if (ITEMS.length > own.length) list.append(h("div", { class: "note" }, T("{n} sentences from the sentence bank are not shown here. Find them in the player.", { n: ITEMS.length - own.length })));
+  if (ITEMS.length > own.length) list.append(h("div", { class: "note" }, T("Only your own phrases and texts are listed here. New sentences come in the player and in Explore.")));
   shown.forEach(it => {
     const del = h("button", { class: "chip" }, "Delete");
     del.onclick = async () => { if (!del.dataset.arm) { del.dataset.arm = 1; del.textContent = T("Sure?"); return; } await DB.del("items", it.id); await loadItems(); if (CUR && CUR.id === it.id) CUR = ITEMS[0] || null; renderItemSel(); renderLib(); };
@@ -1196,7 +1196,7 @@ async function startFocus(key) {
   await READY; const lv = window.Mandapp && Mandapp.level; const fits = lv ? zh => { try { return lv.fits(zh); } catch { return true; } } : null;
   let hits = PF.findSentences(sentencePool(), key, fits);
   if (hits.length < 4 && PF.broader(key)) { const seen = new Set(hits.map(x => x.item.id)); hits = hits.concat(PF.findSentences(sentencePool(), PF.broader(key), fits).filter(x => !seen.has(x.item.id))); }
-  hits = hits.slice(0, 8); if (!hits.length) { toast(T("No sentences contain this yet")); return; }
+  hits = hits.slice(0, 8); if (!hits.length) { toast(T("No sentence with this word yet. Try another word.")); return; }
   FOCUS_MAP = {}; for (const x of hits) FOCUS_MAP[x.item.id] = x.ks;
   startList(hits.map(x => x.item.id), PF.label(key), null, key);
 }
@@ -1358,12 +1358,12 @@ function renderMine() {
 function renderFree() {
   const box = $("#freeSearch"); if (!box) return;
   const nat = nativeOn();
-  const q = h("input", { type: "search", placeholder: T(nat ? "Search the native recordings, e.g. 银行" : "Search the sentence bank, e.g. 银行"), "aria-label": T(nat ? "Search the native recordings" : "Search the sentence bank"), style: "flex:1;min-width:0" });
+  const q = h("input", { type: "search", placeholder: T(nat ? "Search the native recordings, e.g. 银行" : "Containing a word, e.g. 银行"), "aria-label": T(nat ? "Search the native recordings" : "New sentence containing a word"), style: "flex:1;min-width:0" });
   const hits = h("div", { class: "stack", style: "gap:4px" });
-  const run = () => { const v = q.value.trim(); hits.replaceChildren(); if (!v) return; const r = bankItems().filter(i => i.zh.includes(v)).slice(0, 20); if (!r.length) { hits.append(h("div", { class: "note" }, T("No sentences contain this yet"))); return; } r.forEach(it => hits.append(h("button", { type: "button", class: "hrowbtn", style: "text-align:left", onclick: () => freeItem(it) }, h("span", { class: "zh" }, it.zh), it.sv ? h("small", null, " · " + it.sv) : null))); };
+  const run = () => { const v = q.value.trim(); hits.replaceChildren(); if (!v) return; const r = bankItems().filter(i => i.zh.includes(v)).slice(0, 20); if (!r.length) { hits.append(h("div", { class: "note" }, T("No sentence with this word yet. Try another word."))); return; } r.forEach(it => hits.append(h("button", { type: "button", class: "hrowbtn", style: "text-align:left", onclick: () => freeItem(it) }, h("span", { class: "zh" }, it.zh), it.sv ? h("small", null, " · " + it.sv) : null))); };
   q.oninput = () => { clearTimeout(q._t); q._t = setTimeout(run, 200); };
   const rnd = h("button", { class: "btn", type: "button", onclick: () => { const lv = window.Mandapp && Mandapp.level; const all = sentencePool(); const fit = lv ? all.filter(i => lv.fits(i.zh)) : []; const P = fit.length ? fit : all; freeItem(P[Math.floor(Math.random() * P.length)]); } }, nat ? "Random native" : "Random sentence");
-  box.replaceChildren(h("span", { class: "lbl" }, T(nat ? "Native recordings ({n})" : "Sentence bank ({n})", { n: sentencePool().length })), h("div", { class: "row" }, q, rnd), hits,
+  box.replaceChildren(h("span", { class: "lbl" }, nat ? T("Native recordings ({n})", { n: sentencePool().length }) : T("New sentence")), nat ? h("div", { class: "row" }, q, rnd) : h("div", { class: "stack", style: "gap:8px" }, q, rnd), hits,
     nat ? null : h("div", { class: "note" }, T("Read by the Azure or Qwen voice, or the device voice without a key.")));
 }
 function renderTopicLists(lists) {
@@ -1572,8 +1572,8 @@ function lsIntro() {
     h("div", { class: "note" }, "You hear a sentence without seeing the text. Listen as many times as you like, choose how much you caught, then see characters, pinyin and translation. Sentences you miss come back on the same review schedule as the word cards."),
     h("div", { class: "segctl two", role: "group", "aria-label": T("Sentences") },
       h("button", { type: "button", class: "chip" + (LS.src === "gen" ? " on" : ""), onclick: () => setSrc("gen") }, "Written for your level"),
-      h("button", { type: "button", class: "chip" + (LS.src === "native" ? " on" : ""), onclick: () => setSrc("native") }, nativeOn() ? "Native recordings" : "Sentence bank")),
-    LS.src === "gen" && !hasClaude() ? h("div", { class: "banner" }, nativeOn() ? "Sentences for your level need an Anthropic API key (Settings, 我). Until then native recordings are used." : "Sentences for your level need an Anthropic API key (Settings, 我). Until then sentences from the sentence bank are used.") : null,
+      h("button", { type: "button", class: "chip" + (LS.src === "native" ? " on" : ""), onclick: () => setSrc("native") }, nativeOn() ? "Native recordings" : "Matched to your words")),
+    LS.src === "gen" && !hasClaude() ? h("div", { class: "banner" }, nativeOn() ? "Sentences for your level need an Anthropic API key (Settings, 我). Until then native recordings are used." : "Sentences written for your level need an Anthropic API key (Settings, 我). Until then you get sentences matched to the words you know.") : null,
     window.Mandapp && Mandapp.difficulty ? Mandapp.difficulty.picker("listen", () => lsIntro()) : null,
     lsCov() ? h("div", { class: "note" }, T("Every sentence has more than 90 % words you know; all together about {p} % (Easy 98, Medium 95, Hard 90).", { p: Math.round(lsCov().listenTarget() * 100) })) : null,
     gen ? h("div", { class: "note" }, V && V.on() ? T("Claude writes new sentences from words you know and are learning; Azure voices read them (several voices).") : T("Claude writes new sentences from words you know and are learning. Add an Azure key under 我 for natural voices; until then the device voice reads them.")) : null,
@@ -1584,7 +1584,7 @@ function lsIntro() {
     LS.mode === "dict" ? h("div", { class: "note" }, "Type the sentence in characters or in pinyin with tone numbers (ni3 hao3). The app compares it syllable by syllable and shows tone errors, same-sound characters and missed words.") : null,
     h("div", { class: "lbl" }, "Sentence length"),
     h("div", { class: "lslen", role: "group", "aria-label": "Sentence length" }, Object.entries(LS_LEN).map(([k, v]) => h("button", { type: "button", class: "chip" + (LS.len === k ? " on" : ""), onclick: () => { LS.len = k; try { localStorage.setItem("ls-len", k); } catch { } lsIntro(); } }, gen ? (k === "mid" ? T("8–12 characters") : k === "long" ? T("14–28 characters") : T(v[2])) : v[2]))),
-    h("div", { class: "note" }, (gen ? "" : (nativeOn() ? T("{n} sentences with native audio fit the length and voice filter", { n: lsPool().length }) : T("{n} sentences in the sentence bank fit the length and your words", { n: lsPool().filter(lsOk).length })) + " · ") + (heard ? T("{n} heard so far", { n: heard }) : "") + (due ? " · " + T("{n} to review today", { n: due }) : "")),
+    h("div", { class: "note" }, [gen ? "" : (nativeOn() ? T("{n} sentences with native audio fit the length and voice filter", { n: lsPool().length }) : T("Every sentence is picked to fit the length and the words you know")), heard ? T("{n} heard so far", { n: heard }) : "", due ? T("{n} to review today", { n: due }) : ""].filter(Boolean).join(" · ")),
     h("button", { class: "btn primary block", type: "button", id: "lsStartBtn", onclick: lsStart }, T("Start ({n} sentences)", { n: LS_SIZE })),
     h("div", { class: "note", id: "lsStartNote" }),
     hasClaude() ? null : h("div", { class: "note" }, "Without an API key, word glosses from the dictionary are shown but no translation of the whole sentence.")));
@@ -1597,7 +1597,7 @@ async function lsStart() {
     try { ids = await lsBuildGen(); } catch (e) { LS.busy = false; if (b) b.disabled = false; if (note) note.textContent = e && e.code === "coverage" ? e.message : typeof sampleMsg === "function" ? sampleMsg(e) : T("Something went wrong"); return; }
     LS.busy = false; if (curView() !== "lyssna") return;
   } else ids = await lsBuild();
-  if (!ids.length) { toast(lsCov() ? T("No sentence in the sentence bank has more than 90 % words you know yet. Add words in Words, or use sentences written for your level.") : T("No sentences fit the voice filter and length")); return; }
+  if (!ids.length) { toast(lsCov() ? T("No sentence with more than 90 % words you know fits yet. Add words in Words, or use sentences written for your level.") : T("No sentences fit the voice filter and length")); return; }
   Object.assign(LS, { ids, i: 0, grades: {}, dict: {}, started: true, trErr: null });
   lsTranslate(ids); lsShowItem();
 }
@@ -1737,7 +1737,7 @@ let READY_RES; const READY = new Promise(r => READY_RES = r);
   let last = null; try { last = localStorage.getItem("studio-cur"); } catch { }
   const lastIt = last && ITEMS.find(i => i.id === last && (i.audio || i.audioPath));
   await selectItem(lastIt ? lastIt.id : (practiceItems()[0] || ITEMS[0] || {}).id);
-  seedSentences().then(n => { READY_RES(); if (curView() === "skugga") renderStart(); if (n) { toast(nativeOn() ? T("{n} sentences with native audio added", { n }) : T("{n} sentences added to the sentence bank", { n })); if (!CUR || !(CUR.audio || CUR.audioPath)) { const P = practiceItems(); if (P[0]) selectItem(P[0].id); } else renderItemSel(); } });
+  seedSentences().then(n => { READY_RES(); if (curView() === "skugga") renderStart(); if (n) { if (nativeOn()) toast(T("{n} sentences with native audio added", { n })); if (!CUR || !(CUR.audio || CUR.audioPath)) { const P = practiceItems(); if (P[0]) selectItem(P[0].id); } else renderItemSel(); } });
   try { const t = localStorage.getItem("mandapp-to-studio"); if (t) { localStorage.removeItem("mandapp-to-studio"); importText(t); } } catch { }
   HIST = (await DB.get("kv", "shhist")) || {};
   FOC = (await DB.get("kv", "pfocus")) || { obs: {}, marks: [], done: {} };
