@@ -292,6 +292,33 @@ def retag(args):
     print(f"retagged {len(cands)} candidates, pinyin changed in {changed}; run `run` again to re-check")
 
 
+def repinyin(args):
+    """After a pinyin rule change: recompute pinyin of every accepted sentence in every run; the sentences whose pinyin
+    changed are checked again (directly, not as a batch: usually a few dozen) and dropped if the check now fails."""
+    cl = client()
+    for run in sorted(os.listdir(RUNS)):
+        acc = C.load_jsonl(rp(run, "accepted.jsonl"))
+        changed = []
+        for c in acc:
+            py = C.pinyin_numbers(c["zh"])
+            if py != c["pinyin"]:
+                c["pinyin_old"], c["pinyin"] = c["pinyin"], py
+                changed.append(c)
+        drop = set()
+        for req in check_requests(run + "-re", changed):
+            i0 = int(req["custom_id"].rsplit("c", 1)[1]) * CHECK_PER_REQ
+            m = cl.messages.create(**req["params"])
+            text = next((x.text for x in m.content if x.type == "text"), "")
+            for v in json.loads(text)["items"]:
+                c = changed[i0 + v["i"]]
+                if not (v["ok"] or v["problems"] == ["translation"]) or v["natural"] < 4:
+                    drop.add(c["id"])
+                    print("  drop", c["zh"], c["pinyin"], "|", v["note"])
+        keep = [c for c in acc if c["id"] not in drop]
+        C.write_jsonl(rp(run, "accepted.jsonl"), keep)
+        print(f"{run}: pinyin changed in {len(changed)}, dropped {len(drop)}")
+
+
 def candidates(run):
     P = {r["id"]: r for r in jload(rp(run, "plan.json"))["requests"]}
     rows = C.load_jsonl(rp(run, "gen-results.jsonl"))
@@ -470,6 +497,7 @@ def main():
     a = sub.add_parser("run"); a.add_argument("--run", required=True); a.add_argument("--poll", type=int, default=30)
     a = sub.add_parser("cost"); a.add_argument("--run", required=True)
     a = sub.add_parser("retag"); a.add_argument("--run", required=True)
+    sub.add_parser("repinyin")
     a = sub.add_parser("export"); a.add_argument("--fresh", action="store_true", help="drop sentences not in any local run")
     sub.add_parser("upload")
     a = sub.add_parser("dry"); a.add_argument("--run", required=True)
@@ -478,7 +506,7 @@ def main():
         g = gen_requests(args.run)
         print(json.dumps(g[0], ensure_ascii=False, indent=1)[:3000]); print(len(g), "requests")
         return
-    {"plan": plan, "run": run, "cost": cost, "export": export, "upload": upload, "retag": retag}[args.cmd](args)
+    {"plan": plan, "run": run, "cost": cost, "export": export, "upload": upload, "retag": retag, "repinyin": repinyin}[args.cmd](args)
 
 
 if __name__ == "__main__":

@@ -165,7 +165,7 @@ def pinyin_numbers(zh):
     for k, w in enumerate(toks):
         if not HAN.search(w):
             continue
-        prev = next((x for x in reversed(toks[:k]) if HAN.search(x)), "") if k else ""
+        prev = toks[k - 1].strip() if k else ""
         nxt = toks[k + 1] if k + 1 < len(toks) else ""
         readings = {p.lower().replace("u:", "ü") for p, _ in d.get(w, []) if p[:1].islower()}
         if len(w) > 1 and len(readings) == 1 and len(next(iter(readings)).split()) == len(w):
@@ -180,6 +180,19 @@ def pinyin_numbers(zh):
             syl = [syl[0][:-1] + "5"]
         elif len(w) == 2 and w[0] == w[1] and w[0] in AA_VERBS:
             syl = [single_reading(w[0], prev, nxt, syl[0]), syl[0][:-1] + "5"]
+        if len(w) > 1 and w.endswith("得") and syl[-1] in ("de2", "dei3") and w not in ("觉得", "记得", "值得", "懂得", "获得", "取得", "难得", "免得", "舍得", "晓得", "显得", "使得", "不得", "只得", "省得", "认得"):
+            syl[-1] = "de5"
+        for end, t in (("那儿", "na4"), ("这儿", "zhe4"), ("哪儿", "na3")):
+            if w.endswith(end) and len(syl) == len(w):
+                syl[-2:] = [t, "r5"]
+        if len(w) == 2 and w[0] == "得" and w[1] in "直很太真非不好快慢手要满" and syl[0] == "de2" and prev and HAN.match(prev[-1]) and prev not in SUBJ:
+            syl[0] = "de5"   # the segmenter sometimes glues 得 to the next word (冻|得直|发抖)
+        if len(w) > 1 and w.endswith("了") and syl[-1] == "liao3" and (w[-2] not in "得不" or len(w) > 2) and w not in ("了了", "知了", "不得了", "了不得", "受不了", "免不了", "少不了", "大不了", "忘不了", "来不了", "去不了", "走不了"):
+            syl[-1] = "le5"   # 到了, 好了: the particle
+        if w == "得了":   # 得了感冒 de2 le5; 算了吧/得了 at the end de2 liao3
+            syl = ["de2", "le5" if HAN.match(nxt[:1] or "x") else "liao3"]
+        if w == "还是":
+            syl = ["hai2", "shi4"]
         for c, x in zip(w, syl):
             if c == "一":
                 x = "yi1"
@@ -190,13 +203,19 @@ def pinyin_numbers(zh):
 
 
 AA_VERBS = set("看听说想试谈聊走问找等学写读讲教尝玩坐逛转查算猜练聊商量摸闻洗擦扫修跑跳动笑")
-SUBJ = {"我", "你", "他", "她", "它", "我们", "你们", "他们", "她们", "咱们", "大家", "谁", "就", "也", "还", "都", "总", "又", "可", "真", "非", "必须", "还是", "可能", "恐怕", "肯定"}
+SUBJ = {"我", "你", "他", "她", "它", "我们", "你们", "他们", "她们", "咱们", "大家", "谁", "就", "也", "还", "都", "总", "又", "可", "真", "非", "必须", "还是", "可能", "恐怕", "肯定", "大概", "一定", "只好", "总是", "今天", "明天", "今晚", "晚上", "现在", "马上", "先", "又", "也许", "看来"}
 
 
 def single_reading(c, prev, nxt, guess):
     """Context rules for one-character words that pypinyin gets wrong in the trial run (2026-12-05)."""
-    if c == "得":   # 我得走了 dei3 'must'; 跑得快 / 长得高 de5
-        return "dei3" if prev in SUBJ else "de5"
+    if c == "得":   # 我得走了 / ，得先… dei3 'must'; 跑得快 / 长得高 de5
+        return "dei3" if prev in SUBJ or prev in ("", "觉得", "所以", "那", "那么", "就是") or prev[-1:] in "，。！？；：" else "de5"
+    if c == "了":   # 得了 / 不了 / 受不了 liao3, otherwise the particle le5
+        return "liao3" if prev in ("得", "不", "受不", "免不", "少不", "忘不") else "le5"
+    if c == "中":   # 中了病毒 / 中奖 zhong4
+        return "zhong4" if nxt[:1] in ("了", "奖", "毒", "过") else guess
+    if c == "假":   # 放假 / 请假 jia4
+        return "jia4" if prev[-1:] in ("放", "请", "休", "天") or nxt[:1] in ("期", "日") else guess
     if c == "长":   # 长得 / 长大 / 长高 zhang3, otherwise 'long' chang2 (太长了, 很长)
         if nxt[:1] == "了" and prev in ("头发", "指甲", "胡子", "个子", "孩子", "草", "树"):
             return "zhang3"   # 头发长了 'the hair has grown'
