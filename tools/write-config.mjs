@@ -7,6 +7,7 @@
 //   SUPABASE_ANON_KEY      the project's anon / publishable key (public by design)
 //   POSTHOG_KEY            optional: phc_… (PostHog EU project key, public by design)
 //   POSTHOG_HOST           optional: default https://eu.i.posthog.com
+//   SITE_URL               optional: the public address, default https://mandapp.pages.dev (canonical, sitemap, share image)
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 
 const SKIP = new Set([".git", ".github", ".gitignore", "supabase", "tools", "docs", "functions", "dist", "node_modules", "artifact", "plan.html", "models"]);
@@ -44,12 +45,30 @@ if (existsSync("dist/landing.html")) {
   edit("dist/sw.js", s => s.replace('"index.html"', '"app"'));                            // cache the app for offline use
   edit("dist/skugga.html", s => s.replace(/index\.html/g, "app"));                        // old Shadow address
 }
+// Search engines: production gets robots.txt + sitemap.xml with SITE_URL in the landing page's canonical/share tags;
+// preview builds (PRs) and the app page are kept out of search results.
+const SITE = (env.SITE_URL || "https://mandapp.pages.dev").replace(/\/+$/, "");
+// by branch, not MANDAPP_ENV: production may still point at the test backend
+const prod = env.CF_PAGES_BRANCH ? env.CF_PAGES_BRANCH === "main" : cfg.env === "prod";
+if (existsSync("dist/app.html")) writeFileSync("dist/index.html", readFileSync("dist/index.html", "utf8").replaceAll("https://mandapp.pages.dev", SITE));
+writeFileSync("dist/robots.txt", prod ? `User-agent: *\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n` : "User-agent: *\nDisallow: /\n");
+const today = new Date().toISOString().slice(0, 10);
+writeFileSync("dist/sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>${SITE}/</loc><lastmod>${today}</lastmod></url>
+  <url><loc>${SITE}/privacy</loc><lastmod>${today}</lastmod></url>
+</urlset>
+`);
 // the region check (functions/_middleware.js) only runs for the start page and the app page
 writeFileSync("dist/_routes.json", JSON.stringify({ version: 1, include: ["/", "/index.html", "/app", "/app.html"], exclude: [] }));
 writeFileSync("dist/_headers", `/*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: microphone=(self), camera=(self), geolocation=()
-  X-Frame-Options: DENY
+  X-Frame-Options: DENY${prod ? "" : "\n  X-Robots-Tag: noindex"}
+/app
+  X-Robots-Tag: noindex
+/app.html
+  X-Robots-Tag: noindex
 `);
 console.log("write-config:", cfg.env, cfg.supabaseUrl || "(no backend)", cfg.posthogKey ? "posthog on" : "posthog off");

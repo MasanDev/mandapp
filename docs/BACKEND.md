@@ -135,3 +135,10 @@ migration `20261205150000_privacy_retention.sql`). The controller name and conta
 `supabase start` (Docker) runs the database, auth (e-mails in Inbucket at http://localhost:54324) and functions
 (`supabase functions serve --env-file supabase/.env.local`, never committed). Serve the app with any static server on
 port 8080 and put the local URL and anon key in `core/config.js` (do not commit that change).
+
+## Search engines (landing page SEO)
+
+- Production builds (branch `main`) write `robots.txt` and `sitemap.xml`; preview builds get `Disallow: /` and an `X-Robots-Tag: noindex` header, and `/app` is always noindex (tools/write-config.mjs).
+- When the final domain exists: set `SITE_URL` (e.g. `https://shuoba.app`) under Cloudflare → mandapp → Settings → Variables → Production. The build swaps it into the landing page's canonical, share-image and structured-data URLs and the sitemap.
+- When the final name exists: find-and-replace "Mandapp" in landing.html (title, description, structured data, text) and make a new share image `landing/og.jpg` (1200×630, a screenshot of the top of the page).
+- After launch: add the site in Google Search Console and Bing Webmaster Tools and submit `/sitemap.xml`.
