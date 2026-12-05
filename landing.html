@@ -203,8 +203,6 @@ section{padding:48px 0;border-top:1.5px dashed #D2C49C}
 .graded .no li::before{content:"✗";position:absolute;left:4px;color:var(--ink2);font:700 1.15rem/32px var(--serif)}
 .graded h3{font:400 1.5rem/32px var(--brush);color:var(--red);margin:0}
 
-/* "soon" tag (Discord) */
-.soon{font:700 .7rem var(--type);letter-spacing:.08em;color:var(--red);border:1.5px solid var(--red);padding:1px 6px;vertical-align:middle;margin-left:8px;transform:rotate(-4deg);display:inline-block}
 
 .center{text-align:center}
 .final .tzrow{justify-content:center;margin:18px 0 8px}
@@ -382,15 +380,6 @@ footer a{color:var(--ink2)}
   </div>
 </section>
 
-<section id="community">
-  <div class="wrap center">
-    <div class="lh" lang="zh-Hans">同学们</div><div class="lh2"></div>
-    <h2 class="lh-sub">Learn together</h2>
-    <p style="max-width:34em;margin:0 auto 1em;color:var(--ink2)">A place for learners to share progress, ask questions and tell me what to build next is coming. Until then, the feedback button inside the app reaches me directly, and I read everything.</p>
-    <div class="cta" style="justify-content:center"><a class="btn ghost" id="discord" href="#community" aria-disabled="true">Discord <span class="soon">soon</span></a><a class="btn" data-app href="app">Open the app</a></div>
-  </div>
-</section>
-
 <section id="faq">
   <div class="wrap">
     <div class="lh" lang="zh-Hans">问答</div><div class="lh2"></div>
@@ -430,10 +419,6 @@ footer a{color:var(--ink2)}
   // where the app lives (app on the published site, index.html in the personal copy)
   var APP = window.MANDAPP_APP_URL || "app";
   document.querySelectorAll("a[data-app]").forEach(function (a) { a.setAttribute("href", APP); });
-  // set when the community exists; until then the button stays a "soon" placeholder
-  var DISCORD_URL = "";
-  var d = document.getElementById("discord");
-  if (DISCORD_URL) { d.href = DISCORD_URL; d.removeAttribute("aria-disabled"); d.querySelector(".soon").remove(); }
   var top = document.getElementById("top");
   var onScroll = function () { top.classList.toggle("scrolled", window.scrollY > 8); };
   window.addEventListener("scroll", onScroll, { passive: true }); onScroll();
