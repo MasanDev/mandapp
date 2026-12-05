@@ -1734,7 +1734,7 @@ function lineRow(kind, x, i) {
 function shadowLine(x, kind) {
   const V = Mandapp.voice; const o = { zh: x.zh, sv: x.sv };
   if (!V) return o;
-  if (kind === "dialogue") { const others = V.cast(AM.people); const c = x.who === "A" ? V.choose({ role: "learner", others, style: x.style }) : V.choose({ person: others.find(p => p.id === x.who) || others[0] || { gender: "" }, style: x.style }); o.voice = c.voice; o.style = c.style; }
+  if (kind === "dialogue") { const others = V.cast(AM.people); const c = x.who === "A" ? V.choose({ role: "learner", others, style: x.style }) : V.choose({ person: others.find(p => p.id === x.who) || others[0] || { gender: "" }, style: x.style }); o.voice = c.voice; o.style = c.style; o.lang = c.lang; o.ins = c.ins; }
   else { const c = V.choose({ role: "learner" }); o.voice = c.voice; o.style = c.style; }
   return o;
 }

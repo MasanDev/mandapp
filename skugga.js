@@ -183,7 +183,7 @@ async function ensureAudio(it) {
 async function ttsAudio(it) {
   const V = window.Mandapp && Mandapp.voice; if (!V || !V.on()) return;
   try {
-    const o = it.ttsVoice ? { voice: it.ttsVoice, style: it.ttsStyle || "" } : (it.ttsRole ? { role: it.ttsRole } : { voice: V.narrator() });
+    const o = it.ttsVoice ? { voice: it.ttsVoice, style: it.ttsStyle || "", lang: it.ttsLang || undefined, ins: it.ttsIns || "" } : (it.ttsRole ? { role: it.ttsRole } : { voice: V.narrator() });
     it.audio = await V.blob(it.zh, o); it.tts = true; it.audioSrc = V.label ? V.label().toLowerCase() : "azure"; it.ttsVoice = V.choose(o, it.zh).voice; await DB.put("items", it);
   } catch (e) { console.warn("azure", e); if (!ttsAudio.warned) { ttsAudio.warned = 1; toast(V.msg(e)); } }
 }
@@ -1402,7 +1402,7 @@ async function makeTextItems(lines, o) {
     if (!it) it = { id: uid(), zh, audio: null, added: t0 + k };
     const py = String(x.pinyin || "").trim();
     Object.assign(it, { pinyin: pinyinFits(zh, py) ? py : (it.pinyin && pinyinFits(zh, it.pinyin) ? it.pinyin : pinyinOf(zh)), sv: x.sv || it.sv || "", tts: true, source: o.source || "own", set, setTitle: o.title || "", gen: o.gen || it.gen || "" });
-    if (x.voice && x.voice !== it.ttsVoice) { it.ttsVoice = x.voice; it.ttsStyle = x.style || ""; it.audio = null; }
+    if (x.voice && (x.voice !== it.ttsVoice || (x.lang || "") !== (it.ttsLang || "") || (x.ins || "") !== (it.ttsIns || ""))) { it.ttsVoice = x.voice; it.ttsStyle = x.style || ""; it.ttsLang = x.lang || ""; it.ttsIns = x.ins || ""; it.audio = null; }
     else if (x.role && !it.ttsVoice) it.ttsRole = x.role;
     await DB.put("items", it); out.push(it);
   }
