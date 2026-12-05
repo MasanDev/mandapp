@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Mandapp · Learn to speak Chinese for real</title>
-<meta name="description" content="A free Chinese app built around shadowing, listening and a teacher that knows your words. Free during the beta, no card needed.">
-<meta property="og:title" content="Mandapp · Learn to speak Chinese for real">
-<meta property="og:description" content="Shadowing, listening first and a teacher that knows your words. Free during the beta.">
+<title>Mandapp · Learn to use the Chinese you know</title>
+<meta name="description" content="A Chinese app for using the words you learn: hear them, say them and read them in context, at exactly your level. Free during the beta, no card needed.">
+<meta property="og:title" content="Mandapp · Learn to use the Chinese you know">
+<meta property="og:description" content="Hear, say and read your words in context, at exactly your level. Free during the beta.">
 <meta property="og:type" content="website">
 <meta name="theme-color" content="#2346A8">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -110,7 +110,8 @@ section.alt{background:var(--surface);border-top:1px solid var(--line);border-bo
 @media (min-width:860px){.feature{grid-template-columns:1fr 1fr;gap:64px;padding:40px 0}.feature.flip .media{order:-1}}
 
 .grid3{display:grid;gap:14px;margin-top:22px}
-@media (min-width:700px){.grid3{grid-template-columns:repeat(3,1fr)}}
+@media (min-width:700px){.grid3{grid-template-columns:repeat(3,1fr)}.grid3.four{grid-template-columns:repeat(2,1fr)}}
+@media (min-width:1000px){.grid3.four{grid-template-columns:repeat(4,1fr)}}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:20px}
 section.alt .card{background:var(--bg)}
 .card .ico{font:700 1.6rem var(--han);color:var(--accent);margin-bottom:6px}
@@ -179,8 +180,8 @@ footer a{color:var(--muted)}
   <div class="wrap">
     <div>
       <div class="badge"><i></i>Beta · built in public</div>
-      <h1>Learn to <em>speak</em> Chinese for real.</h1>
-      <p class="lead">Mandapp is built around shadowing: hear a natural voice, say it back, compare your pitch with theirs. Plus listening, review, real-life scenes and an AI teacher that knows your words.</p>
+      <h1>Learn to <em>use</em> the Chinese you know.</h1>
+      <p class="lead">Knowing a word is not the same as using it. Mandapp puts the words you learn into sentences, stories and real situations, so you hear them, say them out loud and read them in context, always at your level.</p>
       <div class="cta">
         <a class="btn" data-app href="app">Get started, it's free</a>
         <a class="btn ghost" href="#how">See how it works</a>
@@ -198,19 +199,19 @@ footer a{color:var(--muted)}
   <div class="wrap note">
     <h2>Why I'm building this</h2>
     <blockquote>
-      <!-- Mattias: rewrite this in your own words; it is a draft, not your real story. -->
-      <p>I'm learning Chinese myself, and I wanted to learn it for real: to speak and to understand people, not just to tap the right answer. Most apps I tried kept me busy, but rarely got me to open my mouth.</p>
-      <p>So I started building the tool I wanted. It began as a shadowing player for my own practice and grew from there, one exercise at a time, each one checked against what language research says works. Now I'm opening it up to other learners who want the same thing.</p>
+      <p>I studied Chinese in Sweden for years. I knew lots of words, plenty of grammar and some pretty impressive idioms. Then I moved to China, and the moment I set foot there I noticed that almost none of it was usable. My studies had taught me to know Chinese, not to use it.</p>
+      <p>So I built this app for myself. First it was just a way to practise pronunciation efficiently: hear a sentence, say it back, compare. Then it grew, because what I really needed was to put the words I was learning into context, both to hear them and to work them out in sentences and texts.</p>
+      <p>I'm also a tech junkie who works in software development, so I built Mandapp the way I'd want a tutor to work: as an AI agent that knows your words and results, plans what you practise, and uses the latest language and text-to-speech models to make every exercise fit exactly the level where you learn the most.</p>
       <p class="muted">It's a one-person project. That means things will change quickly, some things will break, and what you tell me really does shape what gets built next.</p>
     </blockquote>
-    <div class="sig"><span class="me">我</span><span>Mattias, Sweden · learner and builder</span></div>
+    <div class="sig"><span class="me">我</span><span>Mattias · learner, developer and builder of Mandapp</span></div>
   </div>
 </section>
 
 <section id="how">
   <div class="wrap">
     <h2>How it works</h2>
-    <p class="muted" style="max-width:36em">Short, focused practice that you can do on the bus. Everything adapts to your level after a three-minute placement test.</p>
+    <p class="muted" style="max-width:36em">Every exercise is about using your words: hearing them in real speech, saying them in whole sentences and meeting them again in texts written for you. Everything adapts to your level after a three-minute placement test.</p>
 
     <div class="feature">
       <div class="text">
@@ -261,13 +262,27 @@ footer a{color:var(--muted)}
   </div>
 </section>
 
-<section class="alt">
+<section class="alt" id="agent">
+  <div class="wrap">
+    <h2>A tutor that works like an agent</h2>
+    <p class="muted" style="max-width:38em">Mandapp is not a fixed course. An AI teacher with access to your word bank, your results and your goals decides what to practise and writes the material for you, using the latest language models and natural text-to-speech voices.</p>
+    <div class="grid3 four">
+      <div class="card"><div class="ico">看</div><h3>Knows your words</h3><p>It reads your word bank, review history, tone results and grammar patterns before it suggests anything, and remembers what you told it.</p></div>
+      <div class="card"><div class="ico">写</div><h3>Writes for you</h3><p>Sentences, stories, dialogues and scenes built from the words you know plus a few new ones, read aloud by natural voices.</p></div>
+      <div class="card"><div class="ico">划</div><h3>Plans your practice</h3><p>It sets up your week, picks what to review and can add words or change targets for you, always with your approval.</p></div>
+      <div class="card"><div class="ico">准</div><h3>Hits your level</h3><p>Texts aim for about 95–98 % words you already know, the range where research finds you understand enough to learn the rest from context.</p></div>
+    </div>
+  </div>
+</section>
+
+<section>
   <div class="wrap">
     <h2>Who it's for</h2>
     <div class="split">
       <div class="card">
         <h3>Good fit</h3>
         <ul>
+          <li>You know words and grammar, but freeze when it's time to use them</li>
           <li>You want to actually speak and understand Chinese, not collect streaks</li>
           <li>You have 15 to 60 minutes a day and want them well spent</li>
           <li>You're a beginner or somewhere around HSK 1 to 5</li>
@@ -286,7 +301,7 @@ footer a{color:var(--muted)}
   </div>
 </section>
 
-<section id="beta">
+<section class="alt" id="beta">
   <div class="wrap beta">
     <div>
       <h2>Free during the beta</h2>
@@ -302,7 +317,7 @@ footer a{color:var(--muted)}
   </div>
 </section>
 
-<section class="alt" id="roadmap">
+<section id="roadmap">
   <div class="wrap">
     <h2>Open roadmap</h2>
     <p class="muted" style="max-width:36em">Where Mandapp is heading. Dates are plans, not promises, and the order changes when learners tell me something matters more.</p>
@@ -315,7 +330,7 @@ footer a{color:var(--muted)}
   </div>
 </section>
 
-<section id="hsk">
+<section class="alt" id="hsk">
   <div class="wrap">
     <h2>HSK 3.0 <span class="soon">coming</span></h2>
     <p class="muted" style="max-width:38em">The new HSK standard has nine levels instead of six, with more words and characters per level. Free guides are on the way: word lists, what changed from the old HSK, and how to practise each level in Mandapp.</p>
@@ -325,7 +340,7 @@ footer a{color:var(--muted)}
   </div>
 </section>
 
-<section class="alt" id="community">
+<section id="community">
   <div class="wrap community">
     <h2>Learn together</h2>
     <p class="muted">A place for learners to share progress, ask questions and tell me what to build next is coming. Until then, the feedback button inside the app reaches me directly, and I read everything.</p>
