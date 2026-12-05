@@ -129,17 +129,17 @@ function renderItemSel() {
   if (CUR) sel.value = CUR.id;
   $("#missNote").textContent = "";
 }
-// Sentence packs: one JSON per corpus in audio/ (zh, pinyin, en, audio = file name in dir, credit fields; aishell also lists voices).
+// Sentence packs: one JSON per source (zh, pinyin, en, and for native packs audio = file name in dir; aishell-style packs also list voices).
 // native: true  = the pack's recordings in dir are used (real voices, voice filter, Many voices, Tatoeba search in the library).
-// native: false = only the text is used; the sentences are read by the Azure voice, or the device voice without an Azure key.
-// Native audio is switched off for now (2026-12-03: the quality of these recordings was too poor), and the mp3 files are removed.
-// To bring native audio back: put the recordings in dir with the file names from the pack's "audio" field and set native: true.
-// On the next start the sentences already in the library get their recordings back (and switch back to text if set to false).
+// native: false = only the text is used; the sentences are read by the AI voice (Azure/Qwen), or the device voice without a key.
+// The sentence bank is Mandapp's own (bank/sentences.json, generated with Claude, checked by a second model and tagged with
+// HSK level, words, grammar patterns and topic by tools/bank/bank.py; see bank/README.md). It replaced the ST-CMDS, AISHELL-3 and
+// Tatoeba sentences on 2026-12-05 (licences did not allow commercial use). Sentences from those packs that are already in a
+// library stay there as the learner's own items but no longer count as the sentence bank.
+// To add native audio later: a pack with native: true and recordings in dir (see audio/README.md).
 const SENT_PACKS = [
-  { name: "tatoeba", native: false, file: "audio/tatoeba.json", dir: "audio/tatoeba/", credit: x => (x.author || "") + " " + (x.licence || "") + " " + (x.attribution || "") },
-  { name: "stcmds", native: false, file: "audio/stcmds.json", dir: "audio/stcmds/", credit: () => "Free ST Chinese Mandarin Corpus (OpenSLR 38), CC BY-NC-ND 4.0" },
-  { name: "rost", native: false, file: "audio/rost.json", dir: "audio/rost/", credit: x => x.voice + " · Free ST Chinese Mandarin Corpus (OpenSLR 38), CC BY-NC-ND 4.0" },
-  { name: "aishell", native: false, file: "audio/aishell.json", dir: "audio/aishell/", voices: true, credit: x => x.voice + " · AISHELL-3 (OpenSLR 93), Apache 2.0" }
+  { name: "bank", native: false, file: "bank/sentences.json", dir: "", credit: () => "Mandapp sentence bank",
+    extra: x => ({ hsk: x.hsk, bankId: x.id, topics: x.t || [], patterns: x.p || [], focus: x.focus || null, register: x.r || null }) }
 ];
 const SENT_SRC = new Set(SENT_PACKS.map(P => P.name));
 const nativeOn = name => SENT_PACKS.some(P => P.native && (!name || P.name === name));
@@ -166,7 +166,7 @@ async function seedSentences() {
       if (P.native && P.voices && have.has(x.zh)) { const old = byZh.get(x.zh); if (old && old.source !== P.name) { Object.assign(old, { audio: null, audioPath: P.dir + x.audio, tts: false, speaker: x.speaker, voice: x.voice, source: P.name, credit: P.credit(x) }); await DB.put("items", old); n++; } continue; }
       if (have.has(x.zh)) continue; have.add(x.zh);
       const it = P.native ? { id: uid(), zh: x.zh, pinyin: x.pinyin, sv: x.en || x.sv || "", audio: null, audioPath: P.dir + x.audio, added: Date.now() + n, source: P.name, credit: P.credit(x), speaker: x.speaker || null, voice: x.voice || null }
-        : { id: uid(), zh: x.zh, pinyin: x.pinyin, sv: x.en || x.sv || "", audio: null, audioPath: null, tts: true, added: Date.now() + n, source: P.name, credit: P.credit(x) };
+        : { id: uid(), zh: x.zh, pinyin: x.pinyin, sv: x.en || x.sv || "", audio: null, audioPath: null, tts: true, added: Date.now() + n, source: P.name, credit: P.credit(x), ...(P.extra ? P.extra(x) : {}) };
       await DB.put("items", it); byZh.set(x.zh, it); n++;
     }
     await DB.put("kv", true, key); await DB.del("kv", "seeded-" + P.name + "-" + pack.length + "-" + (P.native ? "text" : "native"));

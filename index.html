@@ -1801,7 +1801,7 @@ function cram(words) {
 const STUDIO_URL = "";
 // Sentences in the shadowing part's sentence bank (text only), for links from the word cards
 let SHADOW_SENT = [];
-fetch("skuggmeningar.json").then(r => r.ok ? r.json() : []).then(a => { SHADOW_SENT = Array.isArray(a) ? a : []; }).catch(() => { });
+fetch("bank/sentences.json").then(r => r.ok ? r.json() : []).then(a => { SHADOW_SENT = Array.isArray(a) ? a.map(x => x.zh).filter(Boolean) : []; }).catch(() => { });
 function shadowLink(word) {
   if (!word || !SHADOW_SENT.length) return null;
   const n = SHADOW_SENT.filter(z => z.includes(word) && z !== word).length; if (!n) return null;
