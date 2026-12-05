@@ -114,6 +114,9 @@ section.alt{background:var(--surface);border-top:1px solid var(--line);border-bo
 @media (min-width:1000px){.grid3.four{grid-template-columns:repeat(4,1fr)}}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:20px}
 section.alt .card{background:var(--bg)}
+.class-note{display:flex;gap:16px;align-items:flex-start;margin-top:18px;padding:18px 20px;border-radius:18px;border:1.5px dashed var(--accent);background:var(--accent-soft)}
+.class-note .ico{font:700 1.6rem var(--han);color:var(--accent)}
+.class-note h3{margin-bottom:.2em}.class-note p{margin:0}
 .card .ico{font:700 1.6rem var(--han);color:var(--accent);margin-bottom:6px}
 .card p{margin:0;color:var(--muted);font-size:.97rem}
 
@@ -201,7 +204,7 @@ footer a{color:var(--muted)}
     <blockquote>
       <p>I studied Chinese in Sweden for years. I knew lots of words, plenty of grammar and some pretty impressive idioms. Then I moved to China, and the moment I set foot there I noticed that almost none of it was usable. My studies had taught me to know Chinese, not to use it.</p>
       <p>So I built this app for myself. First it was just a way to practise pronunciation efficiently: hear a sentence, say it back, compare. Then it grew, because what I really needed was to put the words I was learning into context, both to hear them and to work them out in sentences and texts.</p>
-      <p>I'm also a tech junkie who works in software development, so I built Mandapp the way I'd want a tutor to work: as an AI agent that knows your words and results, plans what you practise, and uses the latest language and text-to-speech models to make every exercise fit exactly the level where you learn the most.</p>
+      <p>I'm also a tech junkie who works in software development, so I built Mandapp the way I'd want a study partner to work: as an AI agent that knows your words and results, plans what you practise, and uses the latest language and text-to-speech models to make every exercise fit exactly the level where you learn the most.</p>
       <p class="muted">It's a one-person project. That means things will change quickly, some things will break, and what you tell me really does shape what gets built next.</p>
     </blockquote>
     <div class="sig"><span class="me">我</span><span>Mattias · learner, developer and builder of Mandapp</span></div>
@@ -233,7 +236,7 @@ footer a{color:var(--muted)}
         <h3>A plan that fits the time you have</h3>
         <p>Tell the app how many minutes a day you have and what you want to focus on. It sets up the week for you: shadowing, listening, tone pairs, review, reading, scenes and grammar, in the right amounts.</p>
         <ul>
-          <li>Listen first: hear a sentence before you see it, with over 90 % words you know</li>
+          <li>Listen first: hear a sentence before you see it, with over 90&nbsp;% words you know</li>
           <li>Review with spaced repetition that also asks you to produce the word</li>
           <li>Stories in episodes, written for the words you have</li>
         </ul>
@@ -256,7 +259,7 @@ footer a{color:var(--muted)}
 
     <div class="grid3">
       <div class="card"><div class="ico">场</div><h3>Scenes</h3><p>Mini courses for real situations, like ordering food or taking a taxi: words, phrases, customs, a dialogue and a role-play where the AI answers you.</p></div>
-      <div class="card"><div class="ico">师</div><h3>A teacher that knows you</h3><p>Ask anything about Chinese or about your progress. The teacher can see your words and results, suggest what to practise, and add words for you.</p></div>
+      <div class="card"><div class="ico">师</div><h3>Help between lessons</h3><p>Ask anything about Chinese or about your progress. The teacher can see your words and results, suggest what to practise, and add words for you.</p></div>
       <div class="card"><div class="ico">文</div><h3>Grammar in use</h3><p>Patterns from HSK 1 to 6: understand the pattern, hear it in sentences, then build new sentences with it yourself.</p></div>
     </div>
   </div>
@@ -264,14 +267,15 @@ footer a{color:var(--muted)}
 
 <section class="alt" id="agent">
   <div class="wrap">
-    <h2>A tutor that works like an agent</h2>
-    <p class="muted" style="max-width:38em">Mandapp is not a fixed course. An AI teacher with access to your word bank, your results and your goals decides what to practise and writes the material for you, using the latest language models and natural text-to-speech voices.</p>
+    <h2>A study partner that works like an agent</h2>
+    <p class="muted" style="max-width:38em">Mandapp is not a fixed course. An AI study partner with access to your word bank, your results and your goals suggests what to practise between lessons and writes the material for you, using the latest language models and natural text-to-speech voices.</p>
     <div class="grid3 four">
       <div class="card"><div class="ico">看</div><h3>Knows your words</h3><p>It reads your word bank, review history, tone results and grammar patterns before it suggests anything, and remembers what you told it.</p></div>
       <div class="card"><div class="ico">写</div><h3>Writes for you</h3><p>Sentences, stories, dialogues and scenes built from the words you know plus a few new ones, read aloud by natural voices.</p></div>
       <div class="card"><div class="ico">划</div><h3>Plans your practice</h3><p>It sets up your week, picks what to review and can add words or change targets for you, always with your approval.</p></div>
-      <div class="card"><div class="ico">准</div><h3>Hits your level</h3><p>Texts aim for about 95–98 % words you already know, the range where research finds you understand enough to learn the rest from context.</p></div>
+      <div class="card"><div class="ico">准</div><h3>Hits your level</h3><p>Texts aim for about 95–98&nbsp;% words you already know, the range where research finds you understand enough to learn the rest from context.</p></div>
     </div>
+    <div class="class-note"><div class="ico">课</div><div><h3>Keep your class</h3><p>Mandapp doesn't replace a class or a tutor. Learning with a real teacher and classmates is invaluable. Mandapp gives you the extra that a class can't: practice every day, at your level, for when the lesson stops.</p></div></div>
   </div>
 </section>
 
@@ -294,7 +298,8 @@ footer a{color:var(--muted)}
         <ul>
           <li>You want a game with characters, leagues and gems</li>
           <li>You need a polished app with nothing unfinished</li>
-          <li>You're looking for Cantonese or a human tutor</li>
+          <li>You want an app instead of a teacher (it works best alongside one)</li>
+          <li>You're looking for Cantonese</li>
         </ul>
       </div>
     </div>
