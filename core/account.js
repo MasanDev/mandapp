@@ -1,0 +1,252 @@
+/* Accounts and the AI quota (Supabase). Only active when core/config.js names a backend; otherwise the app runs as before
+   with the learner's own keys.
+
+   Sign-in: the learner types an e-mail address and gets an e-mail with a 6-digit code and a link. The code is the main way,
+   because on a phone the link often opens in another browser than the installed app. The link also works (tokens arrive in
+   the URL hash and are picked up here before the router runs).
+
+   AI: every Claude call goes to the Edge Function "ai" and every Azure read-aloud call to "tts" (supabase/functions), which
+   check the quota and hold the real keys. The learner's own key is a hidden option (Settings → Account → Use your own API key),
+   and when one is saved it is used directly, as before.
+
+   Mandapp.account: enabled, signedIn(), email(), userId(), sendCode(email), verify(email, code), signOut(), token(),
+   ai(body, tier, opts), tts({ text, voice, style, rate }), quota(fresh), lastQuota(), deleteAccount(), ownKeyAllowed(),
+   settingsBox(app), msg(error). Fires window event "mandapp-account" when the sign-in state changes. */
+(function () {
+  "use strict";
+  const C = window.MANDAPP_CONFIG || {};
+  const URL0 = String(C.supabaseUrl || "").replace(/\/+$/, ""), ANON = C.supabaseAnonKey || "";
+  const enabled = !!(URL0 && ANON);
+  const LS = "mandapp-session", LS_EMAIL = "mandapp-signin-email", LS_OWN = "mandapp-ownkey";
+  const tr = (s, v) => (window.t ? window.t(s, v) : s);
+  const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k) || ""; if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { } return ""; };
+
+  if (window.I18N) I18N.add("zh", {
+    "Account": "账户", "E-mail": "电子邮箱", "Send sign-in code": "发送登录验证码", "Code from the e-mail": "邮件里的验证码", "Sign in": "登录", "Signing in…": "正在登录…", "Sending…": "正在发送…",
+    "Signed in": "已登录", "Sign out": "退出登录", "Delete account": "删除账户", "Tap again to delete the account for good": "再点一次，永久删除账户",
+    "Signed in as {email}": "已登录：{email}", "AI today": "今天的 AI 额度", "AI this month": "本月的 AI 额度", "Loading your AI quota…": "正在加载 AI 额度…", "Could not load the quota.": "无法加载额度。",
+    "Your account has no AI limit.": "你的账户没有 AI 限额。", "Use your own API key (advanced)": "使用自己的 API 密钥（高级）",
+    "Sign in to use the AI": "登录后使用 AI", "Free account: example sentences, texts, the teacher and natural voices within a daily quota.": "免费账户：在每日额度内使用例句、文章、老师和自然语音。",
+    "Free account: a daily AI quota for texts, the teacher and read-aloud. We store only your e-mail address and how much AI you use.": "免费账户：每天有一定的 AI 额度，可用于文章、老师和朗读。我们只保存你的邮箱和 AI 用量。",
+    "We sent a 6-digit code to {email}. Type it below (or open the link in the e-mail on this device).": "我们已把 6 位验证码发到 {email}。请在下面输入（或在这台设备上打开邮件里的链接）。",
+    "The quota counts what the AI costs: short tasks use little, long texts and the teacher more. Your words and progress stay in this browser (export a backup now and then).": "额度按 AI 的实际成本计算：短任务用得少，长文章和老师用得多。你的词汇和进度保存在这个浏览器里（请不时导出备份）。",
+    "The account is deleted. Your words stay in this browser.": "账户已删除。你的词汇仍保存在这个浏览器里。", "Could not delete the account.": "无法删除账户。", "The sign-in did not work.": "登录失败。",
+    "Sign in (Settings, 我 → Account) to use the AI. Accounts are free.": "请先登录（设置 我 → 账户）再使用 AI。账户免费。",
+    "That does not look like an e-mail address.": "这看起来不像邮箱地址。", "The code is wrong or has expired. Ask for a new one.": "验证码错误或已过期，请重新获取。",
+    "Mandapp is in a closed beta right now. Ask Mattias for an invite.": "Mandapp 目前是封闭测试，请向 Mattias 申请邀请。", "Too many e-mails in a short time. Wait a few minutes and try again.": "短时间内邮件太多，请等几分钟再试。",
+    "Could not reach the Mandapp server. Check your connection.": "无法连接 Mandapp 服务器，请检查网络。", "The AI is not set up on the server yet.": "服务器上还没有设置 AI。",
+    "The request is too large (try a smaller photo or a shorter text).": "请求太大（请换一张小一点的照片或短一点的文字）。", "The AI is busy. Try again in a moment.": "AI 正忙，请稍后再试。",
+    "The AI service is not available right now. Try again later.": "AI 服务暂时不可用，请稍后再试。", "No AI quota left.": "AI 额度已用完。",
+    "This account cannot use the AI.": "这个账户不能使用 AI。", "The free AI is paused for a while.": "免费 AI 暂停一段时间。", "Too many AI requests in a short time. Wait a minute.": "短时间内 AI 请求太多，请等一分钟。",
+    "You have used today's free AI quota. It fills up again tomorrow.": "今天的免费 AI 额度已用完，明天会恢复。", "You have used this month's free AI quota. It fills up again next month.": "本月的免费 AI 额度已用完，下个月会恢复。",
+    "Today's free AI quota for this network is used up. It fills up again tomorrow.": "这个网络今天的免费 AI 额度已用完，明天会恢复。", "The free AI is very busy today. Try again tomorrow.": "免费 AI 今天很忙，请明天再试。",
+    "The free AI for this month is used up for everyone. It opens again next month.": "本月所有人的免费 AI 都已用完，下个月重新开放。",
+    "Natural Azure voices come with your account and count in the AI quota.": "自然的 Azure 语音随账户提供，计入 AI 额度。", "Sign in (Account above) to get natural voices. Until then the device voice is used.": "登录（上面的账户）后可使用自然语音。在此之前使用设备自带的语音。"
+  });
+  let ses = null; try { ses = JSON.parse(ls(LS) || "null"); } catch { ses = null; }
+  let refreshing = null, last = null, linkError = "";
+
+  function claims(tok) {
+    try { const p = tok.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"); return JSON.parse(decodeURIComponent(escape(atob(p + "===".slice((p.length + 3) % 4))))); } catch { return {}; }
+  }
+  function setSession(s) {
+    if (s && s.access_token) {
+      const c = claims(s.access_token);
+      ses = { access_token: s.access_token, refresh_token: s.refresh_token || (ses && ses.refresh_token) || "",
+        expires_at: +s.expires_at || (c.exp ? +c.exp : Math.floor(Date.now() / 1000) + (+s.expires_in || 3600)),
+        user: { id: (s.user && s.user.id) || c.sub || "", email: (s.user && s.user.email) || c.email || "" } };
+      ls(LS, JSON.stringify(ses));
+    } else { ses = null; ls(LS, null); last = null; }
+    window.dispatchEvent(new CustomEvent("mandapp-account", { detail: { signedIn: !!ses } }));
+  }
+
+  // the e-mail link: #access_token=…&refresh_token=…&expires_at=…&type=magiclink (or #error=…&error_description=…)
+  if (enabled && /(^#|&)(access_token|error_description)=/.test(location.hash)) {
+    const p = new URLSearchParams(location.hash.slice(1));
+    if (p.get("access_token")) setSession({ access_token: p.get("access_token"), refresh_token: p.get("refresh_token"), expires_at: p.get("expires_at"), expires_in: p.get("expires_in") });
+    else linkError = p.get("error_description") || "The link did not work.";
+    history.replaceState(null, "", location.pathname + location.search + "#hem");
+  }
+
+  async function auth(path, body, bearer) {
+    let r; try {
+      r = await fetch(URL0 + "/auth/v1/" + path, { method: "POST", headers: Object.assign({ apikey: ANON, "content-type": "application/json" }, bearer ? { authorization: "Bearer " + bearer } : {}), body: JSON.stringify(body || {}) });
+    } catch { throw { code: "network" }; }
+    let j = null; try { j = await r.json(); } catch { }
+    if (!r.ok) {
+      const m = (j && (j.msg || j.message || j.error_description || j.error)) || "";
+      if (r.status === 429) throw { code: "too_many", detail: m };
+      if (/signups? not allowed|signup is disabled/i.test(m)) throw { code: "closed_beta" };
+      if (/expired|invalid/i.test(m)) throw { code: "bad_code" };
+      throw { code: "auth_error", detail: m || "HTTP " + r.status };
+    }
+    return j;
+  }
+  const redirectTo = () => location.origin + location.pathname;
+
+  async function sendCode(email) {
+    email = String(email || "").trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw { code: "bad_email" };
+    await auth("otp?redirect_to=" + encodeURIComponent(redirectTo()), { email, create_user: true });
+    ls(LS_EMAIL, email); return true;
+  }
+  async function verify(email, code) {
+    const j = await auth("verify", { type: "email", email: String(email).trim().toLowerCase(), token: String(code).replace(/\D/g, "") });
+    setSession(j); return true;
+  }
+  async function token() {
+    if (!ses) return "";
+    if (ses.expires_at - 60 > Date.now() / 1000) return ses.access_token;
+    if (!refreshing) refreshing = auth("token?grant_type=refresh_token", { refresh_token: ses.refresh_token })
+      .then(j => { setSession(j); return ses.access_token; })
+      .catch(e => { if (e && e.code !== "network") setSession(null); throw e.code === "network" ? e : { code: "signin" }; })
+      .finally(() => { refreshing = null; });
+    return refreshing;
+  }
+  async function signOut() {
+    const tok = ses && ses.access_token; setSession(null);
+    if (tok) auth("logout", {}, tok).catch(() => { });
+  }
+
+  // a call to one of our Edge Functions; errors come back as { code, reason?, detail? }
+  async function fn(name, opts) {
+    const tok = await token(); if (!tok) throw { code: "signin" };
+    let r; try {
+      r = await fetch(URL0 + "/functions/v1/" + name, Object.assign({ headers: { apikey: ANON, authorization: "Bearer " + tok, "content-type": "application/json" } }, opts));
+    } catch { throw { code: "network" }; }
+    const q = r.headers.get("x-quota"); if (q) { try { last = JSON.parse(q); } catch { } }
+    if (r.ok) return r;
+    let j = null; try { j = await r.json(); } catch { }
+    const e = (j && j.error) || {};
+    if (r.status === 401) { if (e.type === "auth") setSession(null); throw { code: "signin" }; }
+    if (e.type === "quota") { if (e.quota) last = e.quota; throw { code: "quota", reason: e.reason, detail: e.message }; }
+    throw { code: e.type || (r.status >= 500 ? "upstream_error" : "bad_request"), detail: e.message || "", status: r.status };
+  }
+
+  // Claude through the server: the same Messages body as a direct call; the server picks the model from the tier
+  async function ai(body, tier, opts) {
+    const b = Object.assign({}, body); delete b.model;
+    const r = await fn("ai", { method: "POST", body: JSON.stringify({ body: b, tier: tier || "quick", betas: (opts && opts.betas) || [] }) });
+    const j = await r.json();
+    if (window.Mandapp && Mandapp.telemetry) Mandapp.telemetry.capture("ai_call", { tier: tier || "quick" });
+    return j;
+  }
+  async function tts(p) {
+    const r = await fn("tts", { method: "POST", body: JSON.stringify({ text: p.text, voice: p.voice, style: p.style || "", rate: p.rate || 0 }) });
+    return await r.arrayBuffer();
+  }
+  async function quota(fresh) {
+    if (!ses) return null;
+    if (last && !fresh) return last;
+    const r = await fn("account", { method: "GET" }); const j = await r.json();
+    last = j.quota; return last;
+  }
+  async function deleteAccount() {
+    await fn("account", { method: "POST", body: JSON.stringify({ action: "delete" }) });
+    setSession(null);
+  }
+
+  const MSG = {
+    signin: "Sign in (Settings, 我 → Account) to use the AI. Accounts are free.",
+    bad_email: "That does not look like an e-mail address.",
+    bad_code: "The code is wrong or has expired. Ask for a new one.",
+    closed_beta: "Mandapp is in a closed beta right now. Ask Mattias for an invite.",
+    too_many: "Too many e-mails in a short time. Wait a few minutes and try again.",
+    network: "Could not reach the Mandapp server. Check your connection.",
+    auth_error: "The sign-in did not work.",
+    not_configured: "The AI is not set up on the server yet.",
+    too_large: "The request is too large (try a smaller photo or a shorter text).",
+    rate_limited: "The AI is busy. Try again in a moment.",
+    upstream_error: "The AI service is not available right now. Try again later."
+  };
+  const QMSG = {
+    blocked: "This account cannot use the AI.",
+    paused: "The free AI is paused for a while.",
+    rate: "Too many AI requests in a short time. Wait a minute.",
+    user_day: "You have used today's free AI quota. It fills up again tomorrow.",
+    user_month: "You have used this month's free AI quota. It fills up again next month.",
+    ip_day: "Today's free AI quota for this network is used up. It fills up again tomorrow.",
+    global_day: "The free AI is very busy today. Try again tomorrow.",
+    global_month: "The free AI for this month is used up for everyone. It opens again next month."
+  };
+  function msg(e) {
+    if (e && e.code === "quota") return tr(QMSG[e.reason] || "No AI quota left.");
+    const m = MSG[e && e.code]; if (!m) return "";
+    return tr(m) + (e.detail && e.code === "auth_error" ? " (" + String(e.detail).slice(0, 200) + ")" : "");
+  }
+
+  /* ---------- Settings → Account ---------- */
+  function meter(label, share) {
+    const pct = Math.round(Math.min(1, share || 0) * 100);
+    return [h("div", { class: "progress" }, h("span", null, tr(label)), h("span", null, pct + " %")),
+      h("div", { class: "bar", role: "progressbar", "aria-valuenow": pct, "aria-valuemin": 0, "aria-valuemax": 100 }, h("i", { style: "width:" + pct + "%" + (pct >= 90 ? ";background:var(--warn,#C2410C)" : "") }))];
+  }
+  let h = null;
+  function settingsBox(app) {
+    h = app.h;
+    const box = h("div", { class: "stack", style: "gap:8px" });
+    const draw = () => box.replaceChildren(...(ses ? signedInView(app, draw) : signInView(app, draw)));
+    draw(); return box;
+  }
+  function signInView(app, draw) {
+    const note = h("div", { class: "note" }, linkError ? tr(linkError) : tr("Free account: a daily AI quota for texts, the teacher and read-aloud. We store only your e-mail address and how much AI you use."));
+    const email = h("input", { type: "email", id: "accEmail", value: ls(LS_EMAIL), placeholder: "you@example.com", autocomplete: "email", inputmode: "email" });
+    const code = h("input", { type: "text", id: "accCode", placeholder: "123456", autocomplete: "one-time-code", inputmode: "numeric", maxlength: "10" });
+    const codeBox = h("div", { class: "stack", style: "gap:8px" }, h("label", { class: "lbl", for: "accCode" }, tr("Code from the e-mail")), code,
+      h("button", { class: "btn primary", type: "button", onclick: async ev => {
+        const b = ev.currentTarget; b.disabled = true; note.textContent = tr("Signing in…");
+        try { await verify(email.value, code.value); app.toast(tr("Signed in")); draw(); }
+        catch (e) { note.textContent = msg(e) || tr("The sign-in did not work."); b.disabled = false; }
+      } }, tr("Sign in")));
+    codeBox.hidden = !ls(LS_EMAIL);
+    const send = h("button", { class: "btn" + (codeBox.hidden ? " primary" : ""), type: "button", onclick: async ev => {
+      const b = ev.currentTarget; b.disabled = true; note.textContent = tr("Sending…");
+      try { await sendCode(email.value); codeBox.hidden = false; b.classList.remove("primary"); note.textContent = tr("We sent a 6-digit code to {email}. Type it below (or open the link in the e-mail on this device).", { email: email.value.trim() }); code.focus(); }
+      catch (e) { note.textContent = msg(e) || tr("The sign-in did not work."); }
+      b.disabled = false;
+    } }, tr("Send sign-in code"));
+    linkError = "";
+    return [h("label", { class: "lbl", for: "accEmail" }, tr("E-mail")), email, send, codeBox, note];
+  }
+  function signedInView(app, draw) {
+    const meters = h("div", { class: "stack", style: "gap:6px" }, h("div", { class: "note" }, tr("Loading your AI quota…")));
+    quota(true).then(q => {
+      if (!q) return;
+      if (q.unlimited) { meters.replaceChildren(h("div", { class: "note" }, tr("Your account has no AI limit."))); return; }
+      meters.replaceChildren(...meter("AI today", q.day), ...meter("AI this month", q.month),
+        ...(q.ok ? [] : [h("div", { class: "banner" }, tr(QMSG[q.reason] || "No AI quota left."))]));
+    }).catch(e => meters.replaceChildren(h("div", { class: "note" }, msg(e) || tr("Could not load the quota."))));
+    let armed = false;
+    const del = h("button", { class: "btn", type: "button", onclick: async ev => {
+      const b = ev.currentTarget;
+      if (!armed) { armed = true; b.textContent = tr("Tap again to delete the account for good"); setTimeout(() => { armed = false; b.textContent = tr("Delete account"); }, 6000); return; }
+      b.disabled = true;
+      try { await deleteAccount(); app.toast(tr("The account is deleted. Your words stay in this browser.")); draw(); }
+      catch (e) { app.toast(msg(e) || tr("Could not delete the account.")); b.disabled = false; }
+    } }, tr("Delete account"));
+    const own = ownKeyAllowed() ? null : h("button", { class: "btn", type: "button", style: "font-size:.8rem", onclick: () => { ls(LS_OWN, "1"); app.closeSheet(); document.getElementById("btnSettings").click(); } }, tr("Use your own API key (advanced)"));
+    return [h("div", null, tr("Signed in as {email}", { email: (ses.user && ses.user.email) || "?" })), meters,
+      h("div", { class: "note" }, tr("The quota counts what the AI costs: short tasks use little, long texts and the teacher more. Your words and progress stay in this browser (export a backup now and then).")),
+      h("div", { class: "row" }, h("button", { class: "btn", type: "button", onclick: () => { signOut(); draw(); } }, tr("Sign out")), del), own].filter(Boolean);
+  }
+  // the learner's own keys: always without a backend; with one only after "Use your own API key" (or if a key is already saved)
+  function ownKeyAllowed() {
+    if (!enabled || ls(LS_OWN) === "1") return true;
+    return ["mandapp-api-key", "mandapp-qwen-key", "mandapp-azure-key"].some(k => !!ls(k));
+  }
+
+  // a card at the top of Home while signed out, so a new learner finds the sign-in on the phone
+  if (enabled && window.Mandapp && Mandapp.modules) {
+    Mandapp.modules.register({ id: "account", home: { order: 1, render(el, app) {
+      if (ses) return false; h = app.h;
+      el.append(h("div", { class: "card stack" }, h("b", null, tr("Sign in to use the AI")),
+        h("div", { class: "note" }, tr("Free account: example sentences, texts, the teacher and natural voices within a daily quota.")),
+        h("button", { class: "btn primary", type: "button", onclick: () => document.getElementById("btnSettings").click() }, tr("Sign in"))));
+    } } });
+  }
+
+  window.Mandapp = Object.assign(window.Mandapp || {}, { account: {
+    enabled, signedIn: () => !!ses, email: () => (ses && ses.user && ses.user.email) || "", userId: () => (ses && ses.user && ses.user.id) || "",
+    sendCode, verify, signOut, token, ai, tts, quota, lastQuota: () => last, deleteAccount, ownKeyAllowed, settingsBox, msg, env: C.env || ""
+  } });
+})();

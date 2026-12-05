@@ -1,1 +1,5 @@
 models/
+dist/
+supabase/.env*
+supabase/.temp/
+supabase/.branches/
