@@ -18,6 +18,13 @@ Client side: `core/config.js` (written at build time by `tools/write-config.mjs`
 `Mandapp.account.ai/tts`), `index.html` `claudeCall` (goes through the server when signed in),
 `modules/voice.js` (Azure through the server when signed in). The published app has no own-key option; own keys only work in the personal copy.
 
+## Planned: Qwen on the server
+
+Mattias plans to move the server to Alibaba Qwen later (at least the voices, possibly text too). Until then the Edge
+Functions use Claude (`ai`) and Azure (`tts`). When switching, keep the app's calls unchanged and swap the provider inside
+`supabase/functions/ai` and `tts` (the browser-side translation in `core/qwen.js` shows the request mapping), and add its
+price to `_shared/prices.ts`.
+
 ## How the quota works
 
 - The app sends a tier (`quick`/`default`/`complex`), never a model. The server picks Haiku/Sonnet/Opus; free and ambassador
