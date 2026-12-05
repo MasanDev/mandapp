@@ -53,7 +53,7 @@
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Noto+Serif+SC:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Patrick+Hand&family=Noto+Serif+SC:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 /* Skolhäftet 作业本 (design-3/Skolhafte.dc.html): yellowed exercise-book paper, 田字格 squares with paper texture,
    四线三格 pinyin lines, blue fountain-pen ink, the teacher's red pen with ✓ and stamps, 小红花, blackboard, 复读机.
@@ -156,9 +156,12 @@ section{padding:48px 0;border-top:1.5px dashed #D2C49C}
 .sheet mark{background:none;color:inherit;text-decoration:underline 2px var(--red);text-underline-offset:5px}
 .sheet .margin-note{font:400 1.15rem/32px var(--brush);color:var(--red);display:block;margin:0 0 32px}
 .sig{display:flex;align-items:center;gap:14px;margin-top:20px;font:400 .85rem var(--type);color:var(--ink2)}
-.sig .name{font:400 1.7rem var(--brush);color:var(--ink)}
+.sig .name{font:400 1.7rem var(--brush);color:var(--ink);white-space:nowrap}
 .flowers{color:var(--red);letter-spacing:.2em;font-size:1.1rem}
 .sheet .stamp{right:16px;bottom:14px;width:62px;height:62px;font-size:1.6rem}
+/* my story: a handwritten letter, still on the lines and easy to read */
+.letter p{font:400 1.32rem/32px "Patrick Hand",var(--sans);color:#1E2B5C;letter-spacing:.01em}
+.letter mark{text-underline-offset:4px}
 .sheet:has(.stamp){padding-bottom:76px}
 
 /* features: lessons in the textbook */
@@ -279,11 +282,11 @@ footer a{color:var(--ink2)}
   <div class="wrap">
     <div class="lh" lang="zh-Hans">我的故事</div><div class="lh2"></div>
     <h2 class="lh-sub">Why I'm building this</h2>
-    <div class="sheet">
+    <div class="sheet letter">
       <p>I studied Mandarin in Sweden for years. I knew lots of words, plenty of grammar and some pretty impressive idioms. Then I moved to China, and the moment I set foot there I noticed that <mark>I could hardly use any of it</mark>. The words were useful; I had just never learned to use them. My studies had taught me to know Mandarin, not to use it.</p>
       <span class="margin-note">认识 ≠ 会用</span>
       <p>So I built this app for myself. First it was just a way to practise pronunciation efficiently: hear a sentence, say it back, compare. Then it grew, because what I really needed was to put the words I was learning into context, both to hear them and to work them out in sentences and texts.</p>
-      <p>I'm also a tech junkie who works in software development, so I built Mandapp the way I'd want a study partner to work: as <mark>an AI agent that knows your words</mark> and results, plans what you practise, and uses the latest language and text-to-speech models to make every exercise fit exactly the level where you learn the most.</p>
+      <p>I'm also a tech junkie who works in software development, and I love trying out the newest technology. So Mandapp is built on cutting-edge AI, the way I'd want a study partner to work: <mark>an AI agent that knows your words</mark> and results, plans what you practise, and uses the latest language and text-to-speech models to make every exercise fit exactly the level where you learn the most.</p>
       <div class="stamp" aria-hidden="true">阅</div>
     </div>
     <div class="sig"><span class="name">马义</span><span>Mattias · learner, developer and builder of Mandapp</span></div>
