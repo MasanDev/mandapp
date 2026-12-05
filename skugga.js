@@ -159,6 +159,12 @@ async function seedSentences() {
     if (!Array.isArray(pack)) pack = (pack && pack.items) || [];
     // corrected translations in the pack reach sentences that are already in the library
     if (P.name === "tatoeba") for (const x of pack) { const old = byZh.get(x.zh); if (old && old.source === "tatoeba" && x.en && old.sv !== x.en) { old.sv = x.en; await DB.put("items", old); } }
+    // level tags moved to HSK 3.0 on 2026-12-05 (bank.py retag-bank): sentences already in the library get the new tag once
+    if (P.extra && pack.length && !(await DB.get("kv", "hsk3-tags-" + P.name))) {
+      const byZhPack = new Map(pack.map(x => [x.zh, x]));
+      for (const it of ITEMS.filter(i => i.source === P.name)) { const x = byZhPack.get(it.zh); if (x && x.hsk != null && it.hsk !== x.hsk) { it.hsk = x.hsk; it.patterns = x.p || it.patterns; await DB.put("items", it); } }
+      await DB.put("kv", true, "hsk3-tags-" + P.name);
+    }
     const mode = P.native ? "native" : "text", key = "seeded-" + P.name + "-" + pack.length + "-" + mode; if (!pack.length || await DB.get("kv", key)) continue;
     // switch the pack's sentences already in the library between native audio and text (once per change of P.native)
     const packZh = new Map(pack.map(x => [x.zh, x]));

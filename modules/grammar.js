@@ -26,7 +26,9 @@
   const isLearning = id => !!(G.p[id] && G.p[id].status === "learning");
   const learning = () => Object.values(G.p).filter(r => r.status === "learning" && P(r.id));
   const dueList = () => learning().filter(r => r.card && r.card.due <= Date.now()).sort((a, b) => a.card.due - b.card.due);
-  const band = () => { try { return Math.max(1, Math.min(6, Mandapp.level.get().band || 1)); } catch { return 4; } };
+  const band = () => { try { return Math.max(1, Math.min(7, Mandapp.level.get().band || 1)); } catch { return 4; } };
+  const LEVELS = [1, 2, 3, 4, 5, 6, 7];   // HSK 3.0; 7 = HSK 7–9
+  const hskName = l => l >= 7 ? "HSK 7–9" : "HSK " + l;
   const lvl = () => Mandapp.difficulty ? Mandapp.difficulty.prompt("topic") : "Pitch it at their level.";
   const shuffle = a => a.map(x => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
   const PUNCT = /[，。！？、；：,.!?;:“”"'‘’《》（）()…—\s]/g;
@@ -68,7 +70,7 @@
   /* ---------- the week's patterns ---------- */
   const weekKey = () => day(Mandapp.activity.weekStart());
   function suggestions(n) {
-    const b = band(); const order = [b, b - 1, b + 1, b - 2, b + 2].filter(x => x >= 1 && x <= 6);
+    const b = band(); const order = [b, b - 1, b + 1, b - 2, b + 2].filter(x => x >= 1 && x <= 7);
     const out = []; for (const l of order) for (const p of PATTERNS) if (p.hsk === l && !G.p[p.id]?.status && out.length < n) out.push(p.id);
     return out;
   }
@@ -134,7 +136,7 @@
     const r = rec(p.id);
     const j = await ctx.claude(
 `Explain this Mandarin grammar pattern to a learner. ${ctx.profileSummary()}.
-Pattern: ${p.name} — ${p.f} (${p.en}). Usually taught around HSK ${p.hsk}.
+Pattern: ${p.name} — ${p.f} (${p.en}). In the HSK 3.0 syllabus at ${hskName(p.hsk)}.
 - expl: 2–4 short sentences in ${ctx.explainIn()}: what it does and when people use it. Plain words, little grammar jargon.
 - form: the structure as a short formula (you may refine "${p.f}").
 - pitfalls: 1–2 mistakes learners (especially ${Mandapp.l1 ? Mandapp.l1.speakers() : "speakers of English"}) often make with it: each one short sentence in ${ctx.explainIn()} with a wrong → right example.
@@ -225,7 +227,7 @@ Answer only with JSON: {"correct":true,"usedPattern":true,"hint":"","corrected":
   /* ---------- mark HSK levels as known (bulk, one batch can be undone) ---------- */
   function knownBox(c, redraw) {
     const h = c.h; const b = band();
-    const opts = v => [1, 2, 3, 4, 5, 6].map(n => h("option", { value: n, selected: n === v || null }, "HSK " + n));
+    const opts = v => LEVELS.map(n => h("option", { value: n, selected: n === v || null }, hskName(n)));
     const from = h("select", { "aria-label": t("From") }, opts(1)), to = h("select", { "aria-label": t("To") }, opts(Math.max(1, b - 1)));
     const go = h("button", { class: "btn primary", type: "button" });
     const range = () => { let a = +from.value, z = +to.value; if (a > z) [a, z] = [z, a]; return [a, z]; };
@@ -235,7 +237,7 @@ Answer only with JSON: {"correct":true,"usedPattern":true,"hint":"","corrected":
     go.onclick = async () => {
       const [a, z] = range(); const batch = "kb" + Date.now().toString(36); let n = 0;
       for (const id of ids()) if (markKnown(id, batch)) n++;
-      G.knownLast = { id: batch, label: a === z ? "HSK " + a : "HSK " + a + "–" + z }; await save();
+      G.knownLast = { id: batch, label: a === z ? hskName(a) : "HSK " + a + "–" + (z >= 7 ? 9 : z) }; await save();
       c.toast(t("{n} patterns marked as known", { n })); redraw();
     };
     const L = G.knownLast; const lastN = L ? Object.values(G.p).filter(r => r.known && r.knownBatch === L.id).length : 0;
@@ -259,12 +261,12 @@ Answer only with JSON: {"correct":true,"usedPattern":true,"hint":"","corrected":
     const list = h("div", { class: "stack" });
     const draw = () => {
       const q = query.trim().toLowerCase();
-      list.replaceChildren(...[1, 2, 3, 4, 5, 6].map(l => {
+      list.replaceChildren(...LEVELS.map(l => {
         const ps = PATTERNS.filter(p => p.hsk === l && (!q || (p.name + " " + p.f + " " + p.en).toLowerCase().includes(q)));
         if (!ps.length) return null;
         const n = ps.filter(p => isLearning(p.id) && !isKnown(p.id)).length, k = ps.filter(p => isKnown(p.id)).length;
         return h("details", { class: "card gmlvl", open: q || l === b || l === b + 1 ? true : null },
-          h("summary", null, h("b", null, "HSK " + l), " ", h("span", { class: "note" }, t("{a} of {b} learning", { a: n, b: ps.length }) + (k ? " · " + t("{n} known", { n: k }) : ""))),
+          h("summary", null, h("b", null, hskName(l)), " ", h("span", { class: "note" }, t("{a} of {b} learning", { a: n, b: ps.length }) + (k ? " · " + t("{n} known", { n: k }) : ""))),
           h("div", null, ps.map(p => patRow(c, p))));
       }).filter(Boolean));
     };
@@ -280,7 +282,7 @@ Answer only with JSON: {"correct":true,"usedPattern":true,"hint":"","corrected":
           h("a", { class: "btn", href: "#grammar-hear", style: "text-decoration:none" }, "Hear the grammar"))),
       knownBox(c, () => listView(el, qs, c)),
       search, list,
-      h("div", { class: "note" }, "Levels follow the HSK grading; the list is a curated core, not the complete official one. Tap a pattern to open it."));
+      h("div", { class: "note" }, "Levels follow HSK 3.0 (2025 syllabus); the list is a curated core, not the complete official one. Tap a pattern to open it."));
   }
 
   /* ---------- #grammar-p?q=id: one pattern ---------- */
@@ -377,7 +379,7 @@ Answer only with JSON: {"correct":true,"usedPattern":true,"hint":"","corrected":
       h("div", { class: "card stack", style: "gap:4px" },
         h("div", { class: "row", style: "justify-content:space-between;align-items:baseline" }, h("b", { class: "zh", style: "font-size:1.5rem", "data-noi18n": "" }, p.name), dots(c, r)),
         h("div", { class: "gmform zh", "data-noi18n": "" }, (r && r.info && r.info.form) || p.f),
-        h("div", { class: "note", "data-noi18n": "" }, p.en + " · HSK " + p.hsk),
+        h("div", { class: "note", "data-noi18n": "" }, p.en + " · " + hskName(p.hsk)),
         K ? h("div", { class: "stack", style: "gap:6px;margin-top:6px" }, h("div", { class: "ok" }, t("Marked as known. It comes back in Build sentences {t}.", { t: r.card.due <= Date.now() ? t("now") : t("in {t}", { t: c.fmtIvl(r.card.due - Date.now()) }) })),
         h("button", { class: "btn ghost", type: "button", style: "align-self:flex-start", onclick: async () => { unmarkKnown(p.id); await save(); c.toast(t("No longer marked as known")); redraw(); } }, "Not known (undo)")) : null),
       understand, notice, retrieve, use,
@@ -547,9 +549,9 @@ Answer only with JSON: {"correct":true,"usedPattern":true,"hint":"","corrected":
   if (Mandapp.teacherTools) {
     Mandapp.teacherTools.register({ name: "get_grammar", status: "Looking at your grammar…", description: "The learner's grammar patterns (语法点): this week's patterns, the patterns they are learning with FSRS due date (known: true means the learner marked it as already mastered; it only comes back every couple of months), results in Hear the grammar (structured listening) and Build sentences (retrieval), steps done (understand, notice, retrieve, use) and their recent mistakes from writing tasks; plus not-started patterns near their level. Link a pattern as #grammar-p?q=<id>, the listening exercise as #grammar-hear, sentence building as #grammar-review.", input_schema: { type: "object", properties: {}, additionalProperties: false },
       run: async (i, c) => { ctx = ctx || c; await load(); const b = band();
-        return { level: "HSK " + b, week: weekIds().map(id => ({ id, pattern: P(id).name, formula: P(id).f, learning: isLearning(id) })),
+        return { level: hskName(b), week: weekIds().map(id => ({ id, pattern: P(id).name, formula: P(id).f, learning: isLearning(id) })),
           learning: learning().map(r => { const p = P(r.id); return { id: r.id, known: !!r.known, pattern: p.name, formula: p.f, hsk: p.hsk, due: r.card ? new Date(r.card.due).toISOString().slice(0, 10) : null, stability: r.card ? Math.round(r.card.stability || 0) : 0, hear: r.stats.hr + "/" + r.stats.ht, build: r.stats.br + "/" + r.stats.bt, steps: Object.keys(r.steps || {}), mistakes: (r.mistakes || []).slice(-3).map(m => m.what + ": " + m.wrong + " → " + m.right), link: "#grammar-p?q=" + r.id }; }),
-          notStartedNearLevel: PATTERNS.filter(p => Math.abs(p.hsk - b) <= 1 && !isLearning(p.id)).map(p => p.id + " " + p.name + " (HSK " + p.hsk + "): " + p.en) }; } });
+          notStartedNearLevel: PATTERNS.filter(p => Math.abs(p.hsk - b) <= 1 && !isLearning(p.id)).map(p => p.id + " " + p.name + " (" + hskName(p.hsk) + "): " + p.en) }; } });
     Mandapp.teacherTools.register({ name: "start_grammar_patterns", write: true, description: "Start learning 1–4 grammar patterns (ids from get_grammar): they get a card in Build sentences and join this week's patterns, which also steer generated texts. Requires approval.", input_schema: { type: "object", properties: { ids: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 4 } }, required: ["ids"], additionalProperties: false },
       describe: i => t("Start learning grammar: {p}", { p: (i.ids || []).map(P).filter(Boolean).map(p => p.name).join(", ") || "–" }),
       async apply(i, c) { ctx = ctx || c; await load(); const ids = (i.ids || []).filter(P).slice(0, 4); if (!ids.length) throw new Error("unknown pattern ids"); const started = []; for (const id of ids) if (await startLearning(id)) started.push(id); c.refreshHome && c.refreshHome(); return { result: { started: started.map(id => P(id).name), links: ids.map(id => "#grammar-p?q=" + id) }, undo: { started } }; },
@@ -611,7 +613,7 @@ Answer only with JSON: {"correct":true,"usedPattern":true,"hint":"","corrected":
     "Sentences where the grammar decides the meaning": "靠语法决定意思的句子", "Build sentences ({n} due)": "组句（{n} 个到期）", "Start with {p}": "从「{p}」开始", "Due": "到期", "Learning": "学习中",
     "Grammar patterns in four steps: understand the pattern, notice it when you listen, rebuild sentences from memory, and use it yourself with feedback.": "语法点分四步：理解它、在听力中注意到它、凭记忆组句、自己使用并得到反馈。",
     "This week": "本周", "Start a pattern below.": "在下面选一个语法点开始。", "Search patterns, e.g. 把 or comparison": "搜索语法点，例如：把、比较", "{a} of {b} learning": "{b} 个中学习 {a} 个",
-    "Levels follow the HSK grading; the list is a curated core, not the complete official one. Tap a pattern to open it.": "等级按 HSK 划分；这是精选的核心语法点，不是完整的官方大纲。点语法点打开。",
+    "Levels follow HSK 3.0 (2025 syllabus); the list is a curated core, not the complete official one. Tap a pattern to open it.": "等级按 HSK 3.0（2025 年大纲）划分；这是精选的核心语法点，不是完整的官方大纲。点语法点打开。",
     "This pattern was not found.": "找不到这个语法点。", "Understand": "理解", "Notice": "注意", "Retrieve": "提取", "Use": "使用", "Watch out": "注意", "Examples": "例句", "↻ Explain again": "↻ 重新解释",
     "Generating the explanation…": "正在生成讲解…", "Sentences with the pattern ({n})": "含这个语法点的句子（{n}）", "Start learning this pattern": "开始学这个语法点",
     "You are learning this pattern. Next sentence building: {t}": "你在学这个语法点。下次组句：{t}", "now": "现在", "in {t}": "{t}后", "Learning {p}": "开始学「{p}」",

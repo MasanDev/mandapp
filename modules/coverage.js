@@ -31,14 +31,15 @@
   const HKEY = "mandapp-known-hsk";
   const hskMode = () => { try { return localStorage.getItem(HKEY) === "below" ? "below" : "level"; } catch { return "level"; } };
   const setHskMode = v => { try { localStorage.setItem(HKEY, v === "below" ? "below" : "level"); } catch { } kCache = null; };
-  function knownTop() { let band = 4; try { band = Mandapp.level.get().band; } catch { } return Math.max(0, Math.min(6, band - (hskMode() === "below" ? 1 : 0))); }
+  function knownTop() { let band = 4; try { band = Mandapp.level.get().band; } catch { } return Math.max(0, Math.min(7, band - (hskMode() === "below" ? 1 : 0))); }
+  const upTo = n => n >= 7 ? "9" : String(n);   // band 7 = HSK 7–9
   // a sentence for Claude prompts
-  const promptLine = () => { const n = knownTop(); return n >= 1 ? `Treat every HSK 1${n > 1 ? "–" + n : ""} word as known to the learner, as well as the words in their word bank` : ""; };
+  const promptLine = () => { const n = knownTop(); return n >= 1 ? `Treat every HSK 1${n > 1 ? "–" + upTo(n) : ""} word (new HSK 3.0 lists, 2025 syllabus) as known to the learner, as well as the words in their word bank` : ""; };
   function settings() {
     const h = ctx.h; const n = () => knownTop();
     const sel = h("select", { id: "sKnownHsk" }, h("option", { value: "level" }, t("Up to my level")), h("option", { value: "below" }, t("Up to one level below mine")));
     const note = h("div", { class: "note" });
-    const draw = () => { const k = n(); note.textContent = (k >= 1 ? t("Now: HSK 1–{n} words count as known, plus your word bank.", { n: k }) : t("Now: only your word bank counts as known.")) + " " + t("Used for known-word coverage, which sentences you hear in Listen first, and what Claude writes for you."); };
+    const draw = () => { const k = n(); note.textContent = (k >= 1 ? t("Now: HSK 1–{n} words count as known, plus your word bank.", { n: upTo(k) }) : t("Now: only your word bank counts as known.")) + " " + t("Used for known-word coverage, which sentences you hear in Listen first, and what Claude writes for you."); };
     sel.value = hskMode(); sel.onchange = () => { setHskMode(sel.value); draw(); ctx.toast(t("Saved")); }; draw();
     return h("div", { class: "stack", style: "gap:4px" }, h("label", { class: "lbl", for: "sKnownHsk" }, t("HSK words that count as known")), sel, note);
   }

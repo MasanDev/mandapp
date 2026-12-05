@@ -36,8 +36,10 @@ RUNS = os.path.join(os.path.dirname(__file__), "runs")
 OUT_DIR = C.path("bank")
 
 # share of requests per HSK level (more in the middle, where learners spend the most time)
-LEVEL_SHARE = {1: 0.10, 2: 0.15, 3: 0.20, 4: 0.20, 5: 0.20, 6: 0.15}
-LEN = {1: (4, 10), 2: (5, 12), 3: (6, 16), 4: (8, 20), 5: (10, 26), 6: (12, 32)}   # Han characters per sentence
+# Levels are HSK 3.0 (2025 exam syllabus, hsk.json): 1–6 and 7 = HSK 7–9.
+LEVEL_SHARE = {1: 0.10, 2: 0.10, 3: 0.20, 4: 0.20, 5: 0.15, 6: 0.15, 7: 0.10}
+LEN = {1: (4, 10), 2: (5, 12), 3: (6, 16), 4: (8, 20), 5: (10, 26), 6: (12, 32), 7: (14, 36)}   # Han characters per sentence
+LEVEL_NAME = lambda L: "HSK 7–9" if L >= C.TOP else f"HSK {L}"
 
 GEN_SYSTEM = """You write example sentences for Mandapp, an app for adults who want to learn Mandarin Chinese properly \
 (listening, shadowing, reviewing). Every sentence is heard and repeated aloud by learners, so it must be something a \
@@ -177,10 +179,10 @@ def gen_prompt(r):
     t = next(x for x in TOPICS if x[0] == r["topic"])
     p = next(x for x in C.patterns() if x["id"] == r["pattern"])
     a, b = LEN[r["level"]]
-    return (f"Write {PER_REQ} sentences for HSK {r['level']} learners.\n"
+    return (f"Write {PER_REQ} sentences for {LEVEL_NAME(r['level'])} learners (new HSK 3.0 levels, 2025 syllabus).\n"
             f"Topic: {t[1]} ({t[2]}): {t[3]}.\n"
             f"Length: {a}–{b} Chinese characters each.\n"
-            f"Use each of these HSK {r['level']} words in at least one sentence: {'、'.join(r['words'])}.\n"
+            f"Use each of these {LEVEL_NAME(r['level'])} words in at least one sentence: {'、'.join(r['words'])}.\n"
             f"At least 3 sentences use the grammar pattern {p['name']} ({p['en']}); set uses_pattern for those.\n"
             f"Mix registers suited to the level (mostly spoken{', some written' if r['level'] >= 4 else ''}).")
 
@@ -290,6 +292,32 @@ def retag(args):
         if os.path.exists(rp(args.run, f)):
             os.replace(rp(args.run, f), rp(args.run, f + ".old"))
     print(f"retagged {len(cands)} candidates, pinyin changed in {changed}; run `run` again to re-check")
+
+
+def retag_bank(args):
+    """After a change of hsk.json (2026-12-05: HSK 2.0 → HSK 3.0): recompute the level tag of every sentence in
+    bank/sentences.json and of the runs' accepted sentences, locally, without any AI call. Sentence and pinyin stay."""
+    n, moved = 0, Counter()
+    def fix(c):
+        nonlocal n
+        level, _, ws = C.sentence_level(strip_names(c["zh"]))
+        if c.get("hsk") != level:
+            moved[(c.get("hsk"), level)] += 1
+            c["hsk"] = level
+            n += 1
+        c["w"] = sorted(set(ws))
+        c["p"] = C.match_patterns(c["zh"])
+        return c
+    rows = [fix(c) for c in existing_bank()]
+    rows.sort(key=lambda s: (s["hsk"], s["id"]))
+    with open(os.path.join(OUT_DIR, "sentences.json"), "w", encoding="utf-8") as f:
+        f.write("[\n" + ",\n".join(json.dumps(s, ensure_ascii=False, separators=(",", ":")) for s in rows) + "\n]\n")
+    for run in sorted(os.listdir(RUNS)) if os.path.isdir(RUNS) else []:
+        if os.path.exists(rp(run, "accepted.jsonl")):
+            C.write_jsonl(rp(run, "accepted.jsonl"), [fix(c) for c in C.load_jsonl(rp(run, "accepted.jsonl"))])
+    print(f"{len(rows)} sentences in bank/sentences.json, level changed in {n}")
+    print("levels now:", sorted(Counter(r["hsk"] for r in rows).items()))
+    print("old → new (most common):", moved.most_common(12))
 
 
 def repinyin(args):
@@ -498,6 +526,7 @@ def main():
     a = sub.add_parser("cost"); a.add_argument("--run", required=True)
     a = sub.add_parser("retag"); a.add_argument("--run", required=True)
     sub.add_parser("repinyin")
+    sub.add_parser("retag-bank")
     a = sub.add_parser("export"); a.add_argument("--fresh", action="store_true", help="drop sentences not in any local run")
     sub.add_parser("upload")
     a = sub.add_parser("dry"); a.add_argument("--run", required=True)
@@ -506,7 +535,7 @@ def main():
         g = gen_requests(args.run)
         print(json.dumps(g[0], ensure_ascii=False, indent=1)[:3000]); print(len(g), "requests")
         return
-    {"plan": plan, "run": run, "cost": cost, "export": export, "upload": upload, "retag": retag, "repinyin": repinyin}[args.cmd](args)
+    {"plan": plan, "run": run, "cost": cost, "export": export, "upload": upload, "retag": retag, "repinyin": repinyin, "retag-bank": retag_bank}[args.cmd](args)
 
 
 if __name__ == "__main__":

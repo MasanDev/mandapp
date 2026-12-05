@@ -799,6 +799,7 @@ function loadDict() {
       if (t && t !== s) { if (!DICT.map.has(t)) DICT.map.set(t, []); DICT.map.get(t).push(ent); }
     }
     try { const r = await fetch("hsk.json"); if (r.ok) HSK = await r.json(); } catch { }
+    refreshWordLevels();
     DICT.ready = true;
   })();
   DICT.loading.catch(() => { DICT.loading = null; });
@@ -826,7 +827,43 @@ function segment(text) {
 
 /* ============ storage ============ */
 const STATE = { mode: "init", db: null, uid: null, sample: null, downloads: null, words: new Map(), byHanzi: new Map(), profile: {}, profileRef: null, wordsCol: null, logCol: null, logCache: new Map(), canImages: false };
-const PROFILE_DEFAULT = { level: "HSK 4–5", interests: "", goals: "", newPerDay: 15, todayHistory: [] };
+const PROFILE_DEFAULT = { level: "HSK 4", hskScale: 3, interests: "", goals: "", newPerDay: 15, todayHistory: [] };
+/* Levels follow HSK 3.0 since 2026-12-05 (hsk.json = the 2025 exam syllabus: bands 1–6 and 7 = HSK 7–9; before that
+   HSK 2.0, bands 1–6). A profile saved before then (no hskScale) is moved to the new scale once: a level on the old
+   scale goes through the vocabulary size it stands for (HSK 2.0: 150/300/600/1200/2500/5000 words; HSK 3.0:
+   300/500/1000/2000/3600/5400/11000), so old HSK 4.5 (≈1,850 words) becomes 3.9 and old HSK 6 becomes 5.8. */
+const HSK2_WORDS = [0, 150, 300, 600, 1200, 2500, 5000, 8000], HSK3_WORDS = [0, 300, 500, 1000, 2000, 3600, 5400, 11000];
+function interp(x, xs, ys) { x = Math.max(xs[0], Math.min(xs[xs.length - 1], x)); for (let i = 1; i < xs.length; i++) if (x <= xs[i]) return ys[i - 1] + (ys[i] - ys[i - 1]) * (x - xs[i - 1]) / (xs[i] - xs[i - 1]); return ys[ys.length - 1]; }
+const IDX = HSK2_WORDS.map((_, i) => i);
+function hsk2to3(theta) { return Math.round(interp(interp(theta, IDX, HSK2_WORDS), HSK3_WORDS, IDX) * 10) / 10; }
+const hsk3Band = th => Math.max(0, Math.min(7, Math.floor(th + 0.3)));
+const hsk3Label = b => b <= 0 ? "Beginner (below HSK 1)" : b >= 7 ? "HSK 7–9" : "HSK " + b;
+function migrateProfileHsk3(p) {
+  if (!p || p.hskScale >= 3) return p;
+  const P = p.placement;
+  if (P && P.theta != null) {
+    const oldLabel = P.label || ("HSK " + P.level), old = P.theta, beg = P.mode === "beginner";
+    const th = beg ? old : hsk2to3(old);
+    P.hsk2 = { level: P.level, theta: old, sd: P.sd, label: P.label };   // kept for reference; the summary is rewritten by modules/placement.js
+    P.theta = th; P.level = beg ? 0 : hsk3Band(th); P.label = hsk3Label(P.level);
+    if (P.sd != null && !beg) P.sd = Math.max(0.1, Math.round((hsk2to3(old + P.sd) - hsk2to3(Math.max(0, old - P.sd))) / 2 * 10) / 10);
+    for (const k of Object.keys(P.skills || {})) { const o = P.skills[k]; if (o && o.theta != null) { if (o.sd != null) o.sd = Math.max(0.1, Math.round((hsk2to3(o.theta + o.sd) - hsk2to3(Math.max(0, o.theta - o.sd))) / 2 * 10) / 10); o.theta = hsk2to3(o.theta); o.band = hsk3Band(o.theta); } }
+    if (p.level === oldLabel) p.level = P.label;
+  }
+  const m = String(p.level || "").match(/HSK\s*(\d)(?:\s*[–-]\s*(\d))?/i);
+  if (m && !(P && p.level === P.label)) { const a = +m[1], b = m[2] ? +m[2] : a; p.level = hsk3Label(hsk3Band(hsk2to3((a + b) / 2))); }
+  p.hskScale = 3;
+  return p;
+}
+// the HSK level on each word in the word bank follows hsk.json (words saved before the HSK 3.0 switch had HSK 2.0 levels)
+function refreshWordLevels() {
+  if (!Object.keys(HSK).length) return;
+  const ch = []; for (const w of STATE.words.values()) { const l = HSK[w.hanzi] || null; if ((w.hsk || null) !== l) { w.hsk = l; ch.push(w); } }
+  if (!ch.length) return;
+  if (STATE.mode === "db") ch.forEach(w => STATE.wordsCol.doc(w.id).set(JSON.parse(JSON.stringify(w))).catch(() => { }));
+  else { const o = localLoad(); o.words = o.words || {}; for (const w of ch) o.words[w.id] = w; localSave(o); }
+}
+const hskChip = l => l >= 7 ? "HSK 7–9" : "HSK " + l;
 const LOCAL_KEY = "mandapp-local-v1";
 // All data lives in the browser's IndexedDB (key "data-v1"). LOCAL is kept in memory and written after every change.
 let LOCAL = {};
@@ -900,6 +937,7 @@ async function initStorage() {
   if (!o) { try { o = JSON.parse(localStorage.getItem(LOCAL_KEY) || "null"); } catch { } }
   LOCAL = o || {};
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
+  if (LOCAL.profile && !(LOCAL.profile.hskScale >= 3)) { migrateProfileHsk3(LOCAL.profile); localSave(LOCAL); }
   STATE.profile = Object.assign({}, PROFILE_DEFAULT, LOCAL.profile || {});
   for (const [k, w] of Object.entries(LOCAL.words || {})) STATE.words.set(k, w);
   indexWords();
@@ -1106,7 +1144,7 @@ function sampleMsg(e) {
   return d ? base + " (" + d + ")" : base;
 }
 function profileSummary() {
-  const p = STATE.profile; const parts = ["Level: " + (p.level || "HSK 4–5")];
+  const p = STATE.profile; const parts = ["Level: " + (p.level || "HSK 4") + " (new HSK 3.0 scale, 2025 syllabus: HSK 1–6 and 7–9; HSK 4 ≈ 2,000 words, HSK 6 ≈ 5,400)"];
   if (p.placement && p.placement.summary) parts.push("Placement test: " + p.placement.summary);
   if (p.interests) parts.push("Interests: " + p.interests);
   if (p.goals) parts.push("Goals: " + p.goals + (p.goalDate ? " (by " + p.goalDate + ")" : ""));
@@ -1184,7 +1222,7 @@ function openWordSheet(word, sentence) {
   const box = h("div", { class: "stack" });
   const head = h("div", { class: "row", style: "justify-content:space-between" },
     h("div", null, h("span", { class: "hw" }, Ruby.text(word, best ? best.p : "", { mode: "show" }))),
-    h("div", { class: "row" }, speakBtn(word), HSK[word] ? h("span", { class: "chip" }, "HSK " + HSK[word]) : null));
+    h("div", { class: "row" }, speakBtn(word), HSK[word] ? h("span", { class: "chip" }, hskChip(HSK[word])) : null));
   box.append(head);
   if (es.length) {
     const seen = new Set();
@@ -1372,7 +1410,7 @@ function renderReview() {
   } else {
     card.append(h("div", { class: "py" }, speakBtn(w.hanzi)));
     // one meaning, not two similar ones: the short one when there is one, else the dictionary's (tester feedback mandapp-tester#19)
-    card.append(h("div", { class: "mean" }, w.sv ? h("div", null, w.sv) : h("span", { class: "en" }, w.defs), w.hsk ? h("span", { class: "chip", style: "margin-top:4px" }, "HSK " + w.hsk) : null));
+    card.append(h("div", { class: "mean" }, w.sv ? h("div", null, w.sv) : h("span", { class: "en" }, w.defs), w.hsk ? h("span", { class: "chip", style: "margin-top:4px" }, hskChip(w.hsk)) : null));
     card.append(gradeButtons(w));   // right under the meaning, so grading needs no scrolling
     card.append(sentenceBox(w));
     if (w.collocations && w.collocations.length) card.append(h("div", { class: "ctx" }, h("div", { class: "lblrow" }, h("span", null, "Common combinations")), zhText(w.collocations.join(" · "), w.hanzi)));
@@ -1550,7 +1588,7 @@ function resultRow(e) {
   const btn = h("button", { class: "add" + (has ? " done" : ""), type: "button", "aria-label": has ? t("Already there") : t("Add {w}", { w: e.s }) }, has ? "✓" : "+");
   if (!has) btn.onclick = async ev => { ev.stopPropagation(); btn.disabled = true; await addWord(e.s, { source: "sökning", pinyin: e.p, defs: cleanDefs(e.e) }); btn.textContent = "✓"; btn.classList.add("done"); };
   return h("div", { class: "item", role: "button", tabindex: "0", onclick: () => openWordSheet(e.s) },
-    h("div", { class: "w" }, h("span", { class: "hz" }, Ruby.text(e.s, e.p, { mode: "show" })), e.t !== e.s ? h("span", { class: "muted small zh" }, " " + e.t) : null, HSK[e.s] ? h("span", { class: "pill new", style: "margin-left:6px" }, "HSK " + HSK[e.s]) : null, h("span", { class: "def" }, cleanDefs(e.e))), btn);
+    h("div", { class: "w" }, h("span", { class: "hz" }, Ruby.text(e.s, e.p, { mode: "show" })), e.t !== e.s ? h("span", { class: "muted small zh" }, " " + e.t) : null, HSK[e.s] ? h("span", { class: "pill new", style: "margin-left:6px" }, hskChip(HSK[e.s])) : null, h("span", { class: "def" }, cleanDefs(e.e))), btn);
 }
 $("#tabText").onclick = () => { $("#tabText").classList.add("on"); $("#tabFoto").classList.remove("on"); $("#addText").hidden = false; $("#addFoto").hidden = true; };
 $("#tabFoto").onclick = () => { $("#tabFoto").classList.add("on"); $("#tabText").classList.remove("on"); $("#addText").hidden = true; $("#addFoto").hidden = false; };
@@ -1589,7 +1627,7 @@ function renderPickList(out, words, source) {
     checks.push([cb, w]);
     const be = bestEntry(w.hanzi);
     list.append(h("label", { class: "item" }, cb,
-      h("div", { class: "w" }, h("span", { class: "hz zh" }, Ruby.text(w.hanzi, be ? be.p : w.pinyin)), lvl ? h("span", { class: "pill new", style: "margin-left:6px" }, "HSK " + lvl) : null, h("span", { class: "def" }, w.sv || (be ? cleanDefs(be.e) : ""))),
+      h("div", { class: "w" }, h("span", { class: "hz zh" }, Ruby.text(w.hanzi, be ? be.p : w.pinyin)), lvl ? h("span", { class: "pill new", style: "margin-left:6px" }, hskChip(lvl)) : null, h("span", { class: "def" }, w.sv || (be ? cleanDefs(be.e) : ""))),
       has ? h("span", { class: "pill young" }, "Have") : null));
   }
   out.append(list);
@@ -1612,7 +1650,7 @@ const cleanWord = x => ({ hanzi: String(x.hanzi || "").trim(), pinyin: String(x.
 const avoidList = () => [...new Set([...AM.words.map(w => w.hanzi), ...AM.rejected, ...bankList(400)])].filter(Boolean);
 function genIdag(text, parts) {
   const mine = bankList(400); const asks = [], form = [];
-  if (parts.includes("words")) { asks.push("Give the 12 most useful words and expressions for the situation that the learner probably does not know yet. Skip basic HSK 1–3 words" + (mine.length ? " and these words the learner already has: " + mine.join("、") : "") + "."); form.push('"words":[{"hanzi":"...","pinyin":"with tone marks","gloss":"short English meaning","note":"short tip in ' + explainIn() + ', or empty"}]'); }
+  if (parts.includes("words")) { asks.push("Give the 12 most useful words and expressions for the situation that the learner probably does not know yet. Skip basic HSK 1–3 words (HSK 3.0)" + (mine.length ? " and these words the learner already has: " + mine.join("、") : "") + "."); form.push('"words":[{"hanzi":"...","pinyin":"with tone marks","gloss":"short English meaning","note":"short tip in ' + explainIn() + ', or empty"}]'); }
   if (parts.includes("phrases")) { asks.push("Give 4 phrases the learner can say, the way people really say them."); form.push('"phrases":[{"zh":"...","sv":"English translation"}]'); }
   if (parts.includes("dialogue")) { asks.push("Give a short realistic dialogue with 6–8 lines between A (the learner) and the other person (who = B). " + Mandapp.style.PEOPLE_ASK + " " + Mandapp.style.DIALOGUE + " " + Mandapp.style.examples(3)); form.push(Mandapp.style.PEOPLE, '"dialogue":[{"who":"A","zh":"...","sv":"English translation","style":"optional"}]'); }
   return STATE.sample.json(
@@ -1668,7 +1706,7 @@ async function regenWord(i) {
     const r = await STATE.sample.json(
 `Someone learning Mandarin Chinese is preparing for: «${AM.topic}». ${profileSummary()}.
 ${lvl()}
-Give 1 new useful word or expression for the situation that the learner probably does not know yet. It must not be any of these: ${avoidList().join("、")}. Skip basic HSK 1–3 words.
+Give 1 new useful word or expression for the situation that the learner probably does not know yet. It must not be any of these: ${avoidList().join("、")}. Skip basic HSK 1–3 words (HSK 3.0).
 Answer only with JSON: {"hanzi":"...","pinyin":"with tone marks","gloss":"short English meaning","note":"short tip in ${explainIn()}, or empty"}`, { modelTier: "quick" });
     const w = cleanWord(r && r.hanzi ? r : (r && Array.isArray(r.words) && r.words[0]) || {});
     if (!w.hanzi) throw { code: "invalid_json" };
@@ -1683,7 +1721,7 @@ async function moreWords(n) {
     const r = await STATE.sample.json(
 `Someone learning Mandarin Chinese is preparing for: «${AM.topic}». ${profileSummary()}.
 ${lvl()}
-Give ${n} new useful words or expressions for the situation that the learner probably does not know yet. None of these: ${avoidList().join("、")}. Skip basic HSK 1–3 words.
+Give ${n} new useful words or expressions for the situation that the learner probably does not know yet. None of these: ${avoidList().join("、")}. Skip basic HSK 1–3 words (HSK 3.0).
 Answer only with JSON: {"words":[{"hanzi":"...","pinyin":"with tone marks","gloss":"short English meaning","note":"short tip in ${explainIn()}, or empty"}]}`, { modelTier: "quick" });
     const got = (r && Array.isArray(r.words) ? r.words : []).filter(x => x && x.hanzi).map(cleanWord).filter(w => !AM.words.some(x => x.hanzi === w.hanzi));
     AM.words.splice(start, n, ...got); saveTopicWords();
@@ -1877,8 +1915,8 @@ function hskRangeWords(a, b) {
 }
 function renderKnownBox() {
   const area = $("#knownArea"); if (!area) return;
-  let band = 4; try { band = Math.max(1, Math.min(6, Mandapp.level.get().band || 4)); } catch { }
-  const opts = v => [1, 2, 3, 4, 5, 6].map(n => h("option", { value: n, selected: n === v || null }, "HSK " + n));
+  let band = 4; try { band = Math.max(1, Math.min(7, Mandapp.level.get().band || 4)); } catch { }
+  const opts = v => [1, 2, 3, 4, 5, 6, 7].map(n => h("option", { value: n, selected: n === v || null }, hskChip(n)));
   const from = h("select", { "aria-label": t("From") }, opts(1)), to = h("select", { "aria-label": t("To") }, opts(Math.max(1, band - 1)));
   const addMissing = h("input", { type: "checkbox", checked: true });
   const go = h("button", { class: "btn primary", type: "button" });
@@ -1906,7 +1944,7 @@ function renderKnownBox() {
   go.onclick = async () => {
     const [a, b] = range(); const r = hskRangeWords(a, b); go.disabled = true; go.textContent = t("Saving…");
     if (addMissing.checked && r.missing.length) await loadDict().catch(() => { });
-    const batch = "kb" + now().toString(36), label = a === b ? "HSK " + a : "HSK " + a + "–" + b, ws = [];
+    const batch = "kb" + now().toString(36), label = a === b ? hskChip(a) : "HSK " + a + "–" + (b >= 7 ? 9 : b), ws = [];
     for (const w of r.inBank) if (markKnown(w, batch)) ws.push(w);
     if (addMissing.checked) for (const hz of r.missing) { const w = makeWord(hz, { source: "known: " + label, knownAdded: true }); markKnown(w, batch); ws.push(w); }
     try { await saveWordsBulk(ws); localStorage.setItem(KNOWN_LS, JSON.stringify({ id: batch, label, d: dayKey() })); } catch (e) { handleDbError(e); }
@@ -2206,7 +2244,7 @@ async function importFile(f) {
       const o = JSON.parse(txt);
       if (o.app === "mandapp-studio-stats") { await importPron(o); closeSheet(); return; }
       for (const w of (o.words || [])) { if (!w || !w.hanzi || STATE.byHanzi.has(w.hanzi)) continue; const nw = Object.assign(makeWord(w.hanzi), w, { id: w.id || uid36() }); await Store.saveWord(nw); n++; }
-      if (o.profile) await Store.saveProfile(Object.assign({}, STATE.profile, o.profile));
+      if (o.profile) await Store.saveProfile(Object.assign({}, STATE.profile, migrateProfileHsk3(o.profile)));
       if (o.logs) { const lo = localLoad(); lo.log = lo.log || {}; for (const [k, v] of Object.entries(o.logs)) { const cur = await Store.getLog(k); if (!(cur.entries || []).length && v && Array.isArray(v.entries)) { lo.log[k] = v; STATE.logCache.set(k, v); } } localSave(lo); }
     } else {
       for (const line of txt.split(/\r?\n/)) {
