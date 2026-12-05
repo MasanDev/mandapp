@@ -152,6 +152,7 @@
       h("div", { class: "stack", style: "gap:10px" },
         opt("Quick test · about 3 minutes", "One question about what you can do, then mixed vocabulary and listening questions that adapt to you.", () => { S.mode = "quick"; selfAssess(); }, true),
         opt("Deep test · about 15 minutes", "How you want to study, then vocabulary, listening, reading, grammar and tones. A level for each skill.", () => { S.mode = "deep"; about(); }),
+        opt("I know my HSK level", "Skip the test and pick the HSK level you are at.", () => pickHsk()),
         opt("I am new to Chinese", "Skip the test and start from the beginning (HSK 1).", () => beginner()),
         opt("Start clean", "Erase your progress and start over from zero. Keys and settings are kept.", () => clean())));
   }
@@ -478,7 +479,7 @@
     if (s.reading) p.push("reading θ " + s.reading.theta);
     if (s.grammar) p.push("grammar θ " + s.grammar.theta);
     if (s.tones) p.push("tone recognition " + s.tones.pct + " %");
-    return (P.mode === "beginner" ? "Beginner, chose to start from zero" : (P.mode === "deep" ? "Deep" : "Quick") + " test: " + P.label + " (θ " + P.theta + " ± " + P.sd + " on the HSK 3.0 scale, θ = n means HSK n vocabulary mastered, 7 = HSK 7–9)") + (p.length ? ": " + p.join(", ") : "");
+    return (P.mode === "beginner" ? "Beginner, chose to start from zero" : P.mode === "hsk" ? "Chose their HSK level without a test: " + P.label + " (HSK 3.0)" : (P.mode === "deep" ? "Deep" : "Quick") + " test: " + P.label + " (θ " + P.theta + " ± " + P.sd + " on the HSK 3.0 scale, θ = n means HSK n vocabulary mastered, 7 = HSK 7–9)") + (p.length ? ": " + p.join(", ") : "");
   }
   async function finish() {
     audio.pause();
@@ -491,6 +492,26 @@
   async function beginner() {
     S.mode = "beginner";
     const P = { date: new Date().toISOString().slice(0, 10), mode: "beginner", level: 0, theta: 0.3, sd: 0.5, label: labelOf(0), skills: {}, comment: null };
+    P.summary = summaryEn(P); S.result = P;
+    await saveAbout({ placement: P, level: P.label });
+    try { localStorage.setItem("mandapp-placement-offered", "1"); } catch { }
+    S.step = "pack"; ensureDict().then(() => { if (S && S.step === "pack") packShow(); });
+    loading(h("h2", { style: "margin:0" }, t("Your level: {l}", { l: t(P.label) })), "Loading the dictionary…");
+  }
+  // skip the test: the learner picks the HSK 3.0 level they are at (θ = that level, so words, texts and scenes aim there)
+  function pickHsk() {
+    S.step = "hsk";
+    const lv = (n, label, sub) => h("button", { type: "button", class: "btn block", style: "text-align:left;padding:12px 16px;display:block", onclick: () => setHsk(n) },
+      h("b", { style: "display:block" }, label), sub ? h("span", { class: "note", style: "display:block;margin-top:2px" }, t(sub)) : null);
+    show(h("h2", { style: "margin:0" }, "Which HSK level are you at?"),
+      h("div", { class: "note" }, "Pick the level you have studied or passed (HSK 3.0, the new standard). The app sets up words, sentences, texts and this week's exercises there. You can take the test or change level any time."),
+      h("div", { class: "stack", style: "gap:8px" },
+        ...[1, 2, 3, 4, 5, 6].map(n => lv(n, "HSK " + n, null)), lv(TOP, "HSK 7–9", "Advanced")),
+      h("button", { class: "btn ghost block", type: "button", onclick: () => { S = fresh(); start(); } }, "Back"));
+  }
+  async function setHsk(n) {
+    S.mode = "hsk";
+    const P = { date: new Date().toISOString().slice(0, 10), mode: "hsk", level: n, theta: r1(n + 0.2), sd: 0.6, label: labelOf(n), skills: {}, comment: null };
     P.summary = summaryEn(P); S.result = P;
     await saveAbout({ placement: P, level: P.label });
     try { localStorage.setItem("mandapp-placement-offered", "1"); } catch { }
@@ -525,8 +546,8 @@ Write a short, warm and concrete comment (3–4 sentences) in ${lang}: what the 
     }
     const lo = P.theta != null ? Math.max(0, P.theta - (P.sd || 0)) : null, hi = P.theta != null ? Math.min(7, P.theta + (P.sd || 0)) : null;
     show(h("h2", { style: "margin:0" }, t("Your level: {l}", { l: t(P.label || labelOf(P.level)) })),
-      h("div", { class: "note" }, t("Placement test {d}", { d: P.date }) + (P.mode ? " · " + t(P.mode === "deep" ? "Deep test" : P.mode === "quick" ? "Quick test" : "Starting from zero") : "")
-        + (P.theta != null && P.mode !== "beginner" ? " · " + t("estimate {a} (likely {lo}–{hi})", { a: P.theta, lo: r1(lo), hi: r1(hi) }) : "")),
+      h("div", { class: "note" }, t("Placement test {d}", { d: P.date }) + (P.mode ? " · " + t(P.mode === "deep" ? "Deep test" : P.mode === "quick" ? "Quick test" : P.mode === "hsk" ? "Chosen HSK level" : "Starting from zero") : "")
+        + (P.theta != null && P.mode !== "beginner" && P.mode !== "hsk" ? " · " + t("estimate {a} (likely {lo}–{hi})", { a: P.theta, lo: r1(lo), hi: r1(hi) }) : "")),
       Object.keys(s).length ? h("div", { class: "tiles", style: "grid-template-columns:repeat(2,1fr)" },
         s.vocab ? tile(lvl(s.vocab.theta), "Vocabulary", t("about {n} words", { n: s.vocab.words })) : null,
         s.listening ? tile(lvl(s.listening.theta), "Listening", t("{a} of {b}", { a: s.listening.correct, b: s.listening.n })) : null,
@@ -574,7 +595,7 @@ Write a short, warm and concrete comment (3–4 sentences) in ${lang}: what the 
       h("div", { class: "note" }, t("Your level: {l}. This is what the app sets up now:", { l: t(P.label) })),
       h("div", { class: "card stack" },
         h("b", null, t("New words for Review (HSK {n})", { n: pack.nb >= TOP ? "7–9" : pack.nb })),
-        h("div", { class: "note" }, "Words at the edge of your level, starting with the ones you did not know in the test. They are introduced a few per day in Review (New words per day in Settings). Tap a word to leave it out."),
+        h("div", { class: "note" }, P.mode === "hsk" ? t("Words from the next HSK level. They are introduced a few per day in Review (New words per day in Settings). Tap a word to leave it out. To skip the levels you already know, use Mark HSK levels as known in Word bank.") : t("Words at the edge of your level, starting with the ones you did not know in the test. They are introduced a few per day in Review (New words per day in Settings). Tap a word to leave it out.")),
         chips([10, 20, 30].map(n => [n, String(n)]), count, false, v => { count = v; pack = buildPack(count); removed.clear(); drawList(); }),
         list,
         pack.known.length ? h("label", { class: "row small", style: "align-items:flex-start;gap:8px;flex-wrap:nowrap" }, knownBox, h("span", null, t("Also save the {n} words you said you know as known (first review in about two months)", { n: pack.known.length }))) : null),
@@ -667,6 +688,7 @@ Write a short, warm and concrete comment (3–4 sentences) in ${lang}: what the 
     "Quick test · about 3 minutes": "快速测试 · 约 3 分钟", "One question about what you can do, then mixed vocabulary and listening questions that adapt to you.": "先回答一个关于你能做什么的问题，然后做词汇和听力混合题，难度会自动调整。",
     "Deep test · about 15 minutes": "深入测试 · 约 15 分钟", "How you want to study, then vocabulary, listening, reading, grammar and tones. A level for each skill.": "先说说你想怎么学，然后测词汇、听力、阅读、语法和声调。每项技能都有一个水平。",
     "I am new to Chinese": "我是零基础", "Skip the test and start from the beginning (HSK 1).": "跳过测试，从头开始（HSK 1）。",
+    "I know my HSK level": "我知道自己的 HSK 等级", "Skip the test and pick the HSK level you are at.": "跳过测试，直接选择你的 HSK 等级。", "Which HSK level are you at?": "你现在是 HSK 几级？", "Pick the level you have studied or passed (HSK 3.0, the new standard). The app sets up words, sentences, texts and this week's exercises there. You can take the test or change level any time.": "选择你学过或通过的等级（HSK 3.0 新标准）。应用会按这个等级准备词语、句子、短文和本周练习。你随时可以做测试或更改等级。", "Advanced": "高级", "Chosen HSK level": "自选 HSK 等级", "Words from the next HSK level. They are introduced a few per day in Review (New words per day in Settings). Tap a word to leave it out. To skip the levels you already know, use Mark HSK levels as known in Word bank.": "来自下一个 HSK 等级的词语。它们会在复习中每天介绍几个（在设置中调整每天新词数）。点一下可以去掉某个词。想跳过已经掌握的等级，请在词库里用“标记 HSK 等级为已掌握”。",
     "Start clean": "清空重来", "Erase your progress and start over from zero. Keys and settings are kept.": "清除学习进度，从零开始。密钥和设置会保留。",
     "Tap again to erase everything": "再点一次即全部清除", "Erase my progress": "清除我的进度", "Erasing…": "正在清除…", "Could not erase everything": "无法全部清除",
     "This erases": "会清除", "This is kept": "会保留",
