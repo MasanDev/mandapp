@@ -22,7 +22,7 @@
   const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k) || ""; if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { } return ""; };
 
   if (window.I18N) I18N.add("zh", {
-    "Account": "账户", "What is Mandapp?": "Mandapp 是什么？", "Continue with Google": "使用 Google 继续", "or with your e-mail": "或使用电子邮箱", "E-mail": "电子邮箱", "Send sign-in code": "发送登录验证码", "Code from the e-mail": "邮件里的验证码", "Sign in": "登录", "Signing in…": "正在登录…", "Sending…": "正在发送…",
+    "Account": "账户", "Privacy policy": "隐私政策", "What is Mandapp?": "Mandapp 是什么？", "Continue with Google": "使用 Google 继续", "or with your e-mail": "或使用电子邮箱", "E-mail": "电子邮箱", "Send sign-in code": "发送登录验证码", "Code from the e-mail": "邮件里的验证码", "Sign in": "登录", "Signing in…": "正在登录…", "Sending…": "正在发送…",
     "Signed in": "已登录", "Sign out": "退出登录", "Delete account": "删除账户", "Tap again to delete the account for good": "再点一次，永久删除账户",
     "Signed in as {email}": "已登录：{email}", "AI today": "今天的 AI 额度", "AI this month": "本月的 AI 额度", "Loading your AI quota…": "正在加载 AI 额度…", "Could not load the quota.": "无法加载额度。",
     "Your account has no AI limit.": "你的账户没有 AI 限额。",
@@ -234,8 +234,10 @@
     g.append(h("span", null, tr("Continue with Google")));
     return [g, h("div", { class: "note", style: "text-align:center" }, tr("or with your e-mail")),
       h("label", { class: "lbl", for: "accEmail" }, tr("E-mail")), email, send, codeBox, note,
-      h("div", { class: "note" }, tr("Your words and progress are saved on this device."))];
+      h("div", { class: "note" }, tr("Your words and progress are saved on this device."), " ", privacyLink())];
   }
+  // privacy.html sits next to the app in both the published build and the personal copy
+  function privacyLink() { return h("a", { href: "./privacy.html", class: "login-privacy" }, tr("Privacy policy")); }
   function signedInView(app) {
     const meters = h("div", { class: "stack", style: "gap:6px" }, h("div", { class: "note" }, tr("Loading your AI quota…")));
     quota(true).then(q => {
@@ -254,6 +256,7 @@
     } }, tr("Delete account"));
     return [h("div", null, tr("Signed in as {email}", { email: (ses.user && ses.user.email) || "?" })), meters,
       h("div", { class: "note" }, tr("The quota counts what the AI costs: short tasks use little, long texts and the teacher more. Your words and progress stay in this browser (export a backup now and then).")),
+      h("div", { class: "note" }, privacyLink()),
       h("div", { class: "row" }, h("button", { class: "btn", type: "button", onclick: () => { app.closeSheet(); signOut(); } }, tr("Sign out")), del)];
   }
   // the learner's own keys exist only in the personal copy (no backend); the published app always uses the account
