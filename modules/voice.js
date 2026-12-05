@@ -92,6 +92,17 @@
     ["zh-hn", "Hunan 湖南话 (mostly not Mandarin)"], ["zh-jx", "Jiangxi 江西话 (not Mandarin)"], ["zh-zj", "Zhejiang 浙江话 (not Mandarin)"],
     ["zh-nb", "Ningbo 宁波话 (not Mandarin)", 0, 1], ["zh-sh", "Shanghainese 上海话 (not Mandarin)", 0, 1], ["zh-yue", "Cantonese 广东话 (not Mandarin)", 0, 1],
     ["shuffle-all", "Shuffle all dialects (incl. non-Mandarin)"]];
+  // where someone is from (or where a scene takes place) → language_hints code, for "Use local dialect" in scenes
+  const PLACE_DIA = [["zh-qd", /qingdao|青岛/i], ["zh-nb", /ningbo|宁波/i], ["zh-sh", /shanghai|上海/i], ["zh-cq", /chongqing|重庆/i],
+    ["zh-ne", /northeast|dongbei|liaoning|jilin|heilongjiang|shenyang|harbin|dalian|changchun|东北|辽宁|吉林|黑龙江|沈阳|哈尔滨|大连|长春/i],
+    ["zh-sd", /shandong|jinan|yantai|weifang|zibo|山东|济南|烟台|潍坊|淄博/i], ["zh-ha", /henan|zhengzhou|luoyang|kaifeng|河南|郑州|洛阳|开封/i],
+    ["zh-he", /hebei|shijiazhuang|baoding|tangshan|河北|石家庄|保定|唐山/i], ["zh-shan", /shanxi|taiyuan|datong|山西|太原|大同/i],
+    ["zh-sx", /shaanxi|xi'?an|西安|陕西/i], ["zh-nx", /ningxia|yinchuan|宁夏|银川/i], ["zh-gs", /gansu|lanzhou|dunhuang|甘肃|兰州|敦煌/i],
+    ["zh-sc", /sichuan|chengdu|四川|成都/i], ["zh-yn", /yunnan|kunming|dali|lijiang|云南|昆明|大理|丽江/i], ["zh-gz", /guizhou|guiyang|贵州|贵阳/i],
+    ["zh-hb", /hubei|wuhan|湖北|武汉/i], ["zh-hn", /hunan|changsha|湖南|长沙/i], ["zh-jx", /jiangxi|nanchang|江西|南昌/i],
+    ["zh-zj", /zhejiang|hangzhou|wenzhou|shaoxing|浙江|杭州|温州|绍兴/i], ["zh-yue", /guangdong|guangzhou|shenzhen|hong ?kong|macau|cantonese|广东|广州|深圳|香港|澳门|粤/i]];
+  const dialectOf = place => { const p = String(place || ""); if (!p) return ""; const m = PLACE_DIA.find(([, r]) => r.test(p)); return m ? m[0] : ""; };
+  const dialectName = code => { const d = QA_DIALECTS.find(x => x[0] === code); return d ? d[1] : ""; };
   const provider = () => ls(LS_PROV) === "qwen" ? "qwen" : "azure";
   const qm = () => ls(LS_QMODEL) === "q3" ? "q3" : "qa31";
   const qwenOn = () => provider() === "qwen" && !!(window.Qwen && Qwen.key());
@@ -128,10 +139,13 @@
   function cast(people, taken) {
     const o = opts(); const used = new Set((taken || []).concat(o.learner ? [o.learner] : [])); const av = available();
     for (const p of people || []) {
-      const inPool = !dialectPool().length || dialectPool().some(v => v.id === p.voice);
-      if (p.voice && byId(p.voice) && !used.has(p.voice) && inPool) { used.add(p.voice); continue; }
+      // a person with their own dialect (p.lang, "Use local dialect" in scenes) needs one of the four dialect voices
+      const own = provider() === "qwen" && qm() === "qa31" && p.lang ? QA_MULTI : null; const dp = own || dialectPool();
+      const cur = byId(p.voice);
+      const inPool = dp.length ? dp.some(v => v.id === p.voice) : !(cur && cur.md);
+      if (p.voice && cur && !used.has(p.voice) && inPool) { used.add(p.voice); continue; }
       const g = p.gender === "f" || p.gender === "m" ? p.gender : null, a = ageGroup(p.age);
-      const pool = dialectPool().filter(v => !used.has(v.id));
+      const pool = dp.filter(v => !used.has(v.id)).concat(own ? own.filter(v => used.has(v.id)) : []);
       if (pool.length) { const dv = pool.find(v => !g || v.g === g) || pool[0]; p.voice = dv.id; used.add(dv.id); continue; }
       const cands = av.filter(v => !used.has(v.id) && !v.news);
       const regional = o.accents && p.region ? cands.find(v => v.r && v.r.test(p.region) && (!g || v.g === g)) : null;
@@ -175,9 +189,10 @@
   const Q_STYLE = { chat: "像平常聊天一样自然", cheerful: "语气开朗愉快", calm: "语气平静", serious: "语气严肃", gentle: "语气温柔", friendly: "语气友好亲切",
     angry: "语气生气", sad: "语气难过", disgruntled: "语气不满", fearful: "语气害怕", embarrassed: "语气有点尴尬", affectionate: "语气亲昵", excited: "语气兴奋",
     customerservice: "像客服一样礼貌热情", newscast: "像新闻播音员一样正式、清晰" };
-  function qInstr(style) {
+  // extra: the person's own voice description (persona.sound, e.g. 四十多岁的出租车司机，热情爱聊天，说话快)
+  function qInstr(style, extra) {
     const o = opts(); if (o.instruct === false) return "";
-    return [Q_STYLE[style], (o.instr || "").trim()].filter(Boolean).join("，");
+    return [String(extra || "").trim(), Q_STYLE[style], (o.instr || "").trim()].filter(Boolean).join("，");
   }
   // the dialect code for a text read by a dialect voice (shuffle: the same text always gets the same dialect)
   function qaLang(text) {
@@ -187,14 +202,14 @@
     return list[parseInt(hash(String(text)).slice(0, 6), 36) % list.length];
   }
   // buf.rateIn: the speed is already in the audio (Qwen-Audio); otherwise (Qwen3-TTS) it is applied when playing
-  async function synth(text, voice, style, rate, langOver) {
+  async function synth(text, voice, style, rate, langOver, extra) {
     if (provider() === "qwen") {
       if (qm() === "q3") {
         const k = "voice:q:" + hash(voice + "|" + text);
         const hit = await ctx.kv.get(k); if (hit && hit.byteLength) { touch(k); return hit; }
         const buf = await Qwen.tts(text, voice, { model: "q3" }); await ctx.kv.set(k, buf); touch(k); return buf;
       }
-      const v = byId(voice) || {}; const lang = v.md ? (langOver != null ? langOver : qaLang(text)) : ""; const ins = qInstr(style);
+      const v = byId(voice) || {}; const lang = v.md ? (langOver != null ? langOver : qaLang(text)) : ""; const ins = qInstr(style, extra);
       const r = Math.max(0.5, Math.min(2, 1 + (+rate || 0) / 100));
       const k = "voice:qa:" + hash([voice, lang, ins, r, text].join("|"));
       const hit = await ctx.kv.get(k); if (hit && hit.byteLength) { touch(k); hit.rateIn = true; return hit; }
@@ -247,13 +262,13 @@
       const pool = dialectPool();
       if (pool.length && !(o.voice && pool.some(v => v.id === o.voice))) {
         const st = qm() === "qa31" ? (o.style || (o.person && o.person.style) || "") : "";
-        if (o.person) { cast([o.person]); return { voice: o.person.voice, style: st }; }
+        if (o.person) { cast([o.person]); return { voice: o.person.voice, style: st, lang: o.person.lang || undefined, ins: o.person.sound || "" }; }
         return { voice: pool[parseInt(hash(String(text || "")).slice(0, 6), 36) % pool.length].id, style: st };
       }
     }
-    if (o.voice && byId(o.voice)) return { voice: o.voice, style: o.style || "" };
+    if (o.voice && byId(o.voice)) return { voice: o.voice, style: o.style || "", lang: o.lang, ins: o.ins || "" };
     if (o.role === "learner") return { voice: learnerVoice(o.others), style: o.style || "chat" };
-    if (o.person) { if (!o.person.voice || !byId(o.person.voice)) cast([o.person]); return { voice: o.person.voice, style: o.style || o.person.style || "chat" }; }
+    if (o.person) { cast([o.person]); return { voice: o.person.voice, style: o.style || o.person.style || "chat", lang: o.person.lang || undefined, ins: o.person.sound || "" }; }
     if (o.role === "news") return { voice: available().some(v => v.id === "zh-CN-YunyangNeural") ? "zh-CN-YunyangNeural" : op.narrator, style: "newscast" };
     return { voice: op.narrator, style: o.style || "" };
   }
@@ -264,13 +279,13 @@
     azure_key: "The Azure key or region does not work. Check them in Settings (我).", azure_quota: "Azure: the free monthly quota is used up (or too many requests). Using the device voice.", azure_net: "Could not reach Azure. Using the device voice.", azure_http: "Azure could not read this aloud. Using the device voice." };
   async function speak(text, o) {
     const c = choose(o, text); const rate = (o && o.rate != null) ? o.rate : opts().rate;
-    const buf = await synth(String(text), c.voice, c.style, rate, o && o.lang);
+    const buf = await synth(String(text), c.voice, c.style, rate, o && o.lang != null ? o.lang : c.lang, c.ins);
     return play(buf, rate);
   }
   async function blob(text, o) {
     if (!on()) throw { code: provider() === "qwen" ? "qwen_key" : "azure_key" };
     const c = choose(o, text);
-    const buf = await synth(String(text), c.voice, c.style, (o && o.rate != null) ? o.rate : opts().rate);
+    const buf = await synth(String(text), c.voice, c.style, (o && o.rate != null) ? o.rate : opts().rate, c.lang, c.ins);
     return new Blob([buf], { type: mime(buf) });
   }
   // standard (non-regional, non-news) adult voices, alternating women and men
@@ -361,7 +376,7 @@
   }
 
   const name = id => (byId(id) || { n: id }).n;
-  Mandapp.voice = { on, speak, blob, varied, preview, stop, pauseToggle, isPaused, cast, learnerVoice, settings, choose, msg: e => t(MSG[e && e.code] || MSG.azure_http), name, narrator: () => opts().narrator, STYLES, VOICES: AZ_VOICES, QW_VOICES, QA_VOICES, QA_MULTI, DIALECTS, QA_DIALECTS, qwenModel: qm, provider, label: () => provider() === "qwen" ? "Qwen" : "Azure", refresh: () => { } };
+  Mandapp.voice = { on, speak, blob, varied, preview, stop, pauseToggle, isPaused, cast, learnerVoice, settings, choose, msg: e => t(MSG[e && e.code] || MSG.azure_http), name, narrator: () => opts().narrator, STYLES, VOICES: AZ_VOICES, QW_VOICES, QA_VOICES, QA_MULTI, DIALECTS, QA_DIALECTS, qwenModel: qm, dialectOf, dialectName, canDialect: () => provider() === "qwen" && qm() === "qa31" && on(), provider, label: () => provider() === "qwen" ? "Qwen" : "Azure", refresh: () => { } };
   Mandapp.modules.register({ id: "voice", init(c) { ctx = c; } });
   I18N.add("zh", {
     "Chinese voice (Azure, optional)": "中文朗读声音（Azure，可选）", "Azure Speech key": "Azure 语音密钥", "Region": "区域", "Voice for texts": "短文的声音", "Voice for your own lines": "你自己台词的声音",
