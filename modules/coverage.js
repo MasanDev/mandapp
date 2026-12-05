@@ -62,7 +62,7 @@
   // a word is known if it is in the set, a common function character, a number, or made only of known words
   // (你们 = 你 + 们, 一个 = 一 + 个, 不是 = 不 + 是): the segmenter keeps such compounds whole, the HSK list does not have them
   function knownWord(w, K) {
-    if (K.has(w) || (w.length === 1 && FUNC.has(w)) || NUM.test(w)) return true;
+    if (K.has(w) || (w.length === 1 && FUNC.has(w)) || NUM.test(w) || (Mandapp.level && Mandapp.level.isName && Mandapp.level.isName(w))) return true;
     if (w.length < 2 || w.length > 6) return false;
     const ok = [true];
     for (let i = 1; i <= w.length; i++) { ok[i] = false; for (let j = 0; j < i && !ok[i]; j++) if (ok[j] && (i - j < w.length)) { const x = w.slice(j, i); ok[i] = K.has(x) || (x.length === 1 && FUNC.has(x)) || NUM.test(x); } }

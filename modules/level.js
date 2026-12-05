@@ -26,16 +26,28 @@
     if (/beginner|below hsk 1|零基础/i.test(p.level || "")) return { band: 0, theta: 0.3, label: p.level };
     return { band: 4, theta: 4, label: p.level || "HSK 4" };
   }
+  // Place names: the HSK 3.0 lists leave out proper nouns (北京 was HSK 1 in HSK 2.0), but learners meet these from the
+  // start, so they count as band 1 (and as known in modules/coverage.js).
+  const NAMES = new Set("北京 上海 广州 深圳 成都 西安 杭州 南京 天津 重庆 武汉 香港 台湾 澳门 美国 英国 日本 法国 德国 韩国 瑞典 加拿大 澳大利亚 长城 长江 黄河 天安门".split(" "));
+  // the band a word needs: its HSK level; a place name 1; a compound of HSK words (打篮球 = 打 + 篮球, 你们) the highest
+  // band of its parts (+1 when built from single characters only); a number 1; anything else 8 (outside the lists)
+  function wordBand(w, H) {
+    if (H[w] != null) return H[w];
+    if (NAMES.has(w) || /^[一二三四五六七八九十百千万两零几]+$/.test(w)) return 1;
+    const cs = [...w].filter(isHan); if (!cs.length) return 1;
+    const n = w.length, best = [0];   // best[i] = lowest max band to cover w[0..i)
+    for (let i = 1; i <= n; i++) { best[i] = Infinity; for (let j = Math.max(0, i - 6); j < i; j++) { if (best[j] === Infinity || (j === 0 && i === n)) continue; const b = H[w.slice(j, i)]; if (b != null) best[i] = Math.min(best[i], Math.max(best[j], b)); } }
+    if (best[n] === Infinity) return TOP + 1;
+    const allChars = [...w].every(c => H[c] != null) && ![...Array(n - 1).keys()].some(k => H[w.slice(k, k + 2)] != null);
+    return Math.min(TOP, best[n] + (allChars && n > 1 ? 1 : 0));
+  }
   function sentenceBand(zh) {
     if (!dictReady || !ctx) return null;
     if (cache.has(zh)) return cache.get(zh);
     const H = ctx.hsk(); const bands = [];
     for (const s of ctx.segment(zh)) {
       if (!s.w) continue;
-      if (H[s.t] != null) { bands.push(H[s.t]); continue; }
-      // not an HSK word: if every character is a band-n word on its own, it is easy (names, numbers, compounds)
-      const cs = [...s.t].filter(isHan).map(c => H[c]);
-      bands.push(cs.length && cs.every(x => x != null) ? Math.min(TOP, Math.max(...cs) + (s.t.length > 1 ? 1 : 0)) : TOP + 1);
+      bands.push(wordBand(s.t, H));
     }
     if (!bands.length) { cache.set(zh, 1); return 1; }
     bands.sort((a, b) => a - b);
@@ -48,7 +60,7 @@
     return b >= lo && b <= hi;
   }
 
-  Mandapp.level = { get, name, TOP, sentenceBand, fits, ready: () => dictReady };
+  Mandapp.level = { get, name, TOP, NAMES, isName: w => NAMES.has(w), sentenceBand, fits, ready: () => dictReady };
   Mandapp.modules.register({
     id: "level",
     init(c) { ctx = c; if (c.loadDict) c.loadDict().then(() => { dictReady = true; cache.clear(); }).catch(() => { }); }
