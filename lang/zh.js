@@ -354,4 +354,10 @@ I18N.add("zh", { "Your recordings and tone pair results": "你的录音和声调
   "Practice": "练习", "Speak": "说", "Read & write": "读写", "‹ Practice": "‹ 练习", "Say it after a voice. Also its own tab.": "跟着声音说。也有自己的标签页。",
   "Once a month: the same passage and one free minute": "每月一次：同一段文字加一分钟自由说", "Quick topic": "快速主题", "Words, a dialogue or a text for anything": "任何主题的词语、对话或短文",
   "Meaning and sound parts, stroke order": "形旁、声旁和笔顺", "统 Progress: words, tones, speaking, trends": "统 进度：词语、声调、口语、趋势", "Words, tones, speaking and trends on one page": "词语、声调、口语和趋势都在一页",
-  "Grammar: {n} card to build": "语法：{n} 张组句卡", "Grammar: {n} cards to build": "语法：{n} 张组句卡", "Continue: {n} grammar card": "继续：{n} 张语法卡", "Continue: {n} grammar cards": "继续：{n} 张语法卡", "Back to Review": "回到复习" });
+  "Grammar: {n} card to build": "语法：{n} 张组句卡", "Grammar: {n} cards to build": "语法：{n} 张组句卡", "Continue: {n} grammar card": "继续：{n} 张语法卡", "Continue: {n} grammar cards": "继续：{n} 张语法卡", "Back to Review": "回到复习",
+  "New sentence": "新句子", "Containing a word, e.g. 银行": "包含某个词，例如 银行", "New sentence containing a word": "包含某个词的新句子",
+  "No sentence with this word yet. Try another word.": "还没有含这个词的句子。换个词试试。", "Matched to your words": "按你认识的词挑选",
+  "Sentences written for your level need an Anthropic API key (Settings, 我). Until then you get sentences matched to the words you know.": "按水平新写的句子需要 Anthropic API 密钥（设置，我）。在那之前你会得到按你认识的词挑选的句子。",
+  "Every sentence is picked to fit the length and the words you know": "每个句子都按长度和你认识的词挑选",
+  "No sentence with more than 90 % words you know fits yet. Add words in Words, or use sentences written for your level.": "还没有你认识超过 90% 词的合适句子。请在“词汇”里添加词语，或使用按你水平写的句子。",
+  "Only your own phrases and texts are listed here. New sentences come in the player and in Explore.": "这里只列出你自己的短语和文本。新句子在播放器和“探索”里。" });
