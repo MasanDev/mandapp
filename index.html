@@ -1458,7 +1458,7 @@ function sentenceBox(w) {
   box.append(lbl);
   // ▶ at the start of the sentence (tester feedback mandapp-tester#16)
   if (list.length) { const s = list[(w.sentIdx || 0) % list.length]; box.append(h("div", { class: "row", style: "gap:8px;align-items:flex-start;flex-wrap:nowrap" }, h("span", { style: "flex:none;margin-top:6px" }, speakBtn(s.zh)), h("div", { style: "min-width:0;flex:1" }, zhText(s.zh, w.hanzi))), h("div", { class: "sv" }, s.sv)); }
-  else box.append(h("div", { class: "thinking", id: "sentNote" }, STATE.sample ? "Generating sentences…" : "Example sentences need an API key (我 Settings)."));
+  else box.append(h("div", { class: "thinking", id: "sentNote" }, STATE.sample ? "Generating sentences…" : ACC() && ACC().enabled ? t(needKey()) : "Example sentences need an API key (我 Settings)."));
   return box;
 }
 /* How the grade buttons look (Settings › Review buttons, localStorage mandapp-review-ui; tester feedback mandapp-tester#3, #4):

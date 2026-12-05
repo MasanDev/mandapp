@@ -605,7 +605,7 @@ Write a short, warm and concrete comment (3–4 sentences) in ${lang}: what the 
         big("#repetera", "Learn your first words", t("Review: new words at your level, a few per day.")),
         big("#skugga", "Shadow", t("Pick a recording or a text and practise it as long as you like.")),
         big("#lyssna", "Listen first", t("Hear a sentence, then read it.")),
-        big("#scenes", "Make a scene", t("A mini course for a real situation, at your level (needs an API key)."))),
+        big("#scenes", "Make a scene", t(Mandapp.account && Mandapp.account.enabled ? "A mini course for a real situation, at your level." : "A mini course for a real situation, at your level (needs an API key)."))),
       h("a", { class: "btn primary block", href: "#hem", style: "text-decoration:none;text-align:center" }, "Go to the start screen"));
   }
 
@@ -706,7 +706,7 @@ Write a short, warm and concrete comment (3–4 sentences) in ${lang}: what the 
     "You are ready": "准备好了", "Added {a} new words and {b} known words.": "已添加 {a} 个新词和 {b} 个已认识的词。",
     "Learn your first words": "学习你的第一批词", "Review: new words at your level, a few per day.": "复习：适合你水平的新词，每天几个。",
     "Pick a recording or a text and practise it as long as you like.": "选一段录音或一篇文字，想练多久就练多久。", "Listen first": "先听后读", "Hear a sentence, then read it.": "先听一句，再看文字。",
-    "Make a scene": "做一个场景", "A mini course for a real situation, at your level (needs an API key).": "针对真实情境的小课程，按你的水平（需要 API 密钥）。",
+    "Make a scene": "做一个场景", "A mini course for a real situation, at your level (needs an API key).": "针对真实情境的小课程，按你的水平（需要 API 密钥）。", "A mini course for a real situation, at your level.": "针对真实情境的小课程，按你的水平。",
     "Go to the start screen": "回到首页", "Find your level": "测一测你的水平",
     "A quick (3 min) or deep (15 min) placement test. Then the app sets up words, sentences and exercises at your level.": "快速（3 分钟）或深入（15 分钟）的分级测试。之后应用会按你的水平准备词语、句子和练习。",
     "Later": "以后再说", "Start clean…": "清空重来…", "How do you want to study?": "你想怎么学习？", "Below HSK 1": "HSK 1 以下"
