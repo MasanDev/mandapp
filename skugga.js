@@ -65,14 +65,14 @@ const AB = { a: null, b: null, loop: false };
 let VOICES = []; let VOICE = "sel"; try { VOICE = localStorage.getItem("studio-voice") || "sel"; } catch { }
 let GEN = "any", ACC = "any"; try { GEN = localStorage.getItem("studio-gen") || "any"; ACC = localStorage.getItem("studio-acc") || "any"; } catch { }
 const voiceList = () => VOICES.filter(v => (GEN === "any" || !v.gender || v.gender === GEN) && (ACC === "any" || !v.accent || v.accent === ACC));
-// Native = a real recording (sentence bank or audio-cmn when switched on, or one you added). Everything else is read by an Azure voice (tts):
+// Native = a real recording (sentence bank when a pack has native: true, or one you added). Everything else is read by an Azure voice (tts):
 // your own texts, generated texts, Listen first sentences and library phrases without a recording.
 const isTts = i => !!i && (i.tts || (!i.audio && !i.audioPath));
 const isNative = i => !!i && !i.tts && !!(i.audio || i.audioPath);
 function voiceOk(i) {
   if (isTts(i)) return true;
   if (!VOICES.length || VOICE === "all") return true;
-  if (!isSentence(i)) return true; // single words have their own reader (audio-cmn)
+  if (!isSentence(i)) return true; // single words have their own reader (sayWord)
   return VOICE === "sel" ? voiceList().some(v => v.speaker === i.speaker) : i.speaker === VOICE;
 }
 const practiceItems = () => ITEMS.filter(i => (i.audio || i.audioPath || isTts(i)) && voiceOk(i));
@@ -146,9 +146,8 @@ const nativeOn = name => SENT_PACKS.some(P => P.native && (!name || P.name === n
 // Put all sentences from the packs in the library. Native audio is fetched when the sentence is opened; text items get the Azure voice.
 async function seedSentences() {
   let n = 0; const have = new Set(ITEMS.map(i => i.zh)); const byZh = new Map(ITEMS.map(i => [i.zh, i]));
-  // words that got an audio-cmn recording become text items read by Azure while WORD_NATIVE is off (fillNative gives it back when on)
-  if (!WORD_NATIVE && !(await DB.get("kv", "words-text"))) { for (const it of ITEMS.filter(i => i.audioSrc === "audio-cmn")) { Object.assign(it, { audio: null, tts: true, audioSrc: null }); await DB.put("items", it); n++; } await DB.put("kv", true, "words-text"); }
-  if (WORD_NATIVE) await DB.del("kv", "words-text");
+  // words that once got an audio-cmn recording (removed 2026-12-05, licence) become text items read by the AI voice
+  if (!(await DB.get("kv", "words-text"))) { for (const it of ITEMS.filter(i => i.audioSrc === "audio-cmn")) { Object.assign(it, { audio: null, tts: true, audioSrc: null }); await DB.put("items", it); n++; } await DB.put("kv", true, "words-text"); }
   for (const P of SENT_PACKS) {
     let pack = []; try { const r = await fetch(P.file); if (r.ok) pack = await r.json(); } catch { }
     if (P.voices && P.native && pack && pack.voices) { VOICES = pack.voices; renderVoiceSel(); }
@@ -187,12 +186,6 @@ async function ttsAudio(it) {
     const o = it.ttsVoice ? { voice: it.ttsVoice, style: it.ttsStyle || "" } : (it.ttsRole ? { role: it.ttsRole } : { voice: V.narrator() });
     it.audio = await V.blob(it.zh, o); it.tts = true; it.audioSrc = V.label ? V.label().toLowerCase() : "azure"; it.ttsVoice = V.choose(o, it.zh).voice; await DB.put("items", it);
   } catch (e) { console.warn("azure", e); if (!ttsAudio.warned) { ttsAudio.warned = 1; toast(V.msg(e)); } }
-}
-let fillingNative = false;
-async function fillNative() {
-  if (fillingNative) return; fillingNative = true; let n = 0;
-  for (const it of ITEMS.filter(i => !i.audio && !i.audioPath && !i.gen)) { if (triedNative.has(it.id)) continue; triedNative.add(it.id); const b = await fetchNative(it.zh); if (b) { it.audio = b; it.audioSrc = "audio-cmn"; it.tts = false; await DB.put("items", it); n++; } }
-  fillingNative = false; if (n) { if (!CUR || !CUR.audio) { const P = practiceItems(); if (P[0]) { await selectItem(P[0].id); return; } } renderItemSel(); }
 }
 async function selectItem(id) {
   CUR = ITEMS.find(i => i.id === id) || practiceItems()[0] || ITEMS[0] || null;
@@ -238,7 +231,6 @@ function renderItem() {
     $("#modelNote").textContent = T("Add an Azure key under 我 to hear this text in a natural voice and compare pitch curves. Until then ▶ uses the device voice.");
   } else {
     audioEl.removeAttribute("src");
-    tryNativeAudio(CUR);
     $("#modelNote").textContent = T("This phrase has no native recording. Choose an audio file or let a Chinese speaker record it.");
     const fi = h("input", { type: "file", accept: "audio/*,video/*", hidden: true }); fi.onchange = async () => { const f = fi.files[0]; if (!f) return; CUR.audio = f; await DB.put("items", CUR); await loadItems(); toast(T("Native saved")); renderItemSel(); renderItem(); };
     mr.append(h("label", { class: "btn primary" }, "Choose a native audio file", fi));
@@ -623,7 +615,8 @@ function curveRaw(g, pt, b, slots, n, yC, W, L, color, lw, alpha) {
 }
 /* ---------- syllable by syllable (model in the browser, align.js) ---------- */
 const SYL = { on: false, ready: false };
-try { SYL.on = localStorage.getItem("studio-syl") === "1"; } catch { }
+try { SYL.on = !!window.MAL && localStorage.getItem("studio-syl") === "1"; } catch { }
+// the model is only loaded in developer mode (core/dev.js); without it there are no exact syllables and no per-syllable measurements
 function sylNote(t) { const e = $("#sylNote"); if (e) { e.textContent = t || ""; e.hidden = !t; } }
 async function runSeg(pt, x) {
   const it = CUR; if (!it || !window.MAL) return;
@@ -846,21 +839,21 @@ $("#impFile").onchange = async e => { const f = e.target.files[0]; if (f) import
 $("#impPasteBtn").onclick = () => { const t = $("#impPaste"); if (t.hidden) { t.hidden = false; t.focus(); $("#impPasteBtn").textContent = T("Import"); } else { importText(t.value); t.value = ""; t.hidden = true; $("#impPasteBtn").textContent = T("Paste"); } };
 
 /* ---------- EAR TRAINING ---------- */
-// Word and syllable audio for tone pairs, ear training and the placement test. With WORD_NATIVE on: recordings from audio-cmn
-// (local audio/tonpar/*.mp3 for tone pairs, otherwise GitHub; syllables from audio-cmn's syllable set), synthetic voice as fallback.
-// Switched off for now (2026-12-03, together with the native sentences): the Azure voice reads the word, or the device voice
-// without an Azure key. To bring the recordings back: put the mp3 files in audio/tonpar/ (names as in audio/tonpar.json) and set
-// WORD_NATIVE = true; library words then get their audio-cmn recording again when opened.
-const WORD_NATIVE = false;
+// Word and syllable audio for tone pairs, ear training and the placement test: the AI voice (Azure/Qwen) reads the word,
+// or the device voice without a key. The audio-cmn recordings were removed 2026-12-05 (licence, before publishing).
+// Native word audio is a "nice to have" for later: set WORD_SOURCE to a function zh => [urls] (e.g. our own licensed
+// recordings in audio/words/ or the shared content bank) and the words play from there, with the AI voice as fallback.
+const WORD_SOURCE = null;
+const SYL_SOURCE = null; // the same for single syllables (py, e.g. "ma1") in ear training
 async function sayWord(zh, rate) {
   const V = window.Mandapp && Mandapp.voice;
   if (V && V.on()) { try { return await V.speak(zh, { voice: V.narrator() }); } catch (e) { console.warn("azure", e); } }
   return speak(zh, rate || 0.8);
 }
 const hearEl = new Audio();
-function playUrls(urls, fallback) { if (!WORD_NATIVE) return sayWord(fallback); return new Promise(res => { let i = 0; const next = () => { if (i >= urls.length) { speak(fallback, 0.8).then(res); return; } hearEl.src = urls[i++]; hearEl.onended = res; hearEl.onerror = next; hearEl.play().catch(next); }; next(); }); }
-function playWord(zh) { return playUrls(["audio/tonpar/" + encodeURIComponent(zh) + ".mp3", ACMN + encodeURIComponent(zh) + ".mp3"], zh); }
-function playSyl(py, zh) { return playUrls(["https://raw.githubusercontent.com/hugolpz/audio-cmn/master/64k/syllabs/cmn-" + py.toLowerCase().replace("u:", "v") + ".mp3"], zh); }
+function playUrls(urls, fallback) { if (!urls || !urls.length) return sayWord(fallback); return new Promise(res => { let i = 0; const next = () => { if (i >= urls.length) { sayWord(fallback).then(res); return; } hearEl.src = urls[i++]; hearEl.onended = res; hearEl.onerror = next; hearEl.play().catch(next); }; next(); }); }
+function playWord(zh) { return playUrls(WORD_SOURCE && WORD_SOURCE(zh), zh); }
+function playSyl(py, zh) { return playUrls(SYL_SOURCE && SYL_SOURCE(py, zh), zh); }
 const TONE_WORDS = [["银行","yin2 hang2"],["中国","zhong1 guo2"],["老师","lao3 shi1"],["电脑","dian4 nao3"],["咖啡","ka1 fei1"],["学生","xue2 sheng1"],["工作","gong1 zuo4"],["朋友","peng2 you5"],["可以","ke3 yi3"],["喜欢","xi3 huan5"],["音乐","yin1 yue4"],["时间","shi2 jian1"],["问题","wen4 ti2"],["医院","yi1 yuan4"],["机场","ji1 chang3"],["火车","huo3 che1"],["面包","mian4 bao1"],["米饭","mi3 fan4"],["方便","fang1 bian4"],["容易","rong2 yi4"],["价格","jia4 ge2"],["历史","li4 shi3"],["经济","jing1 ji4"],["文化","wen2 hua4"],["环境","huan2 jing4"],["比较","bi3 jiao4"],["地铁","di4 tie3"],["手机","shou3 ji1"],["干净","gan1 jing4"],["认真","ren4 zhen1"],["旅游","lv3 you2"],["城市","cheng2 shi4"],["打折","da3 zhe2"],["报纸","bao4 zhi3"],["飞机","fei1 ji1"],["厨房","chu2 fang2"]];
 const PAIRS = [
   ["aspiration b/p", [["八", "ba1"], ["趴", "pa1"]]], ["aspiration d/t", [["多", "duo1"], ["拖", "tuo1"]]], ["aspiration g/k", [["哥", "ge1"], ["科", "ke1"]]],
@@ -895,7 +888,7 @@ function hPairBar(L) {
 }
 async function nextListen() {
   const area = $("#hArea"); area.replaceChildren();
-  const hSrc = WORD_NATIVE ? T("Native recordings from audio-cmn (CC BY-SA).") : (window.Mandapp && Mandapp.voice && Mandapp.voice.on() ? T("Read by the {s} voice.", { s: Mandapp.voice.label() }) : T("Read by the device voice. Add an Azure or Qwen key under 我 for a natural voice."));
+  const hSrc = (window.Mandapp && Mandapp.voice && Mandapp.voice.on() ? T("Read by the {s} voice.", { s: Mandapp.voice.label() }) : T("Read by the device voice. Add an Azure or Qwen key under 我 for a natural voice."));
   $("#hNote").textContent = hSrc;
   if (hMode === "tones") {
     const lib = ITEMS.filter(i => MA.parsePinyin(i.pinyin).length === 2).map(i => [i.zh, i.pinyin]);
@@ -995,28 +988,8 @@ async function exportStats(S, copy) {
   const a = h("a", { href: URL.createObjectURL(file), download: file.name }); document.body.append(a); a.click(); a.remove();
 }
 
-/* ---------- real recordings (audio-cmn) ---------- */
-const ACMN = "https://raw.githubusercontent.com/hugolpz/audio-cmn/master/64k/hsk/cmn-";
-let HSKIDX = null, TP = null;
-async function hskIndex() { if (HSKIDX) return HSKIDX; try { HSKIDX = new Set(await (await fetch("audio/hsk-index.json")).json()); } catch { HSKIDX = new Set(); } return HSKIDX; }
+let TP = null;
 async function tonparData() { if (TP) return TP; TP = await (await fetch("audio/tonpar.json")).json(); return TP; }
-const triedNative = new Set();
-async function fetchNative(zh) {
-  if (!WORD_NATIVE) return null;
-  const clean = zh.replace(/[，。！？、,.!? ]/g, "");
-  const local = "audio/tonpar/" + encodeURIComponent(clean) + ".mp3";
-  for (const url of [local, ACMN + encodeURIComponent(clean) + ".mp3"]) {
-    if (url !== local && !(await hskIndex()).has(clean)) continue;
-    try { const r = await fetch(url); if (r.ok) { const b = await r.blob(); if (b.size > 1000) return b; } } catch { }
-  }
-  return null;
-}
-async function tryNativeAudio(it) {
-  if (!it || it.audio || triedNative.has(it.id)) return; triedNative.add(it.id);
-  const b = await fetchNative(it.zh); if (!b) return;
-  it.audio = b; it.audioSrc = "audio-cmn"; await DB.put("items", it);
-  if (CUR && CUR.id === it.id) { toast(T("Got a real recording")); renderItemSel(); renderItem(); }
-}
 const pairKey = py => { const s = MA.parsePinyin(py); return s.length === 2 ? "" + s[0].tone + s[1].tone : null; };
 const pairLabel = k => k[0] + "+" + (k[1] === "5" ? "0" : k[1]);
 // a small picture of each tone's pitch contour (Chao numbers: 1 = 55, 2 = 35, 3 = 214, 4 = 51, neutral = short dot), coloured like the tone
@@ -1173,6 +1146,7 @@ function renderDiff() {
   const box = $("#diffBox"); if (!box) return; box.replaceChildren();
   const take = TAKES[TAKE_SEL]; if (!CUR || !take) return;
   if (!SYL.on) {
+    if (!window.MAL) return;
     let no = false; try { no = sessionStorage.getItem("pf-noask") === "1"; } catch { }
     if (!no) box.append(h("div", { class: "diffline" }, T("Exact syllables give you measurements per syllable and fill your focus list. The model downloads once (116 MB)."),
       h("div", { class: "row", style: "margin-top:6px" }, h("button", { type: "button", class: "btn primary", onclick: () => setSyl(true) }, T("Turn on exact syllables")), h("button", { type: "button", class: "btn", onclick: () => { try { sessionStorage.setItem("pf-noask", "1"); } catch { } renderDiff(); } }, T("Not now")))));
@@ -1236,7 +1210,7 @@ async function renderFocus() {
   if (!list.length) {
     box.append(h("div", { class: "card stack" }, h("b", null, T("Your focus list is empty")),
       h("div", { class: "note" }, T("It fills up as you practise: syllables you mark as felt wrong, your native-checked test recordings, and pitch differences measured over many takes. Single takes are never judged; only what keeps coming back ends up here.")),
-      !SYL.on ? h("button", { type: "button", class: "btn", onclick: () => { setSyl(true); renderFocus(); } }, T("Turn on exact syllables")) : null));
+      !SYL.on && window.MAL ? h("button", { type: "button", class: "btn", onclick: () => { setSyl(true); renderFocus(); } }, T("Turn on exact syllables")) : null));
   } else {
     const f = list[0]; const n = count(f);
     box.append(h("div", { class: "card focushero stack", style: "gap:6px" }, h("small", { class: "note" }, T("Next exercise · from your focus list")),
@@ -1454,7 +1428,7 @@ function textSets(n) {
 async function deleteSet(set) { for (const it of ITEMS.filter(i => i.set === set)) await DB.del("items", it.id); await loadItems(); renderItemSel(); }
 function startSet(set) { const g = textSets(99).find(x => x.set === set); if (!g) return; Object.assign(PASS, { on: true, kind: "text", ids: g.items.sort((a, b) => a.added - b.added).map(i => i.id), done: [], title: g.title }); location.hash = "ova"; selectItem(PASS.ids[0]).then(renderDots); prefetch(g.items.slice(1)); }
 window.SK = { show, countWith, topicCount, startTopic, startList, syncPron, importText: (t, quiet) => importText(t, quiet), ready: () => SK_READY, shadowTexts, textSets, startSet, deleteSet,
-  sayWord: (zh, rate) => playUrls(["audio/tonpar/" + encodeURIComponent(zh) + ".mp3"], zh), wordNative: () => WORD_NATIVE,
+  sayWord: (zh, rate) => playWord(zh), wordNative: () => !!WORD_SOURCE,
   // for modules (e.g. the placement test, grammar): the sentence bank (native recordings when switched on, otherwise text items
   // read by the Azure voice), and the audio as a Blob (null without native audio or an Azure key: then use the device voice)
   sentences: () => ITEMS.filter(i => isNative(i) || SENT_SRC.has(i.source)), nativeOn: () => nativeOn(), whenReady: () => READY, audio: async it => { await ensureAudio(it); return it.audio || null; },
@@ -1763,7 +1737,7 @@ let READY_RES; const READY = new Promise(r => READY_RES = r);
   let last = null; try { last = localStorage.getItem("studio-cur"); } catch { }
   const lastIt = last && ITEMS.find(i => i.id === last && (i.audio || i.audioPath));
   await selectItem(lastIt ? lastIt.id : (practiceItems()[0] || ITEMS[0] || {}).id);
-  seedSentences().then(n => { READY_RES(); if (curView() === "skugga") renderStart(); if (n) { toast(nativeOn() ? T("{n} sentences with native audio added", { n }) : T("{n} sentences added to the sentence bank", { n })); if (!CUR || !(CUR.audio || CUR.audioPath)) { const P = practiceItems(); if (P[0]) selectItem(P[0].id); } else renderItemSel(); } fillNative(); });
+  seedSentences().then(n => { READY_RES(); if (curView() === "skugga") renderStart(); if (n) { toast(nativeOn() ? T("{n} sentences with native audio added", { n }) : T("{n} sentences added to the sentence bank", { n })); if (!CUR || !(CUR.audio || CUR.audioPath)) { const P = practiceItems(); if (P[0]) selectItem(P[0].id); } else renderItemSel(); } });
   try { const t = localStorage.getItem("mandapp-to-studio"); if (t) { localStorage.removeItem("mandapp-to-studio"); importText(t); } } catch { }
   HIST = (await DB.get("kv", "shhist")) || {};
   FOC = (await DB.get("kv", "pfocus")) || { obs: {}, marks: [], done: {} };

@@ -44,6 +44,7 @@
   --t1:#FF6B6B; --t2:#4CCB86; --t3:#6E9CFF; --t4:#C98AF0; --t5:#8C96A8; color-scheme:dark;}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
+html:not(.dev) .devonly{display:none!important} /* developer mode only (core/dev.js) */
 html,body{height:100%}
 body{background:var(--bg);color:var(--fg);font:15px/1.5 var(--body);margin:0}
 .app{max-width:560px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;
@@ -495,7 +496,7 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 8px);background:var(--
       <div class="lbl">Curve</div>
       <div class="row small"><span>View:</span><span class="cvseg" role="group" aria-label="Curve view"><button type="button" id="cvShape" title="One simplified shape per syllable on a 1–5 scale of each voice's own range">Shape</button><button type="button" id="cvCurve" title="The whole pitch curve, stretched syllable by syllable onto the native timing">Curve</button><button type="button" id="cvOverlay" title="Your curve on top of the native one on the same time axis, lined up sound by sound; the gap between them is shaded">Overlay</button></span></div>
       <div class="row small"><span>Text:</span><button type="button" class="chip" id="txtChip">Text: everything</button></div>
-      <label class="row small" title="Exact syllable boundaries from a model that runs in the browser (116 MB, downloaded once). Without it the boundaries are estimated. No judgement."><input type="checkbox" id="sylMode"> Exact syllables (116 MB model, downloaded once)</label>
+      <label class="row small devonly" title="Exact syllable boundaries from a model that runs in the browser (116 MB, downloaded once). Without it the boundaries are estimated. No judgement."><input type="checkbox" id="sylMode"> Exact syllables (116 MB model, downloaded once)</label>
     <details class="card" id="pickBox">
       <summary>Change sentence</summary>
       <div class="stack" style="margin-top:10px">
@@ -522,7 +523,7 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 8px);background:var(--
       <summary>Sound by sound: initial, final, tone</summary>
       <div id="breakdown" style="margin-top:8px"></div>
     </details>
-    <details class="card" id="testBox">
+    <details class="card devonly" id="testBox">
       <summary>Test recording (to measure the analysis)</summary>
       <div class="stack" style="margin-top:10px">
         <div class="note">Save recordings here, with or without deliberate mistakes. Then you or a native speaker can listen and mark them syllable by syllable, now or later. Marked recordings are uploaded to GitHub so that Claude can measure the analysis against them.</div>
@@ -696,6 +697,7 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 8px);background:var(--
   <a href="#ord" data-v="ord"><i>词</i>Words</a>
 </div></nav>
 
+<script src="core/dev.js"></script>
 <script src="core/i18n.js"></script>
 <script src="lang/zh.js"></script>
 <script src="core/modules.js"></script>
@@ -703,7 +705,7 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 8px);background:var(--
 <script src="analysis.js"></script>
 <script src="core/ruby.js"></script>
 <script src="core/answer.js"></script>
-<script src="align.js"></script>
+<script>/* the syllable model only in developer mode (core/dev.js); its model files are not published */ if (window.MANDAPP_DEV) document.write('<script src="align.js"><\/script>');</script>
 <script src="core/pron-focus.js"></script>
 <script src="core/qwen.js"></script>
 <script src="skugga.js"></script>
@@ -2121,6 +2123,8 @@ function openSettings() {
     h("div", { class: "row" },
       h("button", { class: "btn", type: "button", onclick: () => { closeSheet(); exportToStudio(); } }, "Send words to Shadow")),
     h("div", { class: "note" }, "Adds words you marked with Shadow or ★ (otherwise the latest 30) plus their example sentences to the Shadow library."),
+    h("h2", null, "About"),
+    h("a", { class: "btn", href: "#licenses", style: "text-decoration:none;text-align:center", onclick: () => closeSheet() }, "Sources and licences"),
     h("div", { class: "note" }, t("Storage: only this browser on this device. Export a backup now and then.") + " " + t("Read-aloud:") + " " + (Mandapp.voice && Mandapp.voice.on() ? Mandapp.voice.label() : zhVoice ? zhVoice.name : t("no Chinese voice found on the device")) + ".")
   );
   openSheet(box);
@@ -2337,6 +2341,7 @@ initStorage().then(async () => { await MOD.boot(Mandapp.app); route(); loadDict(
 <script src="modules/stories.js"></script>
 <script src="modules/app-guide.js"></script>
 <script src="modules/info.js"></script>
+<script src="modules/licenses.js"></script>
 <script src="modules/feedback.js"></script>
 </body>
 </html>

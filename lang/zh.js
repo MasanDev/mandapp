@@ -90,7 +90,7 @@ I18N.add("zh", {
   "Correct!": "正确！", "Not quite.": "不太对。", "It was {w}.": "答案是 {w}。", "Two third tones: the first is pronounced as a second tone.": "两个第三声：第一个读作第二声。",
   "Next ›": "下一个 ›", "Finish": "结束", "Syllable {n}": "第 {n} 个音节", "Choose a tone for each syllable": "请为每个音节选择声调", "Contrast:": "对比：",
   "aspiration b/p": "送气 b/p", "aspiration d/t": "送气 d/t", "aspiration g/k": "送气 g/k", "aspiration z/c": "送气 z/c", "aspiration zh/ch": "送气 zh/ch", "aspiration j/q": "送气 j/q",
-  "toner": "声调", "Native recordings from audio-cmn (CC BY-SA).": "母语录音来自 audio-cmn（CC BY-SA）。",
+  "toner": "声调",
   "Pronunciation is not judged automatically. Compare your pitch curve with native and grade yourself.": "发音不会被自动评判。请把你的音高曲线和母语者比较，然后自己评分。",
   "neutral tone": "轻声", "Most common tone pair mix-ups:": "最常混淆的声调组合：", "Show under Progress": "在“进度”中显示",
   "Update the pronunciation part under Words → Progress with the latest numbers.": "用最新数据更新“词汇 → 进度”中的发音部分。", "Update Progress": "更新进度",
