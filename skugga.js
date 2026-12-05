@@ -146,13 +146,84 @@ const SENT_SRC = new Set(SENT_PACKS.map(P => P.name));
 // 2026-12-05: "Only what the user has seen should be visible"). it.seen = time first shown (player, Listen first).
 const isPackItem = i => SENT_SRC.has(i.source);
 const libVisible = i => !isPackItem(i) || !!i.seen;
-function markSeen(it) { if (it && isPackItem(it) && !it.seen) { it.seen = Date.now(); DB.put("items", it).catch(() => { }); } }
+function markSeen(it) { if (it && isPackItem(it) && !it.seen) { it.seen = Date.now(); DB.put("items", it).catch(() => { }); srvSeen(it); } }
+/* ---------- example sentences from the server (the published app) ----------
+   With a backend the app does not download the whole set (bank/sentences.json is left out of that build). It asks the server
+   (bank_pick) for a few hundred sentences the learner has not met, at their level and partly on their interests, and keeps
+   them out of sight until they are shown. Shown sentences go back with bank_mark_seen, so the server never offers them to
+   this learner again, on any device (Mattias 2026-12-05). The personal copy (no backend) still loads the file. */
+const SRV_LOW = 150, SRV_GET = 300, SRV_Q = "mandapp-bank-seen-q";
+const srvOn = () => { const A = window.Mandapp && Mandapp.account; return !!(A && A.enabled && A.rpc); };
+const srvIn = () => srvOn() && Mandapp.account.signedIn();
+const unseenBank = () => ITEMS.filter(i => i.source === "bank" && !i.seen);
+function srvRange() { const L = window.Mandapp && Mandapp.level ? Mandapp.level.get().band : 4; return [Math.max(1, L - 2), L >= 5 ? 7 : Math.max(2, L + 1)]; }
+// rows from bank_pick → library items (hidden until shown); returns the items, also ones the library already had
+async function srvAdd(rows) {
+  const byZh = new Map(ITEMS.map(i => [i.zh, i])); const out = []; let n = 0;
+  for (const x of rows || []) {
+    const old = byZh.get(x.zh); if (old) { out.push(old); continue; }
+    const it = { id: uid(), zh: x.zh, pinyin: x.pinyin, sv: x.en || "", audio: null, audioPath: null, tts: true, added: Date.now() + n++, source: "bank", credit: "",
+      hsk: x.hsk, bankId: x.id, topics: x.topics || [], patterns: x.patterns || [], focus: x.focus || null, register: x.register || null };
+    await DB.put("items", it); ITEMS.push(it); byZh.set(x.zh, it); out.push(it);
+  }
+  return out;
+}
+async function srvPick(o) {
+  const [lo, hi] = o.range || srvRange();
+  const rows = await Mandapp.account.rpc("bank_pick", { p_max_hsk: hi, p_min_hsk: lo, p_topics: o.topics && o.topics.length ? o.topics : null,
+    p_word: o.word || null, p_exclude: unseenBank().map(i => i.bankId).filter(Boolean), p_limit: o.limit || SRV_GET });
+  return srvAdd(Array.isArray(rows) ? rows : []);
+}
+// keep a stock of unseen sentences: half on the learner's interests (when chosen), the rest at random so narrow interests do not starve
+let srvBusy = null;
+function srvTopUp() {
+  if (!srvIn() || srvBusy || unseenBank().length >= SRV_LOW) return srvBusy || Promise.resolve(0);
+  srvBusy = (async () => {
+    let got = 0;
+    try {
+      const I = window.Mandapp && Mandapp.interests; const ids = I && I.ids ? I.ids() : [];
+      if (ids.length) got += (await srvPick({ topics: ids, limit: SRV_GET / 2 })).length;
+      got += (await srvPick({ limit: SRV_GET - got })).length;
+      if (got < 50) got += (await srvPick({ range: [1, 7], limit: SRV_GET - got })).length;   // the level is nearly used up
+    } catch (e) { console.warn("bank_pick", e); }
+    srvBusy = null; return got;
+  })();
+  return srvBusy;
+}
+// sentences containing a word (the search box, word links): asks the server for unseen ones too
+async function srvWord(w) { if (!srvIn() || !w) return []; try { return await srvPick({ word: w, range: [1, 7], limit: 30 }); } catch { return []; } }
+function srvSeen(it) {
+  if (!srvOn() || !it.bankId) return;
+  let q = []; try { q = JSON.parse(localStorage.getItem(SRV_Q) || "[]"); } catch { }
+  if (!q.includes(it.bankId)) q.push(it.bankId); try { localStorage.setItem(SRV_Q, JSON.stringify(q.slice(-2000))); } catch { }
+  clearTimeout(srvSeen.t); srvSeen.t = setTimeout(srvFlush, 1500);
+  if (unseenBank().length < SRV_LOW) srvTopUp();
+}
+async function srvFlush() {
+  if (!srvIn()) return; let q = []; try { q = JSON.parse(localStorage.getItem(SRV_Q) || "[]"); } catch { } if (!q.length) return;
+  try { await Mandapp.account.rpc("bank_mark_seen", { p_ids: q }); let now = []; try { now = JSON.parse(localStorage.getItem(SRV_Q) || "[]"); } catch { } localStorage.setItem(SRV_Q, JSON.stringify(now.filter(x => !q.includes(x)))); }
+  catch (e) { console.warn("bank_mark_seen", e); }
+}
+// once per browser: sentences loaded from the old file that were never shown are dropped (the server sends fresh ones);
+// the ones the learner has met are reported as seen
+async function srvMigrate() {
+  if (!srvIn() || await DB.get("kv", "bank-srv-v1")) return;
+  const seen = ITEMS.filter(i => i.source === "bank" && i.seen && i.bankId).map(i => i.bankId);
+  let q = []; try { q = JSON.parse(localStorage.getItem(SRV_Q) || "[]"); } catch { } try { localStorage.setItem(SRV_Q, JSON.stringify([...new Set(q.concat(seen))])); } catch { }
+  const drop = ITEMS.filter(i => i.source === "bank" && !i.seen && !(CUR && CUR.id === i.id));
+  for (const it of drop) await DB.del("items", it.id);
+  if (drop.length) { const ids = new Set(drop.map(i => i.id)); ITEMS = ITEMS.filter(i => !ids.has(i.id)); }
+  await DB.put("kv", true, "bank-srv-v1"); srvFlush();
+}
+async function srvStart() { if (!srvIn()) return 0; await srvMigrate(); srvFlush(); return srvTopUp(); }
+window.addEventListener("mandapp-account", () => { if (srvIn()) srvStart().then(n => { if (n && curView() === "skugga") renderStart(); }); });
 const nativeOn = name => SENT_PACKS.some(P => P.native && (!name || P.name === name));
 // Put all sentences from the packs in the library. Native audio is fetched when the sentence is opened; text items get the Azure voice.
 async function seedSentences() {
   let n = 0; const have = new Set(ITEMS.map(i => i.zh)); const byZh = new Map(ITEMS.map(i => [i.zh, i]));
   // words that once got an audio-cmn recording (removed 2026-12-05, licence) become text items read by the AI voice
   if (!(await DB.get("kv", "words-text"))) { for (const it of ITEMS.filter(i => i.audioSrc === "audio-cmn")) { Object.assign(it, { audio: null, tts: true, audioSrc: null }); await DB.put("items", it); n++; } await DB.put("kv", true, "words-text"); }
+  if (srvOn()) { const got = await srvStart(); return n + got; }   // the published app: sentences come from the server
   for (const P of SENT_PACKS) {
     let pack = []; try { const r = await fetch(P.file); if (r.ok) pack = await r.json(); } catch { }
     if (P.voices && P.native && pack && pack.voices) { VOICES = pack.voices; renderVoiceSel(); }
@@ -1064,9 +1135,11 @@ function sentRow(it) { return h("button", { class: "item", style: "text-align:le
 function showSentHits(q) {
   const box = $("#sentHits"); box.replaceChildren(); if (!q) return;
   const hits = sentencesWith(q);
+  if (hits.length < 30 && srvIn() && !showSentHits.asked.has(q)) { showSentHits.asked.add(q); srvWord(q).then(r => { if (r.length && $("#sentQ").value.trim() === q) showSentHits(q); }); }
   box.append(h("div", { class: "row", style: "justify-content:space-between" }, h("b", null, hits.length ? T.n("{n} sentence with {w}", "{n} sentences with {w}", hits.length, { w: q }) : T("No sentences contain {w}", { w: q })), h("button", { class: "chip", onclick: () => { box.replaceChildren(); $("#sentQ").value = ""; } }, "Close")));
   hits.slice(0, 30).forEach(it => box.append(sentRow(it)));
 }
+showSentHits.asked = new Set();
 $("#sentQ").addEventListener("input", () => { clearTimeout(window._sq); window._sq = setTimeout(() => showSentHits($("#sentQ").value.trim()), 250); });
 $("#voiceBtn").onclick = openVoiceSheet;
 function setSpeed(r) { if (!["1", "0.75", "0.5"].includes(String(r))) r = "1"; $("#speed").value = String(r); audioEl.playbackRate = +r; try { localStorage.setItem("studio-speed", r); } catch { } const sc = $("#speedChip"); if (sc) { sc.textContent = r + "×"; sc.classList.toggle("on", r !== "1"); sc.setAttribute("aria-label", T("Speed {r}×, tap to change", { r })); } }
@@ -1365,7 +1438,7 @@ function renderFree() {
   const nat = nativeOn();
   const q = h("input", { type: "search", placeholder: T(nat ? "Search the native recordings, e.g. 银行" : "Containing a word, e.g. 银行"), "aria-label": T(nat ? "Search the native recordings" : "New sentence containing a word"), style: "flex:1;min-width:0" });
   const hits = h("div", { class: "stack", style: "gap:4px" });
-  const run = () => { const v = q.value.trim(); hits.replaceChildren(); if (!v) return; const r = bankItems().filter(i => i.zh.includes(v)).slice(0, 20); if (!r.length) { hits.append(h("div", { class: "note" }, T("No sentence with this word yet. Try another word."))); return; } r.forEach(it => hits.append(h("button", { type: "button", class: "hrowbtn", style: "text-align:left", onclick: () => freeItem(it) }, h("span", { class: "zh" }, it.zh), it.sv ? h("small", null, " · " + it.sv) : null))); };
+  const asked = new Set(); const run = () => { const v = q.value.trim(); hits.replaceChildren(); if (!v) return; const r = bankItems().filter(i => i.zh.includes(v)).slice(0, 20); let wait = false; if (r.length < 20 && srvIn() && !asked.has(v)) { asked.add(v); wait = true; srvWord(v).then(x => { if (q.value.trim() === v && (x.length || !r.length)) run(); }); } if (!r.length) { hits.append(h("div", { class: "note" }, T(wait ? "Finding sentences…" : "No sentence with this word yet. Try another word."))); return; } r.forEach(it => hits.append(h("button", { type: "button", class: "hrowbtn", style: "text-align:left", onclick: () => freeItem(it) }, h("span", { class: "zh" }, it.zh), it.sv ? h("small", null, " · " + it.sv) : null))); };
   q.oninput = () => { clearTimeout(q._t); q._t = setTimeout(run, 200); };
   const rnd = h("button", { class: "btn", type: "button", onclick: () => { const lv = window.Mandapp && Mandapp.level; const all = sentencePool(); const fit = lv ? all.filter(i => lv.fits(i.zh)) : []; const P = fit.length ? fit : all; if (P.length) freeItem(pickInterest(P)); } }, nat ? "Random native" : "Random sentence");
   box.replaceChildren(h("span", { class: "lbl" }, nat ? T("Native recordings ({n})", { n: sentencePool().length }) : T("New sentence")), nat ? h("div", { class: "row" }, q, rnd) : h("div", { class: "stack", style: "gap:8px" }, q, rnd), hits,
@@ -1746,7 +1819,7 @@ let READY_RES; const READY = new Promise(r => READY_RES = r);
   let last = null; try { last = localStorage.getItem("studio-cur"); } catch { }
   const lastIt = last && ITEMS.find(i => i.id === last && (i.audio || i.audioPath));
   await selectItem(lastIt ? lastIt.id : (practiceItems().find(libVisible) || practiceItems()[0] || ITEMS[0] || {}).id);
-  seedSentences().then(n => { READY_RES(); if (curView() === "skugga") renderStart(); if (n) { if (nativeOn()) toast(T("{n} sentences with native audio added", { n })); if (!CUR || !(CUR.audio || CUR.audioPath)) { const P = practiceItems(); if (P[0]) selectItem(P[0].id); } else renderItemSel(); } });
+  seedSentences().then(n => { READY_RES(); if (curView() === "skugga") renderStart(); if (n) { if (nativeOn()) toast(T("{n} sentences with native audio added", { n })); if (!CUR || !(CUR.audio || CUR.audioPath)) { const P = practiceItems(); const f = P.find(libVisible) || P[0]; if (f) selectItem(f.id); } else renderItemSel(); } });
   try { const t = localStorage.getItem("mandapp-to-studio"); if (t) { localStorage.removeItem("mandapp-to-studio"); importText(t); } } catch { }
   HIST = (await DB.get("kv", "shhist")) || {};
   FOC = (await DB.get("kv", "pfocus")) || { obs: {}, marks: [], done: {} };

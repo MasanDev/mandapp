@@ -36,7 +36,17 @@ jobs:
         run: supabase link --project-ref "$REF"
       - name: Database migrations
         if: steps.chk.outputs.ok == '1'
-        run: supabase db push --remote --password "$SUPABASE_DB_PASSWORD" --yes
+        # Every open PR deploys to the same test project, so the test database can hold another PR's migrations that this
+        # branch lacks. On test only: mark those as reverted and push this branch's own (migrations must be re-runnable).
+        run: |
+          if out=$(supabase db push --remote --password "$SUPABASE_DB_PASSWORD" --yes 2>&1); then echo "$out"; exit 0; fi
+          echo "$out"
+          v=$(echo "$out" | grep -o 'repair --status reverted [0-9 ]*' | head -1 | sed 's/repair --status reverted //')
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ] && [ -n "$v" ]; then
+            echo "Test project has migrations from another branch: $v. Marking them reverted and pushing again."
+            supabase migration repair --status reverted $v --remote
+            supabase db push --remote --password "$SUPABASE_DB_PASSWORD" --yes --include-all
+          else exit 1; fi
       - name: Edge Functions
         if: steps.chk.outputs.ok == '1'
         run: supabase functions deploy --remote="$REF" --use-api --yes
