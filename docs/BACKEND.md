@@ -46,8 +46,8 @@ price to `_shared/prices.ts`.
    database password in a password manager.
 2. In **each** project:
    - Authentication → Sign In / Providers → Email: on. "Confirm email" can stay on (the code confirms it).
-   - Authentication → Emails → Templates: paste `supabase/templates/magic_link.html` into **Magic link** and **Confirm signup**
-     (it contains `{{ .Token }}`, the 6-digit code).
+   - E-mail: see "Sign-in e-mail (Resend)" below. Until then Supabase's own mailer sends a link only, and only to the
+     project's team members.
    - Authentication → URL Configuration: Site URL = the app's URL, which is `/app` (prod: `https://mandapp.pages.dev/app` or
      the own domain + `/app`; test: `https://test.mandapp.pages.dev/app`); Redirect URLs: add `https://*.mandapp.pages.dev/**`.
    - Google sign-in: in Google Cloud Console (one project is enough) → Google Auth Platform → Branding (app name Mandapp,
@@ -57,8 +57,6 @@ price to `_shared/prices.ts`.
      (email, profile, openid), so Google needs no verification.
    - Prod during the private beta: Authentication → Sign In / Providers → turn off "Allow new users to sign up", and invite
      testers under Authentication → Users → Invite.
-   - Before inviting testers: Authentication → Emails → SMTP Settings with an EU mail service (e.g. Resend, Brevo); the
-     built-in mailer only sends a couple of e-mails per hour.
    - Edge Functions → Secrets: `ANTHROPIC_API_KEY` (a separate key just for the server, with a monthly spend limit in the
      Anthropic Console), `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION` (e.g. `swedencentral`), `IP_SALT` (a long random
      text), `ALLOWED_ORIGINS` (prod: `https://mandapp.pages.dev`; test: `https://*.mandapp.pages.dev,http://localhost:8080`).
@@ -74,6 +72,44 @@ price to `_shared/prices.ts`.
    only prod). In PostHog → Project settings, turn on "Discard client IP data".
 6. **Make yourself owner**: sign in once in the app, then in the SQL editor:
    `update profiles set plan = 'owner' where user_id = (select id from auth.users where email = 'your@address');`
+
+## Sign-in e-mail (Resend)
+
+Supabase only lets you edit the e-mail templates once it sends through your own SMTP. Resend needs a domain you own
+(DNS in Cloudflare makes it one click). Free plan: 3 000 e-mails a month, 100 a day.
+
+1. resend.com → sign up → **Domains → Add domain**: the app's domain (or a subdomain such as `mail.<domain>`), region
+   **Ireland (eu-west-1)**. Add the DNS records it shows (the "Sign in to Cloudflare" button adds them for you), then Verify.
+2. **API Keys → Create**: permission "Sending access", only that domain. Copy it straight into step 3; it is not shown again
+   and goes nowhere else.
+3. Supabase (each project) → Authentication → Emails → **SMTP Settings** → enable custom SMTP:
+   host `smtp.resend.com`, port `465`, username `resend`, password = the API key, sender e-mail `login@<domain>`,
+   sender name `Mandapp`.
+4. Authentication → Emails → **Templates**: paste `supabase/templates/magic_link.html` into **Magic link or OTP** and
+   **Confirm sign up**, subject `Your Mandapp sign-in code`. The template has `{{ .Token }}` (the 6-digit code) and the link.
+5. Authentication → **Rate Limits**: e-mails per hour, e.g. 60.
+
+## Publishing Google sign-in
+
+While the Google Auth Platform app is in "Testing", only the listed test users can sign in.
+Before testers join:
+
+1. Google Auth Platform → **Branding**: app name, support e-mail, home page `https://<domain>/`, privacy policy
+   `https://<domain>/privacy`, authorized domain `<domain>`. Leave the logo empty: a logo makes Google require brand
+   verification first.
+2. **Audience → Publish app** → In production. With only the default scopes (email, profile, openid) this needs no Google
+   review and works at once.
+3. Google's screen then says "continue to `<ref>.supabase.co`". To show the own domain there instead, verify the domain in
+   Google Search Console and request brand verification (a few days), or later use a Supabase custom domain
+   (`auth.<domain>`, paid add-on) and change the redirect URI to it.
+
+## Privacy policy
+
+`privacy.html` (served at `/privacy`, linked from the landing page footer, the sign-in page and 我 → Account). It names the
+data we keep, the services that process it and how long. Keep it true: a new table with personal data, a new service or
+a new kind of event = a line there, in the same PR. Retention is enforced by `admin.prune_usage()` (pg_cron, nightly,
+migration `20261205150000_privacy_retention.sql`). The controller name and contact address are still to be filled in
+(`data-fill` spots).
 
 ## Local development
 
