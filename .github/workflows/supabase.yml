@@ -44,7 +44,7 @@ jobs:
           v=$(echo "$out" | grep -o 'repair --status reverted [0-9 ]*' | head -1 | sed 's/repair --status reverted //')
           if [ "$GITHUB_EVENT_NAME" = "pull_request" ] && [ -n "$v" ]; then
             echo "Test project has migrations from another branch: $v. Marking them reverted and pushing again."
-            supabase migration repair --status reverted $v --remote
+            supabase migration repair --status reverted $v --remote --yes
             supabase db push --remote --password "$SUPABASE_DB_PASSWORD" --yes --include-all
           else exit 1; fi
       - name: Edge Functions

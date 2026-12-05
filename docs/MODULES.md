@@ -38,7 +38,7 @@ end of the main script in `index.html`; new parts live in their own file.
 |---|---|
 | `h(tag, attrs, ...children)` | creates an element (`class`, `onclick`, `style` … as attributes) |
 | `$(selector)`, `toast(text)`, `openSheet(contentElement)`, `closeSheet()` | UI helpers |
-| `profile()`, `saveProfile(p)` | the learner profile: `level`, `placement`, `minutesPerDay`, `daysPerWeek`, `focus`, `goals`, `goalDate`, `interests`, `newPerDay` |
+| `profile()`, `saveProfile(p)` | the learner profile: `level`, `placement`, `minutesPerDay`, `daysPerWeek`, `focus`, `goals`, `goalDate`, `interests` (free text, device only), `interestIds` (see `Mandapp.interests`), `newPerDay` |
 | `addWords(list, card?)` | bulk add `[{ hanzi, extra }]` without a toast per word; `card` can transform the new card (e.g. known) |
 | `words()` | all word cards (`hanzi`, `pinyin`, `en`, `card` (FSRS), `hsk` …) |
 | `hsk()` | `{ word: HSK level 1–6 }` |
@@ -54,6 +54,7 @@ end of the main script in `index.html`; new parts live in their own file.
 | `dayKey()`, `fmtIvl(ms)` | dates |
 | `SK()` | the shadow part: `sentences()` (the sentence bank: native recordings when a pack has `native: true`, otherwise text items read by Azure), `audio(item)` (Blob, or null without native audio or an Azure key: fall back to `ctx.speak`), `sayWord(zh)` (a word: AI voice or device voice; a native source can be plugged in with `WORD_SOURCE` in skugga.js), `nativeOn()`, `whenReady()`, `startTopic(words, title)`, `shadowTexts(lines, { title, source })` (shadow any Chinese lines `[{ zh, pinyin?, sv?, voice?, style? }]`, read by Azure), `show(view)` |
 | `Mandapp.difficulty` | difficulty of generated Chinese: `prompt(area)` (a sentence for the prompt), `picker(area)` (the Easy/Medium/Hard control), `base()` (HSK level from the placement test); areas `shadow`, `listen`, `topic`, `scene` |
+| `Mandapp.interests` | the learner's interests (fixed list = `bank_interests`): `ids()`, `summary()` (for prompts), `order(items)` / `pick(items)` (lean a list of sentences with `topics` towards the interests), `suggest(ids, by)` (shown on Home for a yes/no), `picker(set, onChange)` |
 | `Mandapp.voice` | Azure read-aloud: `speak(text, o)`, `blob(text, o)` (mp3 Blob), `on()` |
 
 ## Exercise info (the i button)

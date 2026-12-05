@@ -222,10 +222,10 @@
   /* ---------- deep step 1: about you ---------- */
   function about() {
     S.step = "about"; const p = ctx.profile() || {}; const A = S.about;
-    Object.assign(A, { minutesPerDay: A.minutesPerDay || p.minutesPerDay || 30, daysPerWeek: A.daysPerWeek || p.daysPerWeek || 5, focus: A.focus || p.focus || ["listening", "speaking"], goals: A.goals != null ? A.goals : (p.goals || ""), goalDate: A.goalDate || p.goalDate || "", interests: A.interests != null ? A.interests : (p.interests || "") });
+    Object.assign(A, { minutesPerDay: A.minutesPerDay || p.minutesPerDay || 30, daysPerWeek: A.daysPerWeek || p.daysPerWeek || 5, focus: A.focus || p.focus || ["listening", "speaking"], goals: A.goals != null ? A.goals : (p.goals || ""), goalDate: A.goalDate || p.goalDate || "", interests: A.interests != null ? A.interests : (p.interests || ""), interestIds: A.interestIds || (Mandapp.interests ? Mandapp.interests.ids() : []) });
     const goals = h("input", { type: "text", value: A.goals, placeholder: t("e.g. pass HSK 5 in June"), oninput: e => A.goals = e.target.value });
     const date = h("input", { type: "date", value: A.goalDate, oninput: e => A.goalDate = e.target.value, style: "max-width:200px" });
-    const ints = h("input", { type: "text", value: A.interests, placeholder: t("e.g. cooking, football, travel in Taiwan"), oninput: e => A.interests = e.target.value });
+    const ints = h("input", { type: "text", value: A.interests, placeholder: t(Mandapp.interests ? "Anything more specific? (optional)" : "e.g. cooking, football, travel in Taiwan"), oninput: e => A.interests = e.target.value });
     show(deepHeader("How do you want to study?", 1), h("div", { class: "card stack" },
       h("div", { class: "note" }, "First a few questions about how you want to study. The week plan on the start screen is built from them."),
       h("label", { class: "lbl" }, "Language / 语言"),
@@ -238,7 +238,9 @@
       chips(FOCUS, A.focus, true, v => A.focus = v),
       h("label", { class: "lbl" }, "Goal"), goals,
       h("label", { class: "lbl" }, "Goal date (optional)"), date,
-      h("label", { class: "lbl" }, "Interests (used in texts and example sentences)"), ints,
+      h("label", { class: "lbl" }, "Interests (used in texts and example sentences)"),
+      Mandapp.interests ? Mandapp.interests.picker(new Set(A.interestIds), sel => { A.interestIds = [...sel]; A.pickedInterests = true; }) : null,
+      ints,
       h("button", { class: "btn primary block", type: "button", onclick: () => selfAssess() }, "Next"),
       h("button", { class: "btn block", type: "button", onclick: () => { saveAbout(); ctx.toast(t("Saved")); location.hash = "hem"; } }, "Only save this, skip the test")));
   }
@@ -247,7 +249,16 @@
     if (S.mode === "deep" && A.minutesPerDay) Object.assign(p, { minutesPerDay: A.minutesPerDay, daysPerWeek: A.daysPerWeek, focus: A.focus || [], goals: (A.goals || "").trim(), goalDate: A.goalDate || "", interests: (A.interests || "").trim() });
     Object.assign(p, extra || {});
     if (Mandapp.week) Mandapp.week.reset();
-    return ctx.saveProfile(p).catch(e => console.warn("placement save", e));
+    return ctx.saveProfile(p).then(() => interestsAfter()).catch(e => console.warn("placement save", e));
+  }
+
+  // interests picked in the deep test are the learner's own choice (confirmed); words in the goal or the free text only
+  // become suggestions that the learner says yes or no to on Home
+  function interestsAfter() {
+    const I = Mandapp.interests; if (!I) return; const A = S.about;
+    const more = I.fromText([A.goals, A.interests].join(" "));
+    if (S.mode === "deep" && A.pickedInterests) return I.set(A.interestIds || []).then(() => I.suggest(more.filter(id => !(A.interestIds || []).includes(id)), "placement"));
+    return I.suggest(more, "placement");
   }
 
   /* ---------- self-assessment (can-do) ---------- */
@@ -665,7 +676,7 @@ Write a short, warm and concrete comment (3–4 sentences) in ${lang}: what the 
     "Export a backup first": "先导出备份", "Back": "返回", "Everything is erased. Pick how to find your level.": "已全部清除。请选择如何测试你的水平。",
     "First a few questions about how you want to study. The week plan on the start screen is built from them.": "先回答几个关于学习方式的问题。首页的周计划会根据这些来安排。",
     "Minutes per day": "每天几分钟", "Days per week": "每周几天", "What do you want to focus on?": "你想重点练习什么？", "Speaking and pronunciation": "口语和发音", "Characters": "汉字",
-    "Goal date (optional)": "目标日期（可选）", "Interests (used in texts and example sentences)": "兴趣（用于文章和例句）", "e.g. cooking, football, travel in Taiwan": "如：做饭、足球、去台湾旅行",
+    "Goal date (optional)": "目标日期（可选）", "Interests (used in texts and example sentences)": "兴趣（用于文章和例句）", "e.g. cooking, football, travel in Taiwan": "如：做饭、足球、去台湾旅行", "Anything more specific? (optional)": "更具体一点？（可选）",
     "Next": "下一步", "Only save this, skip the test": "只保存这些，跳过测试",
     "Which sentence fits you best?": "哪句话最符合你？", "This is only the starting point. The questions after it decide your level.": "这只是起点，后面的题目才决定你的水平。", "Not sure, just start": "不确定，直接开始",
     "I am new to Chinese, or know only a few words": "我刚开始学中文，或者只认识几个词", "I can greet people, introduce myself and use very simple phrases": "我会打招呼、自我介绍，会用很简单的句子",

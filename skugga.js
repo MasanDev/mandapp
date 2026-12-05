@@ -1173,7 +1173,7 @@ function setTxt(m) { TXT = m; TXT_PEEK = false; try { localStorage.setItem("shad
 $("#txtChip").onclick = () => { const i = TXT_MODES.findIndex(x => x[0] === txtMode()); setTxt(TXT_MODES[(i + 1) % TXT_MODES.length][0]); };
 document.querySelector("#v-ova .sentcard").addEventListener("click", () => { if (!CUR) return; TXT_PEEK = !TXT_PEEK; applyText(); });
 { let r = "1"; try { r = localStorage.getItem("studio-speed") || "1"; } catch { } setSpeed(r); };
-$("#randSent").onclick = () => { const S = practiceItems().filter(isSentence); if (S.length) selectItem(S[Math.floor(Math.random() * S.length)].id); };
+$("#randSent").onclick = () => { const S = practiceItems().filter(isSentence); if (S.length) selectItem(pickInterest(S).id); };
 async function renderRelated() {
   const box = $("#related"); box.replaceChildren(); if (!CUR || isSentence(CUR)) return;
   const hits = sentencesWith(CUR.zh).slice(0, 6); if (!hits.length) return;
@@ -1446,7 +1446,7 @@ function renderFree() {
   const hits = h("div", { class: "stack", style: "gap:4px" });
   const asked = new Set(); const run = () => { const v = q.value.trim(); hits.replaceChildren(); if (!v) return; const r = bankItems().filter(i => i.zh.includes(v)).slice(0, 20); let wait = false; if (r.length < 20 && srvIn() && !asked.has(v)) { asked.add(v); wait = true; srvWord(v).then(x => { if (q.value.trim() === v && (x.length || !r.length)) run(); }); } if (!r.length) { hits.append(h("div", { class: "note" }, T(wait ? "Finding sentences…" : "No sentence with this word yet. Try another word."))); return; } r.forEach(it => hits.append(h("button", { type: "button", class: "hrowbtn", style: "text-align:left", onclick: () => freeItem(it) }, h("span", { class: "zh" }, it.zh), it.sv ? h("small", null, " · " + it.sv) : null))); };
   q.oninput = () => { clearTimeout(q._t); q._t = setTimeout(run, 200); };
-  const rnd = h("button", { class: "btn", type: "button", onclick: () => { const lv = window.Mandapp && Mandapp.level; const all = sentencePool(); const fit = lv ? all.filter(i => lv.fits(i.zh)) : []; const P = fit.length ? fit : all; freeItem(P[Math.floor(Math.random() * P.length)]); } }, nat ? "Random native" : "Random sentence");
+  const rnd = h("button", { class: "btn", type: "button", onclick: () => { const lv = window.Mandapp && Mandapp.level; const all = sentencePool(); const fit = lv ? all.filter(i => lv.fits(i.zh)) : []; const P = fit.length ? fit : all; if (P.length) freeItem(pickInterest(P)); } }, nat ? "Random native" : "Random sentence");
   box.replaceChildren(h("span", { class: "lbl" }, nat ? T("Native recordings ({n})", { n: sentencePool().length }) : T("New sentence")), nat ? h("div", { class: "row" }, q, rnd) : h("div", { class: "stack", style: "gap:8px" }, q, rnd), hits,
     nat ? null : h("div", { class: "note" }, T("Read by the Azure or Qwen voice, or the device voice without a key.")));
 }
@@ -1556,6 +1556,9 @@ const LS_SIZE = 10;
 async function lsSrs() { if (!LS.srs) LS.srs = (await DB.get("kv", "lsrs")) || {}; return LS.srs; }
 function lsPool() { const [a, b] = LS_LEN[LS.len]; return bankItems().filter(i => { const n = hanCount(i.zh); return n >= a && n <= b; }); }
 const lsGenItems = () => ITEMS.filter(i => i.gen === "listen");
+// the learner's interests (modules/interests.js): about 60 % of new sentences on their topics, the rest mixed
+const byInterest = a => window.Mandapp && Mandapp.interests ? Mandapp.interests.order(a) : a;
+const pickInterest = a => window.Mandapp && Mandapp.interests ? Mandapp.interests.pick(a) : a[Math.floor(Math.random() * a.length)];
 // Every sentence must have more than 90 % known words (Mandapp.coverage.FLOOR), and the new ones together aim at the
 // Listen difficulty's share (98 / 95 / 90 %, Mandapp.coverage.listenTarget). Without the coverage module nothing is filtered.
 const lsCov = () => window.Mandapp && Mandapp.coverage && Mandapp.coverage.pickSession ? Mandapp.coverage : null;
@@ -1567,9 +1570,9 @@ async function lsBuild() {
   const shuffled = a => a.map(x => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
   const due = all.filter(i => S[i.id] && S[i.id].due <= end && lsOk(i)).sort((a, b) => S[a.id].due - S[b.id].due).slice(0, Math.ceil(LS_SIZE / 2)).map(i => i.id);
   const lv = window.Mandapp && Mandapp.level; const unheard = pool.filter(i => !S[i.id] && !due.includes(i.id));
-  const order = [...new Set(shuffled(lv ? unheard.filter(i => lv.fits(i.zh)) : []).concat(shuffled(unheard)))];
+  const order = [...new Set(byInterest(shuffled(lv ? unheard.filter(i => lv.fits(i.zh)) : [])).concat(byInterest(shuffled(unheard))))];
   const fresh = (C ? C.pickSession(order, LS_SIZE - due.length) : order.slice(0, LS_SIZE - due.length)).map(i => i.id);
-  const restPool = shuffled(pool.filter(i => !due.includes(i.id) && !fresh.includes(i.id)));
+  const restPool = byInterest(shuffled(pool.filter(i => !due.includes(i.id) && !fresh.includes(i.id))));
   const rest = (C ? C.pickSession(restPool, LS_SIZE - due.length - fresh.length) : restPool.slice(0, LS_SIZE - due.length - fresh.length)).map(i => i.id);
   // too few at the chosen length among sentences with enough known words: take other lengths too (new ones first)
   let other = [];

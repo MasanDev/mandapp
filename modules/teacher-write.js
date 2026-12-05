@@ -82,17 +82,18 @@
     async revert(u, ctx) { Mandapp.week.setTarget(u.exercise, u.prev); if (ctx.refreshHome) ctx.refreshHome(); }
   });
 
+  const INTEREST_IDS = window.Mandapp && Mandapp.interests ? Mandapp.interests.LIST.map(x => x.id) : ["daily","food","travel","transport","work","business","tech","study","sports","football","music","film","books","shopping","money","family","social","nature","pets","culture","games","city","news","science"];
   const PROFILE = {
     goals: v => String(v).slice(0, 200), goalDate: v => /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : (() => { throw new Error("goalDate must be YYYY-MM-DD"); })(),
-    interests: v => String(v).slice(0, 200), focus: v => (Array.isArray(v) ? v : []).filter(x => ["listening", "speaking", "reading", "vocabulary", "tones", "characters"].includes(x)),
+    interests: v => String(v).slice(0, 200), interestIds: v => (Array.isArray(v) ? v : []).filter(x => INTEREST_IDS.includes(x)).slice(0, 8), focus: v => (Array.isArray(v) ? v : []).filter(x => ["listening", "speaking", "reading", "vocabulary", "tones", "characters"].includes(x)),
     minutesPerDay: v => Math.max(5, Math.min(240, v | 0)), daysPerWeek: v => Math.max(1, Math.min(7, v | 0)), newPerDay: v => Math.max(0, Math.min(50, v | 0))
   };
-  const FIELD = { goals: "Goal", goalDate: "Goal date", interests: "Interests", focus: "Focus", minutesPerDay: "Minutes per day", daysPerWeek: "Days per week", newPerDay: "New words per day" };
-  const show = v => Array.isArray(v) ? v.join(", ") : (v === "" || v == null ? "–" : String(v));
+  const FIELD = { goals: "Goal", goalDate: "Goal date", interests: "Interests (more specific)", interestIds: "Interests", focus: "Focus", minutesPerDay: "Minutes per day", daysPerWeek: "Days per week", newPerDay: "New words per day" };
+  const show = v => Array.isArray(v) ? v.map(x => Mandapp.interests && INTEREST_IDS.includes(x) ? Mandapp.interests.label(x) : x).join(", ") : (v === "" || v == null ? "–" : String(v));
   reg({
     name: "update_profile",
-    description: "Change the learner's study settings: goals, goalDate (YYYY-MM-DD), interests, focus (listening, speaking, reading, vocabulary, tones, characters), minutesPerDay (5–240), daysPerWeek (1–7), newPerDay (new words per day, 0–50). Only include fields that change. The level cannot be changed here (only by the placement test). Requires approval.",
-    input_schema: { type: "object", properties: { goals: { type: "string" }, goalDate: { type: "string" }, interests: { type: "string" }, focus: { type: "array", items: { type: "string", enum: ["listening", "speaking", "reading", "vocabulary", "tones", "characters"] } }, minutesPerDay: { type: "integer" }, daysPerWeek: { type: "integer" }, newPerDay: { type: "integer" } }, additionalProperties: false },
+    description: "Change the learner's study settings: goals, goalDate (YYYY-MM-DD), interestIds (topics from the fixed list; they steer which sentences, texts and scenes the learner gets; send the whole new list; to only propose some, use suggest_interests instead), interests (optional free text that makes them more specific, e.g. Italian cooking), focus (listening, speaking, reading, vocabulary, tones, characters), minutesPerDay (5–240), daysPerWeek (1–7), newPerDay (new words per day, 0–50). Only include fields that change. The level cannot be changed here (only by the placement test). Requires approval.",
+    input_schema: { type: "object", properties: { goals: { type: "string" }, goalDate: { type: "string" }, interests: { type: "string" }, interestIds: { type: "array", items: { type: "string", enum: INTEREST_IDS }, maxItems: 8 }, focus: { type: "array", items: { type: "string", enum: ["listening", "speaking", "reading", "vocabulary", "tones", "characters"] } }, minutesPerDay: { type: "integer" }, daysPerWeek: { type: "integer" }, newPerDay: { type: "integer" } }, additionalProperties: false },
     describe(i, ctx) {
       const p = ctx.profile() || {};
       return t("Change your settings:") + " " + Object.keys(i).filter(k => PROFILE[k]).map(k => { let v; try { v = PROFILE[k](i[k]); } catch { v = i[k]; } return t(FIELD[k]) + " " + show(p[k]) + " → " + show(v); }).join("; ");
@@ -102,9 +103,10 @@
       for (const k of Object.keys(i)) { if (!PROFILE[k]) continue; prev[k] = p[k] === undefined ? null : p[k]; p[k] = changed[k] = PROFILE[k](i[k]); }
       if (!Object.keys(changed).length) throw new Error("no valid fields");
       await ctx.saveProfile(p);
+      if (changed.interestIds && Mandapp.interests) await Mandapp.interests.set(changed.interestIds);
       return { result: { changed, note: "Weekly targets keep this week's plan; new time/focus applies from next week." }, undo: { prev } };
     },
-    async revert(u, ctx) { const p = Object.assign({}, ctx.profile() || {}); for (const [k, v] of Object.entries((u && u.prev) || {})) { if (v === null) delete p[k]; else p[k] = v; } await ctx.saveProfile(p); }
+    async revert(u, ctx) { const p = Object.assign({}, ctx.profile() || {}); for (const [k, v] of Object.entries((u && u.prev) || {})) { if (v === null) delete p[k]; else p[k] = v; } await ctx.saveProfile(p); if (u && u.prev && "interestIds" in u.prev && Mandapp.interests) await Mandapp.interests.set(u.prev.interestIds || []); }
   });
 
   I18N.add("zh", {
@@ -112,6 +114,6 @@
     "Add {n} words you already know: {list}": "把 {n} 个你已经认识的词加入词库：{list}", "Mark {n} words in your word bank as known: {list}": "把词库里的 {n} 个词标为已认识：{list}", "These words are already known in your word bank": "这些词在词库里已经是已认识的",
     "Mark {n} words for extra practice: {list}": "把 {n} 个词标记为额外练习：{list}", "Remove the extra-practice mark from {n} words: {list}": "取消 {n} 个词的额外练习标记：{list}",
     "This week's target for {e}: {a} → {b}": "本周“{e}”的目标：{a} → {b}", "Change your settings:": "修改你的设置：",
-    "Goal date": "目标日期", "Interests": "兴趣", "Focus": "重点", "Minutes per day": "每天几分钟", "Days per week": "每周几天"
+    "Goal date": "目标日期", "Interests": "兴趣", "Interests (more specific)": "兴趣（更具体）", "Focus": "重点", "Minutes per day": "每天几分钟", "Days per week": "每周几天"
   });
 })();

@@ -44,7 +44,7 @@ How to teach:
   const RUN = {
     get_learner() {
       const p = ctx.profile() || {}; const plan = Mandapp.week ? Mandapp.week.plan() : null; const week = Mandapp.activity.thisWeek();
-      return { summary: ctx.profileSummary(), level: p.level, placement: p.placement ? { date: p.placement.date, summary: p.placement.summary } : null, goals: p.goals || "", goalDate: p.goalDate || "", focus: p.focus || [], minutesPerDay: p.minutesPerDay || null, daysPerWeek: p.daysPerWeek || null, interests: p.interests || "", newWordsPerDay: p.newPerDay,
+      return { summary: ctx.profileSummary(), level: p.level, placement: p.placement ? { date: p.placement.date, summary: p.placement.summary } : null, goals: p.goals || "", goalDate: p.goalDate || "", focus: p.focus || [], minutesPerDay: p.minutesPerDay || null, daysPerWeek: p.daysPerWeek || null, interests: Mandapp.interests ? Mandapp.interests.summary() : (p.interests || ""), interestIds: Mandapp.interests ? Mandapp.interests.ids() : [], interestsWaitingForYes: Mandapp.interests ? Mandapp.interests.suggestions().map(x => x.id) : [], newWordsPerDay: p.newPerDay,
         thisWeek: plan ? plan.goals.map(g => ({ exercise: g.type, done: week[g.type] || 0, target: g.target })) : [], daysStudiedThisWeek: Mandapp.week ? Mandapp.week.daysStudied() : null, wordBankSize: ctx.words().length,
         difficultyOfGeneratedTexts: Mandapp.difficulty ? Object.assign({ note: "Easy = a bit below the level, medium = at it or slightly above, hard = above. Change with set_difficulty." }, Mandapp.difficulty.all()) : null };
     },
