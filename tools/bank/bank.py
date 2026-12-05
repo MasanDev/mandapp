@@ -18,6 +18,7 @@ import argparse
 import json
 import os
 import random
+import re
 import sys
 import time
 from collections import Counter, defaultdict
@@ -518,6 +519,30 @@ def upload(args):
         print(f"uploaded {min(i + 500, len(rows))}/{len(rows)}")
 
 
+def sql(args):
+    """bank/sentences.json → a Supabase migration that upserts every sentence (the cloud session cannot reach Supabase, so the
+    bank reaches the test and prod projects through .github/workflows/supabase.yml). A new export = a new migration file."""
+    rows = jload(os.path.join(OUT_DIR, "sentences.json"), [])
+    han = re.compile(r"[\u3400-\u9fff]")
+    out = [{"id": s["id"], "zh": s["zh"], "pinyin": s["pinyin"], "en": s["en"], "hsk": s["hsk"], "c": len(han.findall(s["zh"])),
+            "w": s.get("w", []), "p": s.get("p", []), "f": s.get("focus"), "t": s.get("t", []), "r": s.get("r") or "neutral",
+            "run": s.get("run")} for s in rows]
+    body = "[\n" + ",\n".join(json.dumps(o, ensure_ascii=False, separators=(",", ":")) for o in out) + "\n]"
+    assert "$bank$" not in body
+    path = args.out
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(f"-- {len(out)} example sentences from bank/sentences.json (written by tools/bank/bank.py sql). Upsert: safe to re-run.\n"
+                "insert into public.bank_sentences (id, zh, pinyin, en, hsk, chars, words, patterns, focus, topics, register, source, run)\n"
+                "select j->>'id', j->>'zh', j->>'pinyin', j->>'en', (j->>'hsk')::smallint, (j->>'c')::smallint,\n"
+                "  array(select jsonb_array_elements_text(j->'w')), array(select jsonb_array_elements_text(j->'p')), j->>'f',\n"
+                "  array(select jsonb_array_elements_text(j->'t')), j->>'r', 'batch', j->>'run'\n"
+                "from jsonb_array_elements($bank$" + body + "$bank$::jsonb) j\n"
+                "on conflict (id) do update set zh = excluded.zh, pinyin = excluded.pinyin, en = excluded.en, hsk = excluded.hsk,\n"
+                "  chars = excluded.chars, words = excluded.words, patterns = excluded.patterns, focus = excluded.focus,\n"
+                "  topics = excluded.topics, register = excluded.register, run = excluded.run;\n")
+    print(f"{len(out)} sentences → {path}")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -529,13 +554,14 @@ def main():
     sub.add_parser("retag-bank")
     a = sub.add_parser("export"); a.add_argument("--fresh", action="store_true", help="drop sentences not in any local run")
     sub.add_parser("upload")
+    a = sub.add_parser("sql"); a.add_argument("--out", required=True)
     a = sub.add_parser("dry"); a.add_argument("--run", required=True)
     args = ap.parse_args()
     if args.cmd == "dry":   # print the first requests without calling the API
         g = gen_requests(args.run)
         print(json.dumps(g[0], ensure_ascii=False, indent=1)[:3000]); print(len(g), "requests")
         return
-    {"plan": plan, "run": run, "cost": cost, "export": export, "upload": upload, "retag": retag, "repinyin": repinyin, "retag-bank": retag_bank}[args.cmd](args)
+    {"plan": plan, "run": run, "cost": cost, "export": export, "upload": upload, "retag": retag, "repinyin": repinyin, "retag-bank": retag_bank, "sql": sql}[args.cmd](args)
 
 
 if __name__ == "__main__":
