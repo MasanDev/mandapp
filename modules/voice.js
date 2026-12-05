@@ -127,7 +127,11 @@
   const available = () => { if (provider() === "qwen") return QV(); try { const l = JSON.parse(ls(LS_LIST) || "null"); return Array.isArray(l) && l.length ? AZ_VOICES.filter(v => l.includes(v.id)) : AZ_VOICES; } catch { return AZ_VOICES; } };
   const on = () => provider() === "qwen" ? qwenOn() : !!key();
   // dialect voices for the current setting (empty = standard Mandarin)
+  // Dialects are switched off for now (Mattias 2026-12-05: not good enough yet); everything is read in standard Mandarin.
+  // Set to true to bring back the dialect settings, "Use local dialect" in scenes and the regional voices.
+  const DIA_ON = false;
   function dialectPool() {
+    if (!DIA_ON) return [];
     if (provider() !== "qwen") return [];
     const d = opts().dialect; if (!d) return [];
     if (qm() === "qa31") return QA_MULTI;
@@ -144,7 +148,7 @@
     const o = opts(); const used = new Set((taken || []).concat(o.learner ? [o.learner] : [])); const av = available();
     for (const p of people || []) {
       // a person with their own dialect (p.lang, "Use local dialect" in scenes) needs one of the four dialect voices
-      const own = provider() === "qwen" && qm() === "qa31" && p.lang ? QA_MULTI : null; const dp = own || dialectPool();
+      const own = DIA_ON && provider() === "qwen" && qm() === "qa31" && p.lang ? QA_MULTI : null; const dp = own || dialectPool();
       const cur = byId(p.voice);
       const inPool = dp.length ? dp.some(v => v.id === p.voice) : !(cur && cur.md);
       if (p.voice && cur && !used.has(p.voice) && inPool) { used.add(p.voice); continue; }
@@ -152,7 +156,7 @@
       const pool = dp.filter(v => !used.has(v.id)).concat(own ? own.filter(v => used.has(v.id)) : []);
       if (pool.length) { const dv = pool.find(v => !g || v.g === g) || pool[0]; p.voice = dv.id; used.add(dv.id); continue; }
       const cands = av.filter(v => !used.has(v.id) && !v.news);
-      const regional = o.accents && p.region ? cands.find(v => v.r && v.r.test(p.region) && (!g || v.g === g)) : null;
+      const regional = o.accents && p.region && (provider() !== "qwen" || DIA_ON) ? cands.find(v => v.r && v.r.test(p.region) && (!g || v.g === g)) : null;
       const pick = regional || cands.find(v => !v.r && (!g || v.g === g) && v.a === a) || cands.find(v => !v.r && (!g || v.g === g) && v.a === "y") || cands.find(v => !v.r && (!g || v.g === g)) || cands.find(v => !v.r) || av[0];
       p.voice = pick.id; used.add(pick.id);
     }
@@ -200,6 +204,7 @@
   }
   // the dialect code for a text read by a dialect voice (shuffle: the same text always gets the same dialect)
   function qaLang(text) {
+    if (!DIA_ON) return "";
     const d = opts().dialect; if (!d) return "";
     if (d !== "shuffle" && d !== "shuffle-all") return d;
     const list = QA_DIALECTS.filter(x => /^zh-/.test(x[0]) && (d === "shuffle-all" || x[2])).map(x => x[0]);
@@ -213,7 +218,7 @@
         const hit = await ctx.kv.get(k); if (hit && hit.byteLength) { touch(k); return hit; }
         const buf = await Qwen.tts(text, voice, { model: "q3" }); await ctx.kv.set(k, buf); touch(k); return buf;
       }
-      const v = byId(voice) || {}; const lang = v.md ? (langOver != null ? langOver : qaLang(text)) : ""; const ins = qInstr(style, extra);
+      const v = byId(voice) || {}; const lang = DIA_ON && v.md ? (langOver != null ? langOver : qaLang(text)) : ""; const ins = qInstr(style, extra);
       const r = Math.max(0.5, Math.min(2, 1 + (+rate || 0) / 100));
       const k = "voice:qa:" + hash([voice, lang, ins, r, text].join("|"));
       const hit = await ctx.kv.get(k); if (hit && hit.byteLength) { touch(k); hit.rateIn = true; return hit; }
@@ -366,13 +371,13 @@
         ...(q ? [h("label", { class: "small" }, t("Voice model")), model, h("div", { class: "row" }, test), note] : [keyIn, h("div", { class: "row", style: "gap:8px;align-items:center" }, h("span", { class: "small" }, t("Region")), reg), h("div", { class: "row" }, test, del), note]),
         h("label", { class: "small" }, t("Voice for texts and shadowing")), withTry(narr, t("Voice for texts and shadowing")),
         h("label", { class: "small" }, t("Voice for your own lines")), withTry(lrn, t("Voice for your own lines")),
-        ...(q ? [h("label", { class: "small" }, t("Dialect")), dia, diaNote, h("label", { class: "small" }, qa ? t("Listen to a dialect") : t("Listen to a dialect voice")),
+        ...(q && DIA_ON ? [h("label", { class: "small" }, t("Dialect")), dia, diaNote, h("label", { class: "small" }, qa ? t("Listen to a dialect") : t("Listen to a dialect voice")),
           qa ? h("div", { class: "row", style: "gap:8px;align-items:center;flex-wrap:nowrap" }, (diaVoice.style.cssText = "flex:1;min-width:0", diaVoice), diaTry) : withTry(diaVoice, t("Dialect voices"))] : []),
         h("label", { class: "small" }, t("Speed")), rate,
         ...(qa ? [h("label", { class: "row small" }, insOn, " ", t("Steer the voice with instructions")),
           h("label", { class: "small" }, t("How the voice should speak")), insTxt,
           h("div", { class: "note" }, t("The mood of people in dialogues is sent as an instruction too, together with your text. Write in Chinese or English; leave out the dialect, it is set above."))] : []),
-        h("label", { class: "row small" }, acc, " ", qa ? t("Northeast voice (龙老铁) for people from the Northeast") : q ? t("Regional voices for people from Beijing, Tianjin, Nanjing, Shaanxi, Sichuan, Shanghai, Fujian or Guangdong/Hong Kong") : t("Regional accents for people from those regions (Northeast, Sichuan, Shaanxi, Henan, Shandong)")));
+        q && !DIA_ON ? null : h("label", { class: "row small" }, acc, " ", qa ? t("Northeast voice (龙老铁) for people from the Northeast") : q ? t("Regional voices for people from Beijing, Tianjin, Nanjing, Shaanxi, Sichuan, Shanghai, Fujian or Guangdong/Hong Kong") : t("Regional accents for people from those regions (Northeast, Sichuan, Shaanxi, Henan, Shandong)")));
     }
     draw();
     wrap.append(h("label", { class: "lbl" }, "Chinese voice (optional)"), prov, inner);
@@ -380,7 +385,7 @@
   }
 
   const name = id => (byId(id) || { n: id }).n;
-  Mandapp.voice = { on, speak, blob, varied, preview, stop, pauseToggle, isPaused, cast, learnerVoice, settings, choose, msg: e => t(MSG[e && e.code] || MSG.azure_http), name, narrator: () => opts().narrator, STYLES, VOICES: AZ_VOICES, QW_VOICES, QA_VOICES, QA_MULTI, DIALECTS, QA_DIALECTS, qwenModel: qm, dialectOf, dialectName, canDialect: () => provider() === "qwen" && qm() === "qa31" && on(), provider, label: () => provider() === "qwen" ? "Qwen" : "Azure", refresh: () => { } };
+  Mandapp.voice = { on, speak, blob, varied, preview, stop, pauseToggle, isPaused, cast, learnerVoice, settings, choose, msg: e => t(MSG[e && e.code] || MSG.azure_http), name, narrator: () => opts().narrator, STYLES, VOICES: AZ_VOICES, QW_VOICES, QA_VOICES, QA_MULTI, DIALECTS, QA_DIALECTS, qwenModel: qm, dialectOf, dialectName, canDialect: () => DIA_ON && provider() === "qwen" && qm() === "qa31" && on(), provider, label: () => provider() === "qwen" ? "Qwen" : "Azure", refresh: () => { } };
   Mandapp.modules.register({ id: "voice", init(c) { ctx = c; } });
   I18N.add("zh", {
     "Chinese voice (Azure, optional)": "中文朗读声音（Azure，可选）", "Azure Speech key": "Azure 语音密钥", "Region": "区域", "Voice for texts": "短文的声音", "Voice for your own lines": "你自己台词的声音",
