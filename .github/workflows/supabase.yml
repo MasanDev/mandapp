@@ -30,13 +30,13 @@ jobs:
       - uses: supabase/setup-cli@v1
         if: steps.chk.outputs.ok == '1'
         with:
-          version: latest
+          version: 3.5.0   # pinned: newer CLIs change the config format; bump deliberately
       - name: Link project
         if: steps.chk.outputs.ok == '1'
         run: supabase link --project-ref "$REF"
       - name: Database migrations
         if: steps.chk.outputs.ok == '1'
-        run: supabase db push
+        run: supabase db push --remote --password "$SUPABASE_DB_PASSWORD" --yes
       - name: Edge Functions
         if: steps.chk.outputs.ok == '1'
-        run: supabase functions deploy --project-ref "$REF"
+        run: supabase functions deploy --remote="$REF" --use-api --yes
