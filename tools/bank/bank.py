@@ -90,7 +90,7 @@ Judge each item:
 - vague: makes no sense without context, or is trivial filler.
 ok = true only if there is no problem at all. Be strict: when in doubt, it is not ok. If only the English is off, \
 give a corrected translation in en_fix (otherwise an empty string). natural is 1–5 (5 = exactly what a native speaker \
-would say)."""
+would say). Do not flag readings that standard dictionaries accept either way, such as a neutral or full tone on the second syllable of 喜欢, 常常, 慢慢, 认识, 东西 (thing), 衣服."""
 
 CHECK_SCHEMA = {
     "type": "object",
@@ -261,6 +261,37 @@ def wait_and_fetch(run, stage, poll=30):
 
 # ---------------------------------------------------------------- candidates (generation → tagged)
 
+NAMES = ["小王", "小李", "小张", "老王", "中国", "北京", "上海", "广州", "深圳", "成都", "西安", "杭州"]
+
+
+def strip_names(zh):
+    """The allowed names and places do not count towards the level (the generator is told to use only these)."""
+    for n in NAMES:
+        zh = zh.replace(n, "，")
+    return zh
+
+
+def retag(args):
+    """Recompute pinyin, words, level and patterns of a run's candidates (after a change in common.py) and drop the
+    old check, so the next `run` checks them again with the new pinyin (the check is cheap: ~0.04 USD per 1 000)."""
+    cands = C.load_jsonl(rp(args.run, "candidates.jsonl"))
+    changed = 0
+    for c in cands:
+        py = C.pinyin_numbers(c["zh"])
+        changed += py != c["pinyin"]
+        level, cov, ws = C.sentence_level(strip_names(c["zh"]))
+        c.update(pinyin=py, hsk=level, cov=round(cov.get(c["target"], 0), 3), w=sorted(set(ws)), p=C.match_patterns(c["zh"]))
+    C.write_jsonl(rp(args.run, "candidates.jsonl"), cands)
+    st = jload(rp(args.run, "state.json"), {})
+    for k in ("check", "check_done"):
+        st.pop(k, None)
+    jsave(rp(args.run, "state.json"), st)
+    for f in ("check-results.jsonl", "accepted.jsonl", "rejected.jsonl"):
+        if os.path.exists(rp(args.run, f)):
+            os.replace(rp(args.run, f), rp(args.run, f + ".old"))
+    print(f"retagged {len(cands)} candidates, pinyin changed in {changed}; run `run` again to re-check")
+
+
 def candidates(run):
     P = {r["id"]: r for r in jload(rp(run, "plan.json"))["requests"]}
     rows = C.load_jsonl(rp(run, "gen-results.jsonl"))
@@ -283,7 +314,7 @@ def candidates(run):
                 stats["duplicate" if zh in seen else "empty"] += 1
                 continue
             seen.add(zh)
-            level, cov, ws = C.sentence_level(zh)
+            level, cov, ws = C.sentence_level(strip_names(zh))
             n_han = sum(1 for c in zh if C.HAN.match(c))
             cands.append({
                 "id": C.sid(zh), "zh": zh, "en": s.get("en", "").strip(), "pinyin": C.pinyin_numbers(zh),
@@ -338,11 +369,12 @@ def accept(run, cands, rows):
             only_en = v["problems"] == ["translation"] and v["en_fix"].strip()
             if only_en:
                 c["en_orig"], c["en"] = c["en"], v["en_fix"].strip()
-            # local rules on top of the check: the level must hold (one level above is allowed), length sane
-            too_hard = c["hsk"] > c["target"] + 1
-            if too_hard:
-                stats["local_too_hard"] += 1
-            if (v["ok"] or only_en) and v["natural"] >= 4 and not too_hard:
+            # The computed HSK level is kept as a tag, not used to reject: the app picks per learner by known-word
+            # coverage, and the HSK 2.0 lists for levels 1–2 are so small (300 words) that good beginner sentences
+            # often land one or two levels up. Sentences more than two levels above their target are counted.
+            if c["hsk"] > c["target"] + 2:
+                stats["level_far_above_target"] += 1
+            if (v["ok"] or only_en) and v["natural"] >= 4:
                 acc.append(c)
             else:
                 rej.append(c)
@@ -437,6 +469,7 @@ def main():
     a = sub.add_parser("plan"); a.add_argument("--run", required=True); a.add_argument("--n", type=int, default=1000); a.add_argument("--seed", type=int, default=1)
     a = sub.add_parser("run"); a.add_argument("--run", required=True); a.add_argument("--poll", type=int, default=30)
     a = sub.add_parser("cost"); a.add_argument("--run", required=True)
+    a = sub.add_parser("retag"); a.add_argument("--run", required=True)
     a = sub.add_parser("export"); a.add_argument("--fresh", action="store_true", help="drop sentences not in any local run")
     sub.add_parser("upload")
     a = sub.add_parser("dry"); a.add_argument("--run", required=True)
@@ -445,7 +478,7 @@ def main():
         g = gen_requests(args.run)
         print(json.dumps(g[0], ensure_ascii=False, indent=1)[:3000]); print(len(g), "requests")
         return
-    {"plan": plan, "run": run, "cost": cost, "export": export, "upload": upload}[args.cmd](args)
+    {"plan": plan, "run": run, "cost": cost, "export": export, "upload": upload, "retag": retag}[args.cmd](args)
 
 
 if __name__ == "__main__":

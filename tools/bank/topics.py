@@ -23,7 +23,7 @@ TOPICS = [
     ("pets", "Pets & animals", "宠物", "cats, dogs, caring for animals"),
     ("culture", "Chinese culture", "中国文化", "festivals, customs, tea, history, etiquette"),
     ("games", "Games & hobbies", "游戏爱好", "video games, board games, photography, crafts"),
-    ("city", "Living in China", "在中国生活", "renting, neighbours, WeChat, paying by phone, daily errands"),
+    ("city", "Living in China", "在中国生活", "renting, neighbours, messaging apps, paying by phone, daily errands"),
     ("news", "News & society", "新闻社会", "neutral news-style sentences about cities, the economy, technology, environment"),
     ("science", "Science & environment", "科学环境", "space, climate, inventions, the environment"),
 ]

@@ -160,27 +160,54 @@ def pinyin_numbers(zh):
     use that reading; everything else comes from pypinyin (MIT), which picks readings by context (看 kan4, 吧 ba5)."""
     from pypinyin import lazy_pinyin, Style
     d = cedict()
+    toks = segment(zh)
     out = []
-    for w in segment(zh):
+    for k, w in enumerate(toks):
         if not HAN.search(w):
             continue
+        prev = next((x for x in reversed(toks[:k]) if HAN.search(x)), "") if k else ""
+        nxt = toks[k + 1] if k + 1 < len(toks) else ""
         readings = {p.lower().replace("u:", "ü") for p, _ in d.get(w, []) if p[:1].islower()}
         if len(w) > 1 and len(readings) == 1 and len(next(iter(readings)).split()) == len(w):
             syl = next(iter(readings)).split()
         else:
             syl = lazy_pinyin(w, style=Style.TONE3, neutral_tone_with_five=True, errors=lambda x: ["?"] * len(x))
             syl = [x.replace("v", "ü") for x in syl]
+        if len(w) == 1:
+            syl = [single_reading(w, prev, nxt, syl[0])]
+        # reduplicated verbs (看看, 谈谈, 教教): the second syllable is neutral
+        if len(w) == 1 and prev == w and out and w in AA_VERBS:
+            syl = [syl[0][:-1] + "5"]
+        elif len(w) == 2 and w[0] == w[1] and w[0] in AA_VERBS:
+            syl = [single_reading(w[0], prev, nxt, syl[0]), syl[0][:-1] + "5"]
         for c, x in zip(w, syl):
             if c == "一":
                 x = "yi1"
             elif c == "不":
                 x = "bu4"
-            elif w == "得":
-                x = "de5"
-            elif c == "儿" and len(w) > 1 and x in ("er5", "er2"):
-                x = "r5"
             out.append(x if x[-1:].isdigit() else x + "5")
     return " ".join(out)
+
+
+AA_VERBS = set("看听说想试谈聊走问找等学写读讲教尝玩坐逛转查算猜练聊商量摸闻洗擦扫修跑跳动笑")
+SUBJ = {"我", "你", "他", "她", "它", "我们", "你们", "他们", "她们", "咱们", "大家", "谁", "就", "也", "还", "都", "总", "又", "可", "真", "非", "必须", "还是", "可能", "恐怕", "肯定"}
+
+
+def single_reading(c, prev, nxt, guess):
+    """Context rules for one-character words that pypinyin gets wrong in the trial run (2026-12-05)."""
+    if c == "得":   # 我得走了 dei3 'must'; 跑得快 / 长得高 de5
+        return "dei3" if prev in SUBJ else "de5"
+    if c == "长":   # 长得 / 长大 / 长高 zhang3, otherwise 'long' chang2 (太长了, 很长)
+        if nxt[:1] == "了" and prev in ("头发", "指甲", "胡子", "个子", "孩子", "草", "树"):
+            return "zhang3"   # 头发长了 'the hair has grown'
+        return "zhang3" if nxt[:1] in ("得", "高", "胖", "出", "成") and prev not in ("很", "太", "真", "多", "这么", "那么", "比较", "挺", "更", "最") else "chang2"
+    if c == "曲":   # 钢琴曲 / 歌曲 qu3 (弯曲 is a word of its own)
+        return "qu3"
+    if c == "教":   # teach jiao1 (教室, 教育 are words of their own)
+        return "jiao1"
+    if c == "地" and prev and nxt:   # adverbial 地 between words (慢慢地走) de5; 地 at the start is a noun di4
+        return "de5" if guess in ("de5", "di4") and nxt[:1] not in ("上", "下", "方", "图", "铁", "址") else guess
+    return guess
 
 
 def match_patterns(zh, max_level=6):
