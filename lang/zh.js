@@ -274,6 +274,8 @@ I18N.add("zh", {
   "Characters or pinyin (optional)": "汉字或拼音（可不填）", "Check": "检查", "Correct!": "正确！", "Right sound, other characters": "读音对，汉字不同",
   "Right syllables, wrong tone": "音节对，声调错", "Right syllables (no tones typed)": "音节对（没写声调）", "Not quite": "不太对", "Did you recall it? Grade yourself.": "想起来了吗？给自己打分。",
   "Also recall the Chinese from the meaning (typed or said)": "也从意思回想中文（写出或说出）",
+  "✍ Write the characters by hand, stroke by stroke": "✍ 手写汉字，一笔一笔写", "⌨ Type instead": "⌨ 改为输入", "Write the Chinese word": "写出这个中文词", "No stroke data for this word. Type it instead.": "这个词没有笔画数据，请改为输入。",
+  "Written from memory!": "凭记忆写对了！", "Written, with a few wrong strokes": "写出来了，有几笔写错", "Written with hints": "靠提示写出来", "Needed many hints": "用了很多提示",
   "How you answer": "回答方式", "Rate how much I caught": "评估听懂了多少", "Type what I hear (dictation)": "写下听到的（听写）",
   "Type the sentence in characters or in pinyin with tone numbers (ni3 hao3). The app compares it syllable by syllable and shows tone errors, same-sound characters and missed words.": "用汉字或带声调数字的拼音（ni3 hao3）写下这句话。应用会逐个音节比较，标出声调错误、同音别字和漏掉的词。",
   "Type what you hear: characters or pinyin (wo3 xiang3…)": "写下你听到的：汉字或拼音（wo3 xiang3…）", "Dictation": "听写", "I can't, show me": "写不出来，直接看答案",

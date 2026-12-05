@@ -280,7 +280,8 @@ body.infoopen{overflow:hidden}
       { en: "The memory model and scheduling method that FSRS is built on.", zh: "FSRS 所依据的记忆模型和排程方法。", cite: C.fsrs },
       { en: "Recognising a word and producing it are separate skills: practising from meaning to word built the ability to produce it, which recognition practice alone did less for.", zh: "认出一个词和说出一个词是两种不同的能力：从意思到词的练习培养了说出它的能力，而只练认读在这方面效果较差。", cite: C.webb09 },
       { en: "A meta-analysis of spacing in second-language learning: spacing has a medium-to-large effect, and short gaps that look fine on the same day lose on delayed tests.", zh: "第二语言学习中间隔练习的元分析：间隔有中到大的效果；当天看起来不错的短间隔，在延迟测试中会输。", cite: C.kimwebb22 },
-      { en: "The best gap is a fraction of how long you want to remember: about 20–40 % of the delay for one week, 5–10 % for one year.", zh: "最佳间隔是你想记住的时间的一部分：记一周约 20–40%，记一年约 5–10%。", cite: C.cepeda08 }
+      { en: "The best gap is a fraction of how long you want to remember: about 20–40 % of the delay for one week, 5–10 % for one year.", zh: "最佳间隔是你想记住的时间的一部分：记一周约 20–40%，记一年约 5–10%。", cite: C.cepeda08 },
+      { en: "Writing characters by hand strengthened memory for their form, while typing pinyin strengthened their sound. That is why handwriting is an option on English → Chinese cards, off by default.", zh: "手写汉字加强了对字形的记忆，输入拼音加强了对读音的记忆。所以“英文 → 中文”卡可以选择手写，默认关闭。", cite: C.guan11 }
     ]
   }, ["repetera"]);
 

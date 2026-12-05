@@ -1243,7 +1243,9 @@ function logLookup(word) { lookupCounts.set(word, (lookupCounts.get(word) || 0) 
 
 /* ============ REVIEW ============ */
 const RV = { queue: [], cur: null, prod: false, revealed: false, shownAt: 0, done: 0, newToday: 0, sessionStarted: false, mode: (() => { try { return localStorage.getItem("mandapp-mode") || "tecken"; } catch { return "tecken"; } })(),
-  produce: (() => { try { return localStorage.getItem("mandapp-produce") !== "0"; } catch { return true; } })() };
+  produce: (() => { try { return localStorage.getItem("mandapp-produce") !== "0"; } catch { return true; } })(),
+  // ✍ write the characters by hand on English → Chinese cards (Hanzi Writer, modules/hanzi.js); optional, off by default
+  handwrite: (() => { try { return localStorage.getItem("mandapp-prod-write") === "1"; } catch { return false; } })() };
 // Productive cards (meaning or a sentence with a gap → the Chinese word): their own FSRS state w.pcard, queued as "p:<id>".
 // A word gets one once its normal card has graduated (state 2), at most PROD_NEW per day.
 const PROD_NEW = 10;
@@ -1282,10 +1284,10 @@ function nextCard() {
     break;
   }
   RV.cur = RV.queue.length ? wordOf(RV.queue[0]) : null; RV.prod = RV.queue.length ? String(RV.queue[0]).startsWith("p:") : false;
-  RV.revealed = false; RV.shownAt = now(); RV.curAudio = Math.random() < 0.4; RV.typed = ""; RV.check = null; RV.cloze = null;
+  RV.revealed = false; RV.shownAt = now(); RV.curAudio = Math.random() < 0.4; RV.typed = ""; RV.check = null; RV.cloze = null; RV.drawn = null; RV.typeInstead = false; if (RV.hwCtl) { RV.hwCtl.cancel(); RV.hwCtl = null; }
   if (RV.prod && RV.cur) RV.cloze = clozeFor(RV.cur);
   renderReview();
-  if (RV.prod && RV.cur) setTimeout(() => { const i = $("#prodIn"); if (i && !matchMedia("(pointer:coarse)").matches) i.focus(); }, 50);
+  if (RV.prod && RV.cur && !(RV.handwrite && !RV.typeInstead)) setTimeout(() => { const i = $("#prodIn"); if (i && !matchMedia("(pointer:coarse)").matches) i.focus(); }, 50);
   // prefetch sentences for next card (user just acted)
   const nxt = RV.queue[1] && wordOf(RV.queue[1]);
   if (nxt && (!nxt.sentences || !nxt.sentences.length)) ensureSentences(nxt, true);
@@ -1323,6 +1325,7 @@ function renderReview() {
       h("div", { class: "row" }, h("span", { class: "small muted" }, "Front:"),
         ...[["tecken", "Characters"], ["ljud", "Audio"], ["blandat", "Mixed"]].map(([k, l]) => h("button", { class: "chip" + (RV.mode === k ? " on" : ""), type: "button", onclick: () => { RV.mode = k; try { localStorage.setItem("mandapp-mode", k); } catch { } renderReview(); } }, l))),
       h("label", { class: "small", style: "display:flex;gap:8px;align-items:flex-start" }, h("input", { type: "checkbox", checked: RV.produce, onchange: e => { RV.produce = e.target.checked; try { localStorage.setItem("mandapp-produce", RV.produce ? "1" : "0"); } catch { } renderReview(); setDueBadges(dueCountForBadge()); } }), h("span", null, "Also recall the Chinese from the meaning (typed or said)")),
+      RV.produce ? h("label", { class: "small", style: "display:flex;gap:8px;align-items:flex-start;margin-left:24px" }, h("input", { type: "checkbox", checked: RV.handwrite, onchange: e => { RV.handwrite = e.target.checked; try { localStorage.setItem("mandapp-prod-write", RV.handwrite ? "1" : "0"); } catch { } } }), h("span", null, "✍ Write the characters by hand, stroke by stroke")) : null,
       due || newAvail || prodNew || !gramDue() ? h("button", { class: "btn primary block", type: "button", onclick: startReview }, due || newAvail || prodNew ? "Start review" : "Nothing to review right now") : null,
       gramDue() ? h("a", { class: "btn block" + (due || newAvail || prodNew ? "" : " primary"), href: "#grammar-review?from=review", style: "text-decoration:none;text-align:center" }, t.n("Grammar: {n} card to build", "Grammar: {n} cards to build", gramDue())) : null,
       h("div", { class: "note" }, "How to grade: Again = could not recall. Hard = had to struggle. Good = recalled within about 3 seconds. Easy = use sparingly.")));
@@ -1413,7 +1416,7 @@ function gradeButtons(w) {
   for (const [r, l, c] of labels) {
     const due = +new Date(prev[r].card.due);
     const b = h("button", { type: "button", class: c, onclick: () => grade(w, r) }, l, ui.times ? h("small", null, fmtIvl(due - now())) : null);
-    if (RV.prod) { const k = RV.check && RV.check.kind; if ((k === "wrong" && r === R.Again) || ((k === "tone" || k === "sound") && r === R.Hard) || (k === "ok" && r === R.Good)) b.classList.add("suggest"); }
+    if (RV.prod) { const k = RV.check && RV.check.kind; if (((k === "wrong" || k === "drawnLost") && r === R.Again) || ((k === "tone" || k === "sound" || k === "drawnSlips" || k === "drawnHint") && r === R.Hard) || (k === "drawn" && r === R.Good) || (k === "ok" && r === R.Good)) b.classList.add("suggest"); }
     else if (r === R.Hard && (RV.revealMs || 0) > 3000 && w.card.state !== 0) b.classList.add("suggest");
     g.append(b);
   }
@@ -1449,12 +1452,29 @@ function clozeFor(w) {
   const s = list[Math.floor(Math.random() * list.length)];
   return { zh: s.zh, sv: s.sv || "", gap: s.zh.split(w.hanzi).join("＿".repeat([...w.hanzi].length)) };
 }
-const PROD_RES = { ok: ["ok", "Correct!"], sound: ["warn", "Right sound, other characters"], tone: ["warn", "Right syllables, wrong tone"], toneless: ["warn", "Right syllables (no tones typed)"], wrong: ["bad", "Not quite"], empty: ["", "Did you recall it? Grade yourself."] };
+const PROD_RES = { ok: ["ok", "Correct!"], sound: ["warn", "Right sound, other characters"], tone: ["warn", "Right syllables, wrong tone"], toneless: ["warn", "Right syllables (no tones typed)"], wrong: ["bad", "Not quite"], empty: ["", "Did you recall it? Grade yourself."],
+  drawn: ["ok", "Written from memory!"], drawnSlips: ["warn", "Written, with a few wrong strokes"], drawnHint: ["warn", "Written with hints"], drawnLost: ["bad", "Needed many hints"] };
+// How a handwritten answer counts: hints matter most (a hint = you did not recall that stroke)
+function drawnKind(r) { if (!r) return "empty"; if (r.hinted > 2 * r.chars) return "drawnLost"; if (r.hinted) return "drawnHint"; return r.mistakes > r.chars ? "drawnSlips" : "drawn"; }
 function renderProdCard(w, card) {
   const meaning = (w.sv || cleanDefs(w.defs) || "").trim();
-  card.append(h("div", { class: "note", style: "text-align:center" }, RV.cloze ? "Which word fills the gap?" : "Say or type the Chinese word"));
+  card.append(h("div", { class: "note", style: "text-align:center" }, RV.cloze ? "Which word fills the gap?" : RV.handwrite && !RV.typeInstead && !RV.revealed ? "Write the Chinese word" : "Say or type the Chinese word"));
   if (RV.cloze) card.append(h("div", { class: "big", style: "font-size:1.6rem;line-height:1.5", lang: "zh-CN", "data-noi18n": "" }, RV.cloze.gap), h("div", { class: "mean", style: "text-align:center" }, RV.cloze.sv), h("div", { class: "note", style: "text-align:center" }, h("span", null, "The word: "), h("span", { "data-noi18n": "" }, meaning)));
   else card.append(h("div", { class: "big", style: "font-size:1.5rem;line-height:1.35", "data-noi18n": "" }, meaning));
+  if (!RV.revealed && RV.handwrite && !RV.typeInstead && Mandapp.hanzi && Mandapp.hanzi.quizWord && [...w.hanzi].some(isCJK)) {
+    const pad = h("div", { class: "stack", style: "gap:6px" });
+    const toTyping = () => { if (RV.hwCtl) RV.hwCtl.cancel(); RV.hwCtl = null; RV.typeInstead = true; renderReview(); };
+    card.append(h("div", { style: "flex:1" }), pad, h("div", { class: "row", style: "justify-content:center;gap:6px" },
+      h("button", { class: "chip", type: "button", onclick: toTyping }, "⌨ Type instead"),
+      h("button", { class: "chip", type: "button", onclick: () => { if (RV.hwCtl) RV.hwCtl.cancel(); RV.hwCtl = null; reveal(); } }, "Show answer")));
+    if (RV.hwCtl) RV.hwCtl.cancel();
+    const ctl = { cancelled: false, inner: null, cancel() { this.cancelled = true; if (this.inner) this.inner.cancel(); } }; RV.hwCtl = ctl;
+    Mandapp.hanzi.quizWord(w.hanzi, pad, {
+      onDone: r => { if (ctl.cancelled || RV.cur !== w) return; RV.hwCtl = null; RV.drawn = r; reveal(); },
+      onFail: () => { if (ctl.cancelled || RV.cur !== w) return; toast(t("No stroke data for this word. Type it instead.")); toTyping(); }
+    }).then(c => { ctl.inner = c; if (ctl.cancelled) c.cancel(); });
+    return;
+  }
   if (!RV.revealed) {
     const inp = h("input", { type: "text", id: "prodIn", autocomplete: "off", autocapitalize: "off", spellcheck: "false", lang: "zh-CN", placeholder: t("Characters or pinyin (optional)"), style: "text-align:center;font-size:1.2rem", value: RV.typed || "" });
     inp.oninput = () => { RV.typed = inp.value; };
@@ -1462,7 +1482,7 @@ function renderProdCard(w, card) {
     card.append(h("div", { style: "flex:1" }), inp, h("button", { class: "btn primary block", type: "button", id: "btnReveal", onclick: () => { RV.typed = inp.value; reveal(); } }, "Check"));
     return;
   }
-  if (!RV.check) RV.check = Answer.word({ hanzi: w.hanzi, pinyin: w.pinyin }, RV.typed);
+  if (!RV.check) RV.check = RV.drawn ? { kind: drawnKind(RV.drawn), typed: "" } : Answer.word({ hanzi: w.hanzi, pinyin: w.pinyin }, RV.typed);
   const [cls, msg] = PROD_RES[RV.check.kind] || PROD_RES.empty;
   card.append(h("div", { class: "big", lang: "zh-CN" }, wordRuby(w, { mode: "show" })));
   card.append(h("div", { class: "py" }, speakBtn(w.hanzi)));
