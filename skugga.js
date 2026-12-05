@@ -117,11 +117,11 @@ function openVoiceSheet() {
 }
 function setVoice(v) {
   VOICE = v; try { localStorage.setItem("studio-voice", v); } catch { } renderVoiceSel();
-  if (CUR && !voiceOk(CUR)) { const P = practiceItems().filter(isSentence); const n = P[0] || practiceItems()[0]; if (n) { selectItem(n.id); return; } }
+  if (CUR && !voiceOk(CUR)) { const P = practiceItems().filter(isSentence); const n = P.find(libVisible) || P[0] || practiceItems()[0]; if (n) { selectItem(n.id); return; } }
   renderItemSel(); showSentHits($("#sentQ").value.trim());
 }
 function renderItemSel() {
-  const P = practiceItems().filter(i => i.gen !== "listen" || (CUR && CUR.id === i.id)); const list = CUR && !P.includes(CUR) ? [CUR, ...P] : P;
+  const P = practiceItems().filter(i => (i.gen !== "listen" && libVisible(i)) || (CUR && CUR.id === i.id)); const list = CUR && !P.includes(CUR) ? [CUR, ...P] : P;
   const isSent = it => [...it.zh].filter(c => /[\u3400-\u9fff]/.test(c)).length > 4 || /[，。！？、,.!?]/.test(it.zh);
   const opt = it => h("option", { value: it.id }, it.zh + (isTts(it) ? " " + T("(Azure voice)") : ""));
   const sent = list.filter(isSent), words = list.filter(it => !isSent(it));
@@ -142,6 +142,11 @@ const SENT_PACKS = [
     extra: x => ({ hsk: x.hsk, bankId: x.id, topics: x.t || [], patterns: x.p || [], focus: x.focus || null, register: x.r || null }) }
 ];
 const SENT_SRC = new Set(SENT_PACKS.map(P => P.name));
+// Sentences from the packs live in the library database but stay out of sight until the learner has met them (Mattias
+// 2026-12-05: "Only what the user has seen should be visible"). it.seen = time first shown (player, Listen first).
+const isPackItem = i => SENT_SRC.has(i.source);
+const libVisible = i => !isPackItem(i) || !!i.seen;
+function markSeen(it) { if (it && isPackItem(it) && !it.seen) { it.seen = Date.now(); DB.put("items", it).catch(() => { }); } }
 const nativeOn = name => SENT_PACKS.some(P => P.native && (!name || P.name === name));
 // Put all sentences from the packs in the library. Native audio is fetched when the sentence is opened; text items get the Azure voice.
 async function seedSentences() {
@@ -188,7 +193,8 @@ async function ttsAudio(it) {
   } catch (e) { console.warn("azure", e); if (!ttsAudio.warned) { ttsAudio.warned = 1; toast(V.msg(e)); } }
 }
 async function selectItem(id) {
-  CUR = ITEMS.find(i => i.id === id) || practiceItems()[0] || ITEMS[0] || null;
+  CUR = ITEMS.find(i => i.id === id) || practiceItems().find(libVisible) || practiceItems()[0] || ITEMS[0] || null;
+  markSeen(CUR);
   if (CUR && !CUR.audio && (CUR.audioPath || isTts(CUR))) { $("#recNote").textContent = T(isTts(CUR) ? "Getting the voice…" : "Getting native…"); await ensureAudio(CUR); }
   try { localStorage.setItem("studio-cur", CUR ? CUR.id : ""); } catch { }
   renderItemSel(); renderItem();
@@ -810,9 +816,8 @@ $("#nextItem").onclick = () => { const P = practiceItems(); const i = P.indexOf(
 
 /* ---------- LIBRARY ---------- */
 async function renderLib() {
-  const list = $("#libList"); list.replaceChildren(); $("#libCount").textContent = T.n("{n} phrase", "{n} phrases", ITEMS.length);
-  const own = ITEMS.filter(i => !i.audioPath && i.gen !== "listen"); const shown = own.slice().reverse().slice(0, 200);
-  if (ITEMS.length > own.length) list.append(h("div", { class: "note" }, T("Only your own phrases and texts are listed here. New sentences come in the player and in Explore.")));
+  const own = ITEMS.filter(i => libVisible(i) && !i.audioPath && i.gen !== "listen"); const shown = own.slice().sort((x, y) => (y.seen || y.added || 0) - (x.seen || x.added || 0)).slice(0, 200);
+  const list = $("#libList"); list.replaceChildren(); $("#libCount").textContent = T.n("{n} phrase", "{n} phrases", own.length);
   shown.forEach(it => {
     const del = h("button", { class: "chip" }, "Delete");
     del.onclick = async () => { if (!del.dataset.arm) { del.dataset.arm = 1; del.textContent = T("Sure?"); return; } await DB.del("items", it.id); await loadItems(); if (CUR && CUR.id === it.id) CUR = ITEMS[0] || null; renderItemSel(); renderLib(); };
@@ -1603,6 +1608,7 @@ async function lsStart() {
 }
 function lsShowItem() {
   const it = lsCur(); if (!it) return lsSummary();
+  markSeen(it);
   LS.revealed = false; LS.pick = 0; LS.plays = 0; lsEl.pause();
   const area = $("#lsArea"); area.replaceChildren();
   area.append(lsDots(),
@@ -1736,7 +1742,7 @@ let READY_RES; const READY = new Promise(r => READY_RES = r);
   await loadItems();
   let last = null; try { last = localStorage.getItem("studio-cur"); } catch { }
   const lastIt = last && ITEMS.find(i => i.id === last && (i.audio || i.audioPath));
-  await selectItem(lastIt ? lastIt.id : (practiceItems()[0] || ITEMS[0] || {}).id);
+  await selectItem(lastIt ? lastIt.id : (practiceItems().find(libVisible) || practiceItems()[0] || ITEMS[0] || {}).id);
   seedSentences().then(n => { READY_RES(); if (curView() === "skugga") renderStart(); if (n) { if (nativeOn()) toast(T("{n} sentences with native audio added", { n })); if (!CUR || !(CUR.audio || CUR.audioPath)) { const P = practiceItems(); if (P[0]) selectItem(P[0].id); } else renderItemSel(); } });
   try { const t = localStorage.getItem("mandapp-to-studio"); if (t) { localStorage.removeItem("mandapp-to-studio"); importText(t); } } catch { }
   HIST = (await DB.get("kv", "shhist")) || {};
