@@ -127,6 +127,18 @@
     throw { code: e.type || (r.status >= 500 ? "upstream_error" : "bad_request"), detail: e.message || "", status: r.status };
   }
 
+  // a database function through PostgREST (/rest/v1/rpc/<name>) as the signed-in learner; the database rules decide what it may do
+  async function rpc(name, args) {
+    const tok = await token(); if (!tok) throw { code: "signin" };
+    let r; try {
+      r = await fetch(URL0 + "/rest/v1/rpc/" + name, { method: "POST", headers: { apikey: ANON, authorization: "Bearer " + tok, "content-type": "application/json" }, body: JSON.stringify(args || {}) });
+    } catch { throw { code: "network" }; }
+    if (r.status === 401) throw { code: "signin" };
+    const txt = await r.text(); let j = null; try { j = txt ? JSON.parse(txt) : null; } catch { }
+    if (!r.ok) throw { code: r.status >= 500 ? "upstream_error" : "bad_request", detail: (j && (j.message || j.hint)) || txt.slice(0, 200), status: r.status };
+    return j;
+  }
+
   // Claude through the server: the same Messages body as a direct call; the server picks the model from the tier
   async function ai(body, tier, opts) {
     const b = Object.assign({}, body); delete b.model;
@@ -295,6 +307,6 @@ html.signed-out .app,html.signed-out nav.tabs,html.signed-out #btnSettings,html.
 
   window.Mandapp = Object.assign(window.Mandapp || {}, { account: {
     enabled, signedIn: () => !!ses, email: () => (ses && ses.user && ses.user.email) || "", userId: () => (ses && ses.user && ses.user.id) || "",
-    sendCode, verify, google, signOut, token, ai, tts, quota, lastQuota: () => last, deleteAccount, ownKeyAllowed, settingsBox, msg, env: C.env || ""
+    sendCode, verify, google, signOut, token, ai, tts, rpc, quota, lastQuota: () => last, deleteAccount, ownKeyAllowed, settingsBox, msg, env: C.env || ""
   } });
 })();

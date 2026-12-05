@@ -47,3 +47,13 @@ sentences for the signed-in learner, by level, topics and closeness to their int
 
 While the bank is small the app loads `sentences.json` as a static pack (`SENT_PACKS` in `skugga.js`). Once it grows
 past a few thousand sentences the app should ask `bank_pick` instead of loading the whole file.
+
+## On the server (published app)
+
+The published app (with a backend) does not load this file. It asks Supabase for a few hundred sentences at a time with
+`bank_pick` (level, interests, a word, not seen before) and reports shown ones with `bank_mark_seen`, so a learner never gets
+the same new sentence twice. The Cloudflare build leaves `bank/` out (tools/write-config.mjs). The personal copy still loads it.
+
+The sentences reach Supabase as a migration, because the cloud session cannot reach Supabase directly:
+`python3 tools/bank/bank.py sql --out supabase/migrations/<timestamp>_bank_seed.sql` after `export`. Use a new file name for
+each new export (applied migrations do not run again); the insert is an upsert. `bank.py upload` does the same with a service key.
