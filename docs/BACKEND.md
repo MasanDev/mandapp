@@ -7,7 +7,7 @@ working without any of this: when `core/config.js` names no backend, the app use
 
 | Piece | Where | What |
 |---|---|---|
-| Database + auth | Supabase, two projects in Frankfurt: `mandapp-test`, `mandapp-prod` | Accounts (e-mail code), `profiles`, `ai_usage`, `settings`, `service_daily`; schema in `supabase/migrations/` |
+| Database + auth | Supabase, two projects in Frankfurt: `mandapp-test`, `mandapp-prod` | Accounts (e-mail code), `profiles`, `ai_usage`, `settings`, `service_daily`, `user_data` (synced learner data); schema in `supabase/migrations/` |
 | AI proxy | Edge Functions `ai`, `tts`, `account` (`supabase/functions/`) | Checks the quota, calls Claude / Azure with the server's keys, logs the cost |
 | App hosting | Cloudflare Pages, project `mandapp` | `main` → production (prod Supabase), every PR → preview URL (test Supabase). `/` = landing page (`landing.html`), `/app` = the app |
 | Region block | `functions/_middleware.js` (Cloudflare Pages Function) | China, Hong Kong, Macau and other regions where Claude is not offered get a "not available" page |
@@ -17,6 +17,25 @@ working without any of this: when `core/config.js` names no backend, the app use
 Client side: `core/config.js` (written at build time by `tools/write-config.mjs`), `core/account.js` (sign-in, quota meter,
 `Mandapp.account.ai/tts`), `index.html` `claudeCall` (goes through the server when signed in),
 `modules/voice.js` (Azure through the server when signed in). The published app has no own-key option; own keys only work in the personal copy.
+
+## Sync of the learner's data
+
+`core/sync.js` saves the learner's own data on the account (table `user_data`, migration `20261205170000_user_sync.sql`)
+so it follows them to new devices. One row per document: `w:<id>` (word + FSRS card), `profile` (without the free-text
+interests), `log:<day>:<device>`, `act:<device>`, `si:<id>` (own Shadow phrases and sentences the learner has met),
+`sk:*` (Listen first schedule, ear stats, Shadow history, pronunciation focus), `kv:*` (grammar, scenes, stories, rewrite,
+fluency) and `ls:*` (settings in localStorage). Never synced: API keys and tokens, the session, recordings and audio,
+cached voices, the dictionary, unseen bank sentences, per-device UI state (lists in `core/sync.js`).
+
+- Writes only through `sync_push` (RLS allows the learner to read and delete their own rows); last writer wins per
+  document by the time of the change on the device. Log and activity are written per device and merged, so nothing is lost.
+- Pull before the app reads its storage (at most 4 s), after signing in (then one page reload), and when the app comes
+  back after 20 s or more in the background (a reload only if exercise stores or Shadow phrases changed). Push 4 s after a
+  change, every minute, when the app goes to the background and before signing out.
+- Another account signing in on the same browser removes the previous learner's data from the browser first.
+- Limits in `settings`: `sync_max_docs` (40 000 per account), `sync_max_batch` (500 per call); a document may be at most 1 MB.
+- New stores: add the key to `SK_KEYS`/`KV_KEYS` in `core/sync.js`; new localStorage keys with the usual prefixes sync
+  automatically unless they look like a secret or are listed in `LS_SKIP`.
 
 ## Planned: Qwen on the server
 

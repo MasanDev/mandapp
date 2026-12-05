@@ -26,11 +26,11 @@
     "Signed in": "已登录", "Sign out": "退出登录", "Delete account": "删除账户", "Tap again to delete the account for good": "再点一次，永久删除账户",
     "Signed in as {email}": "已登录：{email}", "AI today": "今天的 AI 额度", "AI this month": "本月的 AI 额度", "Loading your AI quota…": "正在加载 AI 额度…", "Could not load the quota.": "无法加载额度。",
     "Your account has no AI limit.": "你的账户没有 AI 限额。",
-    "Learn to speak Chinese for real: shadowing, listening and a teacher that knows your words.": "真正学会说中文：跟读、听力，还有一位了解你词汇的老师。", "Your words and progress are saved on this device.": "你的词汇和进度保存在这台设备上。",
-    "Free account with a daily AI quota for texts, the teacher and natural voices. We store only your e-mail address and how much AI you use.": "免费账户，每天有一定的 AI 额度，可用于文章、老师和自然语音。我们只保存你的邮箱和 AI 用量。",
+    "Learn to speak Chinese for real: shadowing, listening and a teacher that knows your words.": "真正学会说中文：跟读、听力，还有一位了解你词汇的老师。", "Your words, reviews and progress are saved on your account and follow you to new devices.": "你的词汇、复习和进度保存在账户里，换设备也能继续。",
+    "Free account with a daily AI quota for texts, the teacher and natural voices. We store your e-mail address, how much AI you use, and your words and progress so they follow you between devices.": "免费账户，每天有一定的 AI 额度，可用于文章、老师和自然语音。我们保存你的邮箱、AI 用量，以及你的词汇和进度，方便在设备之间同步。",
     "We sent a 6-digit code to {email}. Type it below (or open the link in the e-mail on this device).": "我们已把 6 位验证码发到 {email}。请在下面输入（或在这台设备上打开邮件里的链接）。",
-    "The quota counts what the AI costs: short tasks use little, long texts and the teacher more. Your words and progress stay in this browser (export a backup now and then).": "额度按 AI 的实际成本计算：短任务用得少，长文章和老师用得多。你的词汇和进度保存在这个浏览器里（请不时导出备份）。",
-    "The account is deleted. Your words stay in this browser.": "账户已删除。你的词汇仍保存在这个浏览器里。", "Could not delete the account.": "无法删除账户。", "The sign-in did not work.": "登录失败。",
+    "The quota counts what the AI costs: short tasks use little, long texts and the teacher more.": "额度按 AI 的实际成本计算：短任务用得少，长文章和老师用得多。",
+    "The account and the data on it are deleted. This browser still has a copy of your words.": "账户及其数据已删除。这个浏览器里仍有你词汇的副本。", "Could not delete the account.": "无法删除账户。", "The sign-in did not work.": "登录失败。",
     "Sign in again to use the AI.": "请重新登录后再使用 AI。",
     "That does not look like an e-mail address.": "这看起来不像邮箱地址。", "The code is wrong or has expired. Ask for a new one.": "验证码错误或已过期，请重新获取。",
     "Mandapp is in a closed beta right now. Ask Mattias for an invite.": "Mandapp 目前是封闭测试，请向 Mattias 申请邀请。", "Too many e-mails in a short time. Wait a few minutes and try again.": "短时间内邮件太多，请等几分钟再试。",
@@ -106,6 +106,8 @@
     return refreshing;
   }
   async function signOut() {
+    // send what has not been synced yet (core/sync.js), at most a few seconds
+    if (ses && window.Mandapp && Mandapp.sync) { try { await Mandapp.sync.flush(); } catch { } }
     const tok = ses && ses.access_token; setSession(null);
     if (tok) auth("logout", {}, tok).catch(() => { });
   }
@@ -145,6 +147,7 @@
   }
   async function deleteAccount() {
     await fn("account", { method: "POST", body: JSON.stringify({ action: "delete" }) });
+    if (window.Mandapp && Mandapp.sync && Mandapp.sync.forget) await Mandapp.sync.forget();
     setSession(null);
   }
 
@@ -199,7 +202,7 @@
     return ses ? h("div", { class: "stack", style: "gap:8px" }, ...signedInView(app)) : null;
   }
   function signInView() {
-    const note = h("div", { class: "note" }, linkError ? tr(linkError) : tr("Free account with a daily AI quota for texts, the teacher and natural voices. We store only your e-mail address and how much AI you use."));
+    const note = h("div", { class: "note" }, linkError ? tr(linkError) : tr("Free account with a daily AI quota for texts, the teacher and natural voices. We store your e-mail address, how much AI you use, and your words and progress so they follow you between devices."));
     const email = h("input", { type: "email", id: "accEmail", value: ls(LS_EMAIL), placeholder: "you@example.com", autocomplete: "email", inputmode: "email" });
     const code = h("input", { type: "text", id: "accCode", placeholder: "123456", autocomplete: "one-time-code", inputmode: "numeric", maxlength: "10" });
     const codeBox = h("div", { class: "stack", style: "gap:8px" }, h("label", { class: "lbl", for: "accCode" }, tr("Code from the e-mail")), code,
@@ -222,7 +225,7 @@
     g.append(h("span", null, tr("Continue with Google")));
     return [g, h("div", { class: "note", style: "text-align:center" }, tr("or with your e-mail")),
       h("label", { class: "lbl", for: "accEmail" }, tr("E-mail")), email, send, codeBox, note,
-      h("div", { class: "note" }, tr("Your words and progress are saved on this device."))];
+      h("div", { class: "note" }, tr("Your words, reviews and progress are saved on your account and follow you to new devices."))];
   }
   function signedInView(app) {
     const meters = h("div", { class: "stack", style: "gap:6px" }, h("div", { class: "note" }, tr("Loading your AI quota…")));
@@ -237,11 +240,11 @@
       const b = ev.currentTarget;
       if (!armed) { armed = true; b.textContent = tr("Tap again to delete the account for good"); setTimeout(() => { armed = false; b.textContent = tr("Delete account"); }, 6000); return; }
       b.disabled = true;
-      try { await deleteAccount(); app.closeSheet(); app.toast(tr("The account is deleted. Your words stay in this browser.")); }
+      try { await deleteAccount(); app.closeSheet(); app.toast(tr("The account and the data on it are deleted. This browser still has a copy of your words.")); }
       catch (e) { app.toast(msg(e) || tr("Could not delete the account.")); b.disabled = false; }
     } }, tr("Delete account"));
     return [h("div", null, tr("Signed in as {email}", { email: (ses.user && ses.user.email) || "?" })), meters,
-      h("div", { class: "note" }, tr("The quota counts what the AI costs: short tasks use little, long texts and the teacher more. Your words and progress stay in this browser (export a backup now and then).")),
+      h("div", { class: "note" }, tr("The quota counts what the AI costs: short tasks use little, long texts and the teacher more.")),
       h("div", { class: "row" }, h("button", { class: "btn", type: "button", onclick: () => { app.closeSheet(); signOut(); } }, tr("Sign out")), del)];
   }
   // the learner's own keys exist only in the personal copy (no backend); the published app always uses the account

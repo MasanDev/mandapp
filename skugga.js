@@ -1739,6 +1739,8 @@ async function deepLink(q) {
 
 let READY_RES; const READY = new Promise(r => READY_RES = r);
 (async () => {
+  // signed in: core/sync.js first brings in phrases and stores changed on other devices (at most a few seconds)
+  if (window.Mandapp && Mandapp.sync) await Mandapp.sync.ready;
   await loadItems();
   let last = null; try { last = localStorage.getItem("studio-cur"); } catch { }
   const lastIt = last && ITEMS.find(i => i.id === last && (i.audio || i.audioPath));
