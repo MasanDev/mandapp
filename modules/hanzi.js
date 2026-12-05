@@ -61,6 +61,41 @@
       h("button", { class: "chip", type: "button", onclick: () => { make(); msg.textContent = t("Trace each stroke in order. After 3 misses the stroke is shown."); w.quiz({ showHintAfterMisses: 3, onComplete: s => { msg.textContent = t("Done: {n} mistakes.", { n: s.totalMistakes }); Mandapp.activity.record("hanzi"); } }); } }, "✍ " + t("Trace")),
       h("button", { class: "chip", type: "button", onclick: () => { make(); w.hideOutline(); msg.textContent = t("From memory: no outline."); w.quiz({ showHintAfterMisses: 2, onComplete: s => { msg.textContent = t("Done: {n} mistakes.", { n: s.totalMistakes }); Mandapp.activity.record("hanzi"); } }); } }, t("From memory"))), msg);
   }
+  /* Write a whole word from memory, character by character (Review › English → Chinese, optional, off by default).
+     No outline; a stroke is shown after 3 misses or when you tap Hint. Calls o.onDone({chars, mistakes, hinted}) when the
+     last character is written, o.onFail() when the tool or a character's stroke data cannot load (the card falls back to typing). */
+  const isDark = () => document.documentElement.dataset.theme === "dark" || (matchMedia("(prefers-color-scheme: dark)").matches && document.documentElement.dataset.theme !== "light");
+  async function quizWord(word, host, o = {}) {
+    const h = ctx.h; const chars = [...String(word || "")].filter(c => HAN.test(c));
+    let cancelled = false; const ctl = { cancel() { cancelled = true; } };
+    if (!chars.length) { o.onFail && o.onFail(); return ctl; }
+    host.replaceChildren(h("div", { class: "note center" }, t("Loading strokes…")));
+    try { await loadHW(); } catch { if (!cancelled) o.onFail && o.onFail(); return ctl; }
+    if (cancelled) return ctl;
+    const dk = isDark();
+    const done = h("div", { class: "hzdone", lang: "zh-CN", "data-noi18n": "" }, chars.map(() => h("span", { class: "hzslot" }, "＿")));
+    const pad = h("div", { class: "hzpad" }); const msg = h("div", { class: "note center" });
+    let writer = null, stroke = 0, hinted = null;
+    const hintBtn = h("button", { class: "chip", type: "button", onclick: () => { if (!writer) return; hinted.add(stroke); writer.highlightStroke(stroke); } }, "💡 " + t("Hint"));
+    host.replaceChildren(done, pad, h("div", { class: "row", style: "justify-content:center;gap:6px" }, hintBtn), msg);
+    const res = { chars: chars.length, mistakes: 0, hinted: 0 };
+    let i = 0;
+    const next = () => {
+      if (cancelled || !pad.isConnected) return;
+      if (i >= chars.length) { Mandapp.activity.record("hanzi", chars.length); o.onDone && o.onDone(res); return; }
+      const ch = chars[i]; pad.replaceChildren(); stroke = 0; hinted = new Set();
+      [...done.children].forEach((el, k) => el.classList.toggle("now", k === i));
+      msg.textContent = chars.length > 1 ? t("Character {i} of {n}", { i: i + 1, n: chars.length }) : t("Write the character from memory.");
+      writer = HanziWriter.create(pad, ch, { width: 220, height: 220, padding: 10, showOutline: false, showCharacter: false, strokeColor: dk ? "#e8e6e1" : "#222", outlineColor: dk ? "#444" : "#ddd", highlightColor: "#c0392b", drawingColor: dk ? "#6fa8ff" : "#2563eb",
+        onLoadCharDataError: () => { if (!cancelled) { cancelled = true; o.onFail && o.onFail(); } } });
+      writer.quiz({ showHintAfterMisses: 3,
+        onCorrectStroke: s => { stroke = s.strokeNum + 1; },
+        onMistake: s => { if (s.mistakesOnStroke >= 3) hinted.add(s.strokeNum); },
+        onComplete: s => { res.mistakes += s.totalMistakes; res.hinted += hinted.size; done.children[i].textContent = ch; done.children[i].classList.remove("now"); i++; setTimeout(next, 500); } });
+    };
+    next();
+    return ctl;
+  }
   function block(word) {
     if (!ctx || !word) return null;
     const chars = [...new Set([...String(word)].filter(c => HAN.test(c)))].slice(0, 6); if (!chars.length) return null;
@@ -84,10 +119,10 @@
         ws.length ? h("div", { class: "row", style: "flex-wrap:wrap;gap:6px" }, ws.map(w => h("button", { class: "chip zh", type: "button", "data-noi18n": "", onclick: () => { inp.value = w.hanzi; show(w.hanzi); } }, w.hanzi))) : null),
       out);
   }
-  Mandapp.hanzi = { block, load, data: () => DATA };
+  Mandapp.hanzi = { block, load, quizWord, data: () => DATA };
   Mandapp.modules.register({ id: "hanzi", views: [{ id: "hanzi", title: "Characters", tab: "listen", render: view }], activities: [{ type: "hanzi", label: "Character writing", unit: "characters", weight: 0.3, focus: ["reading"] }], init(c) { ctx = c; } });
   const css = document.createElement("style");
-  css.textContent = ".hzbox summary{cursor:pointer;font-weight:600}.hzrow{border-top:1px solid var(--line);padding-top:8px}.hzrow:first-child{border-top:0;padding-top:0}.hzpart{display:inline-flex;gap:6px;align-items:baseline;background:var(--sunk);border-radius:8px;padding:3px 8px}.hzpart .zh{font-size:1.2rem}.hzpart.mean{box-shadow:inset 3px 0 0 #c0392b}.hzpart.sound{box-shadow:inset 3px 0 0 #2563eb}.hzrole{font-size:.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}.hzpad{width:220px;height:220px;margin:6px auto;background:var(--sunk);border-radius:12px;touch-action:none}";
+  css.textContent = ".hzbox summary{cursor:pointer;font-weight:600}.hzrow{border-top:1px solid var(--line);padding-top:8px}.hzrow:first-child{border-top:0;padding-top:0}.hzpart{display:inline-flex;gap:6px;align-items:baseline;background:var(--sunk);border-radius:8px;padding:3px 8px}.hzpart .zh{font-size:1.2rem}.hzpart.mean{box-shadow:inset 3px 0 0 #c0392b}.hzpart.sound{box-shadow:inset 3px 0 0 #2563eb}.hzrole{font-size:.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}.hzpad{width:220px;height:220px;margin:6px auto;background:var(--sunk);border-radius:12px;touch-action:none}.hzdone{display:flex;justify-content:center;gap:4px;font-family:var(--han);font-size:1.6rem;min-height:2rem}.hzslot{color:var(--muted);padding:0 2px;border-bottom:2px solid transparent}.hzslot.now{border-bottom-color:var(--accent)}";
   document.head.append(css);
   I18N.add("zh", {
     "Character parts": "汉字部件", "Characters": "汉字", "Characters, e.g. 银行": "汉字，例如 银行", "Show": "显示", "Words you are learning": "正在学的词", "Type Chinese characters.": "请输入汉字。", "meaning": "意", "sound": "音", "Write": "写",
@@ -95,6 +130,6 @@
     "The sound part {p} sounds the same (tone aside).": "声旁 {p} 读音相同（不算声调）。", "The sound part {p} rhymes.": "声旁 {p} 押韵。", "The sound part {p} only hints at the sound; it changed over time.": "声旁 {p} 只提示读音；读音随时间变了。",
     "Loading strokes…": "正在加载笔画…", "Could not load the writing tool.": "无法加载书写工具。", "No stroke data for this character.": "这个字没有笔画数据。", "Red = the meaning part.": "红色 = 形旁。",
     "Stroke order": "笔顺", "Trace": "描写", "Trace each stroke in order. After 3 misses the stroke is shown.": "按顺序描每一笔。错 3 次会显示这一笔。", "Done: {n} mistakes.": "完成：{n} 处错误。",
-    "From memory": "默写", "From memory: no outline.": "默写：没有轮廓。", "no data for this character": "这个字没有数据", "Loading…": "加载中…", "Character writing": "写汉字"
+    "From memory": "默写", "From memory: no outline.": "默写：没有轮廓。", "no data for this character": "这个字没有数据", "Loading…": "加载中…", "Character writing": "写汉字", "Hint": "提示", "Character {i} of {n}": "第 {i} 个字，共 {n} 个", "Write the character from memory.": "凭记忆写出这个字。"
   });
 })();
