@@ -15,7 +15,7 @@
     { name: "ts-fsrs", what: "Spaced repetition scheduling (FSRS).", lic: "MIT", url: "https://github.com/open-spaced-repetition/ts-fsrs" },
     { name: "Hanzi Writer", what: "Stroke order animation and writing practice.", lic: "MIT", url: "https://github.com/chanind/hanzi-writer" },
     { name: "Microsoft Speech SDK for JavaScript", what: "Fallback for the Azure voice (loaded from jsDelivr only when needed).", lic: "MIT", url: "https://github.com/microsoft/cognitive-services-speech-sdk-js" },
-    { name: "Fonts", what: "Bricolage Grotesque, Figtree, JetBrains Mono, Noto Sans SC and Noto Serif SC, served by Google Fonts.", lic: "SIL Open Font License 1.1", url: "https://fonts.google.com/" }
+    { name: "Fonts", what: "Plus Jakarta Sans, Ma Shan Zheng, Noto Sans SC and Noto Serif SC, served by Google Fonts.", lic: "SIL Open Font License 1.1", url: "https://fonts.google.com/" }
   ];
   const SERVICES = [
     { name: "Anthropic Claude", what: "Generated texts, sentences, scenes and the teacher, through your Mandapp account (or with your own key)." },

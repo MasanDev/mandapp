@@ -255,7 +255,9 @@ How to teach:
     fab.hidden = v === "teacher" || document.body.classList.contains("focus");
     fab.href = tip ? "#hem" : "#teacher"; fab.classList.toggle("tip", tip);
     const i = document.createElement("i"); i.textContent = "师";
-    fab.replaceChildren(i); if (tip) fab.append(document.createTextNode(t("New tip")));
+    // the "Ask teacher" label only on Home (elsewhere a round button, so it never covers exercise buttons)
+    fab.replaceChildren(i); if (tip || v === "hem") fab.append(document.createTextNode(tip ? t("New tip") : t("Ask teacher")));
+    fab.classList.toggle("wide", tip || v === "hem");
   }
   // where Close in the chat goes back to: the page the teacher was opened from
   let backTo = location.hash.slice(1) && !location.hash.startsWith("#teacher") ? location.hash.slice(1) : "hem";
@@ -269,7 +271,7 @@ How to teach:
   });
 
   I18N.add("zh", { "Practise Chinese: the teacher answers in Chinese and hints at my mistakes": "练中文：老师用中文回答，并提示我的错误",
-    "Teacher": "老师", "New tip": "新提示", "Close": "关闭", "Close the teacher": "关闭老师", "Your teacher": "你的老师", "Ask your teacher…": "问问老师…", "Send": "发送", "New conversation": "新对话", "Thinking…": "思考中…",
+    "Teacher": "老师", "New tip": "新提示", "Ask teacher": "问老师", "Close": "关闭", "Close the teacher": "关闭老师", "Your teacher": "你的老师", "Ask your teacher…": "问问老师…", "Send": "发送", "New conversation": "新对话", "Thinking…": "思考中…",
     "Ask anything about Chinese, your studies or how the app works. The teacher can see your level, your words and what you have practised. Changes, like adding words, only happen when you approve them.": "可以问任何关于中文、学习或这个应用用法的问题。老师能看到你的水平、你的词和你练习过的内容。添加词语等修改只有在你同意后才会进行。",
     "Suggested change": "建议的修改", "Approved": "已同意", "Done": "已完成", "Declined": "已拒绝", "Undone": "已撤销", "Could not be done": "无法完成", "Approve": "同意", "Decline": "拒绝", "Undo": "撤销",
     "Approve or decline the suggested change first": "请先同意或拒绝建议的修改", "Could not undo: {e}": "无法撤销：{e}",

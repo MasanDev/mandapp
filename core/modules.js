@@ -35,10 +35,19 @@
       return el;
     },
     buildTabs() {
+      // line icons for the bottom bar (most users do not read Chinese, so no characters as icons); a module without one shows its tab.icon
+      const P = d => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + "</svg>";
+      const TAB_ICONS = {
+        hem: P('<path d="M3 11 12 4l9 7v9H3z"/><path d="M9 20v-6h6v6"/>'),
+        skugga: P('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'),
+        listen: P('<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/>'),
+        scenes: P('<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/>'),
+        ord: P('<rect x="4" y="5" width="13" height="15" rx="2"/><path d="M8 3h11a1 1 0 0 1 1 1v13"/>')
+      };
       const bar = document.querySelector("nav.tabs .in"); if (!bar) return;
       bar.replaceChildren(...M.tabs().map(m => {
         const a = document.createElement("a"); a.href = "#" + (m.tab.view || m.id); a.dataset.v = m.id;
-        const i = document.createElement("i"); i.textContent = m.tab.icon || "·"; a.append(i, document.createTextNode(window.t ? t(m.tab.label) : m.tab.label));
+        const i = document.createElement("i"); const svg = TAB_ICONS[m.id]; if (svg) i.innerHTML = svg; else i.textContent = m.tab.icon || "·"; a.append(i, document.createTextNode(window.t ? t(m.tab.label) : m.tab.label));
         if (m.tab.badgeId) { const b = document.createElement("span"); b.className = "badge"; b.id = m.tab.badgeId; b.hidden = true; a.append(b); }
         return a;
       }));
