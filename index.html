@@ -1058,7 +1058,7 @@ async function claudeJson(prompt, opts) {
 }
 const NEED_KEY = "Add your Anthropic API key under Settings (我 at the top right) to use Claude here.";
 // with a backend the learner signs in instead of pasting a key
-const needKey = () => ACC() && ACC().enabled && !ownTextKey() ? "Sign in (Settings, 我 → Account) to use the AI. Accounts are free." : NEED_KEY;
+const needKey = () => ACC() && ACC().enabled && !ownTextKey() ? "Sign in again to use the AI." : NEED_KEY;
 const SAMPLE_MSG = {
   not_granted: NEED_KEY, no_key: NEED_KEY,
   bad_key: "The API key does not work. Check it under Settings.",

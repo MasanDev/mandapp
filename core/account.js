@@ -26,12 +26,12 @@
     "Signed in": "已登录", "Sign out": "退出登录", "Delete account": "删除账户", "Tap again to delete the account for good": "再点一次，永久删除账户",
     "Signed in as {email}": "已登录：{email}", "AI today": "今天的 AI 额度", "AI this month": "本月的 AI 额度", "Loading your AI quota…": "正在加载 AI 额度…", "Could not load the quota.": "无法加载额度。",
     "Your account has no AI limit.": "你的账户没有 AI 限额。",
-    "Sign in to use the AI": "登录后使用 AI", "Free account: example sentences, texts, the teacher and natural voices within a daily quota.": "免费账户：在每日额度内使用例句、文章、老师和自然语音。",
-    "Free account: a daily AI quota for texts, the teacher and read-aloud. We store only your e-mail address and how much AI you use.": "免费账户：每天有一定的 AI 额度，可用于文章、老师和朗读。我们只保存你的邮箱和 AI 用量。",
+    "Learn to speak Chinese for real: shadowing, listening and a teacher that knows your words.": "真正学会说中文：跟读、听力，还有一位了解你词汇的老师。", "Your words and progress are saved on this device.": "你的词汇和进度保存在这台设备上。",
+    "Free account with a daily AI quota for texts, the teacher and natural voices. We store only your e-mail address and how much AI you use.": "免费账户，每天有一定的 AI 额度，可用于文章、老师和自然语音。我们只保存你的邮箱和 AI 用量。",
     "We sent a 6-digit code to {email}. Type it below (or open the link in the e-mail on this device).": "我们已把 6 位验证码发到 {email}。请在下面输入（或在这台设备上打开邮件里的链接）。",
     "The quota counts what the AI costs: short tasks use little, long texts and the teacher more. Your words and progress stay in this browser (export a backup now and then).": "额度按 AI 的实际成本计算：短任务用得少，长文章和老师用得多。你的词汇和进度保存在这个浏览器里（请不时导出备份）。",
     "The account is deleted. Your words stay in this browser.": "账户已删除。你的词汇仍保存在这个浏览器里。", "Could not delete the account.": "无法删除账户。", "The sign-in did not work.": "登录失败。",
-    "Sign in (Settings, 我 → Account) to use the AI. Accounts are free.": "请先登录（设置 我 → 账户）再使用 AI。账户免费。",
+    "Sign in again to use the AI.": "请重新登录后再使用 AI。",
     "That does not look like an e-mail address.": "这看起来不像邮箱地址。", "The code is wrong or has expired. Ask for a new one.": "验证码错误或已过期，请重新获取。",
     "Mandapp is in a closed beta right now. Ask Mattias for an invite.": "Mandapp 目前是封闭测试，请向 Mattias 申请邀请。", "Too many e-mails in a short time. Wait a few minutes and try again.": "短时间内邮件太多，请等几分钟再试。",
     "Could not reach the Mandapp server. Check your connection.": "无法连接 Mandapp 服务器，请检查网络。", "The AI is not set up on the server yet.": "服务器上还没有设置 AI。",
@@ -149,7 +149,7 @@
   }
 
   const MSG = {
-    signin: "Sign in (Settings, 我 → Account) to use the AI. Accounts are free.",
+    signin: "Sign in again to use the AI.",
     bad_email: "That does not look like an e-mail address.",
     bad_code: "The code is wrong or has expired. Ask for a new one.",
     closed_beta: "Mandapp is in a closed beta right now. Ask Mattias for an invite.",
@@ -183,21 +183,29 @@
     return [h("div", { class: "progress" }, h("span", null, tr(label)), h("span", null, pct + " %")),
       h("div", { class: "bar", role: "progressbar", "aria-valuenow": pct, "aria-valuemin": 0, "aria-valuemax": 100 }, h("i", { style: "width:" + pct + "%" + (pct >= 90 ? ";background:var(--warn,#C2410C)" : "") }))];
   }
-  let h = null;
-  function settingsBox(app) {
-    h = app.h;
-    const box = h("div", { class: "stack", style: "gap:8px" });
-    const draw = () => box.replaceChildren(...(ses ? signedInView(app, draw) : signInView(app, draw)));
-    draw(); return box;
+  // a small element builder (the app's own h() is not defined yet when the sign-in page is drawn)
+  function h(tag, attrs, ...kids) {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v == null || v === false) continue;
+      if (k === "class") e.className = v; else if (k.startsWith("on") && typeof v === "function") e.addEventListener(k.slice(2), v);
+      else e.setAttribute(k, v === true ? "" : v);
+    }
+    for (const k of kids.flat()) if (k != null && k !== false) e.append(k.nodeType ? k : String(k));
+    return e;
   }
-  function signInView(app, draw) {
-    const note = h("div", { class: "note" }, linkError ? tr(linkError) : tr("Free account: a daily AI quota for texts, the teacher and read-aloud. We store only your e-mail address and how much AI you use."));
+  // Settings (我) → Account: only shown when signed in (the sign-in itself is its own page, below)
+  function settingsBox(app) {
+    return ses ? h("div", { class: "stack", style: "gap:8px" }, ...signedInView(app)) : null;
+  }
+  function signInView() {
+    const note = h("div", { class: "note" }, linkError ? tr(linkError) : tr("Free account with a daily AI quota for texts, the teacher and natural voices. We store only your e-mail address and how much AI you use."));
     const email = h("input", { type: "email", id: "accEmail", value: ls(LS_EMAIL), placeholder: "you@example.com", autocomplete: "email", inputmode: "email" });
     const code = h("input", { type: "text", id: "accCode", placeholder: "123456", autocomplete: "one-time-code", inputmode: "numeric", maxlength: "10" });
     const codeBox = h("div", { class: "stack", style: "gap:8px" }, h("label", { class: "lbl", for: "accCode" }, tr("Code from the e-mail")), code,
       h("button", { class: "btn primary", type: "button", onclick: async ev => {
         const b = ev.currentTarget; b.disabled = true; note.textContent = tr("Signing in…");
-        try { await verify(email.value, code.value); app.toast(tr("Signed in")); draw(); }
+        try { await verify(email.value, code.value); }
         catch (e) { note.textContent = msg(e) || tr("The sign-in did not work."); b.disabled = false; }
       } }, tr("Sign in")));
     codeBox.hidden = !ls(LS_EMAIL);
@@ -213,9 +221,10 @@
     g.innerHTML = '<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
     g.append(h("span", null, tr("Continue with Google")));
     return [g, h("div", { class: "note", style: "text-align:center" }, tr("or with your e-mail")),
-      h("label", { class: "lbl", for: "accEmail" }, tr("E-mail")), email, send, codeBox, note];
+      h("label", { class: "lbl", for: "accEmail" }, tr("E-mail")), email, send, codeBox, note,
+      h("div", { class: "note" }, tr("Your words and progress are saved on this device."))];
   }
-  function signedInView(app, draw) {
+  function signedInView(app) {
     const meters = h("div", { class: "stack", style: "gap:6px" }, h("div", { class: "note" }, tr("Loading your AI quota…")));
     quota(true).then(q => {
       if (!q) return;
@@ -228,24 +237,51 @@
       const b = ev.currentTarget;
       if (!armed) { armed = true; b.textContent = tr("Tap again to delete the account for good"); setTimeout(() => { armed = false; b.textContent = tr("Delete account"); }, 6000); return; }
       b.disabled = true;
-      try { await deleteAccount(); app.toast(tr("The account is deleted. Your words stay in this browser.")); draw(); }
+      try { await deleteAccount(); app.closeSheet(); app.toast(tr("The account is deleted. Your words stay in this browser.")); }
       catch (e) { app.toast(msg(e) || tr("Could not delete the account.")); b.disabled = false; }
     } }, tr("Delete account"));
     return [h("div", null, tr("Signed in as {email}", { email: (ses.user && ses.user.email) || "?" })), meters,
       h("div", { class: "note" }, tr("The quota counts what the AI costs: short tasks use little, long texts and the teacher more. Your words and progress stay in this browser (export a backup now and then).")),
-      h("div", { class: "row" }, h("button", { class: "btn", type: "button", onclick: () => { signOut(); draw(); } }, tr("Sign out")), del)];
+      h("div", { class: "row" }, h("button", { class: "btn", type: "button", onclick: () => { app.closeSheet(); signOut(); } }, tr("Sign out")), del)];
   }
   // the learner's own keys exist only in the personal copy (no backend); the published app always uses the account
   function ownKeyAllowed() { return !enabled; }
 
-  // a card at the top of Home while signed out, so a new learner finds the sign-in on the phone
-  if (enabled && window.Mandapp && Mandapp.modules) {
-    Mandapp.modules.register({ id: "account", home: { order: 1, render(el, app) {
-      if (ses) return false; h = app.h;
-      el.append(h("div", { class: "card stack" }, h("b", null, tr("Sign in to use the AI")),
-        h("div", { class: "note" }, tr("Free account: example sentences, texts, the teacher and natural voices within a daily quota.")),
-        h("button", { class: "btn primary", type: "button", onclick: () => document.getElementById("btnSettings").click() }, tr("Sign in"))));
-    } } });
+  /* ---------- the sign-in page ----------
+     With a backend the app starts on its own sign-in page: nothing else (tabs, 我, the teacher button) is shown until the
+     learner is signed in. Signing out brings the page back. */
+  let page = null;
+  function drawPage() {
+    if (!enabled) return;
+    document.documentElement.classList.toggle("signed-out", !ses);
+    if (ses) { if (page) { page.remove(); page = null; } return; }
+    if (!document.body) return;
+    if (!page) { page = h("section", { class: "login-page", role: "main", "aria-label": tr("Sign in") }); document.body.append(page); }
+    page.replaceChildren(h("div", { class: "login-in stack" },
+      h("img", { class: "login-logo", src: "icon.svg", alt: "" }),
+      h("h1", null, "Mandapp"),
+      h("p", { class: "login-tag" }, tr("Learn to speak Chinese for real: shadowing, listening and a teacher that knows your words.")),
+      ...signInView()));
+  }
+  if (enabled) {
+    const css = document.createElement("style");
+    css.textContent = `html.signed-out body{overflow:hidden}
+html.signed-out .app,html.signed-out nav.tabs,html.signed-out #btnSettings,html.signed-out .teacher-fab,html.signed-out .fb-fab{visibility:hidden}
+.login-page{position:fixed;inset:0;z-index:1000;overflow:auto;background:var(--bg,#EDF0F4);color:var(--fg,#172033);display:flex;justify-content:center;padding:max(6vh,env(safe-area-inset-top)) 20px max(24px,env(safe-area-inset-bottom))}
+.login-in{width:100%;max-width:420px;gap:10px}
+.login-logo{width:64px;height:64px;border-radius:16px;margin:8px 0 2px}
+.login-page h1{margin:0;font-size:2rem}
+.login-tag{margin:0 0 10px;color:var(--muted,#5A6477)}`;
+    document.head.append(css);
+    document.documentElement.classList.toggle("signed-out", !ses);
+    if (document.body) drawPage(); else document.addEventListener("DOMContentLoaded", drawPage);
+    let wasIn = !!ses;   // a token refresh fires the event too: only greet on a real sign-in
+    window.addEventListener("mandapp-account", () => {
+      drawPage();
+      if (ses && !wasIn && window.Mandapp && Mandapp.app) Mandapp.app.toast(tr("Signed in"));
+      wasIn = !!ses;
+    });
+    window.addEventListener("langchange", () => { if (page) drawPage(); });
   }
 
   window.Mandapp = Object.assign(window.Mandapp || {}, { account: {
