@@ -24,6 +24,12 @@ const cfg = {
 };
 if (!cfg.supabaseUrl || !cfg.supabaseAnonKey) console.warn("write-config: SUPABASE_URL or SUPABASE_ANON_KEY missing, this build runs without a backend");
 writeFileSync("dist/core/config.js", "/* written by tools/write-config.mjs at build time */\nwindow.MANDAPP_CONFIG = " + JSON.stringify(cfg, null, 1) + ";\n");
+// With a backend the example sentences come from the server one batch at a time (bank_pick), so the build leaves out the
+// whole-bank file: nobody can download every sentence at once. The personal copy keeps loading bank/sentences.json.
+if (cfg.supabaseUrl && cfg.supabaseAnonKey) {
+  rmSync("dist/bank", { recursive: true, force: true });
+  writeFileSync("dist/sw.js", readFileSync("dist/sw.js", "utf8").replace(',"bank/sentences.json"', ""));
+}
 // a new service worker cache name per build, so phones pick up the new files
 const sw = readFileSync("dist/sw.js", "utf8").replace(/const C="([^"]+)"/, (m, c) => `const C="${c}-${cfg.build || Date.now().toString(36)}"`);
 writeFileSync("dist/sw.js", sw);
