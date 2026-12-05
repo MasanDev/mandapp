@@ -31,7 +31,7 @@
   "image":"https://mandapp.pages.dev/landing/og.jpg",
   "author":{"@type":"Person","name":"Mattias","alternateName":"马义"},
   "about":[{"@type":"Language","name":"Mandarin Chinese","alternateName":"zh-Hans"}]},
- {"@type": "FAQPage", "@id": "https://mandapp.pages.dev/#faq", "mainEntity": [{"@type": "Question", "name": "Is Mandapp free?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. During the beta the whole app is free, including a daily AI quota for generated texts and natural voices. No card needed."}}, {"@type": "Question", "name": "What level of Mandarin do I need?", "acceptedAnswer": {"@type": "Answer", "text": "Any level, from complete beginner to advanced (HSK 7–9). A short placement test sets your level, and texts aim for 95–98 % words you already know."}}, {"@type": "Question", "name": "Does it help with HSK?", "acceptedAnswer": {"@type": "Answer", "text": "Levels and word lists follow HSK 3.0, and the app is ready to import the words and set up your learning for each level, from HSK 1 to 7–9. But the goal is using Mandarin, not just passing a test."}}, {"@type": "Question", "name": "Does it replace a teacher or a class?", "acceptedAnswer": {"@type": "Answer", "text": "No. Learning with a real teacher is invaluable. Mandapp gives you daily practice at your level between lessons. It also suits you if you studied Mandarin before, aren't taking classes now and want to keep it up."}}, {"@type": "Question", "name": "How does it help with pronunciation and tones?", "acceptedAnswer": {"@type": "Answer", "text": "You shadow natural voices sentence by sentence and see your pitch curve next to the voice's, and tone-pair drills with many voices train your ear."}}, {"@type": "Question", "name": "Is it Mandarin or Cantonese? Simplified or traditional?", "acceptedAnswer": {"@type": "Answer", "text": "Standard Mandarin (普通话) with simplified characters and pinyin. Cantonese is not supported."}}, {"@type": "Question", "name": "Does it work on my phone?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. It runs in the browser on your phone and computer, and you can add it to your home screen. Android and iPhone apps are planned."}}]},
+ {"@type": "FAQPage", "@id": "https://mandapp.pages.dev/#faq", "mainEntity": [{"@type": "Question", "name": "Is Mandapp free?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. During the beta the whole app is free, including a daily AI quota for generated texts and natural voices. No card needed."}}, {"@type": "Question", "name": "What level of Mandarin do I need?", "acceptedAnswer": {"@type": "Answer", "text": "Any level, from complete beginner to advanced (HSK 7–9). A short placement test sets your level, or you just pick your HSK level, and texts aim for 95–98 % words you already know."}}, {"@type": "Question", "name": "Does it help with HSK?", "acceptedAnswer": {"@type": "Answer", "text": "Levels and word lists follow HSK 3.0, and the app is ready to import the words and set up your learning for each level, from HSK 1 to 7–9. But the goal is using Mandarin, not just passing a test."}}, {"@type": "Question", "name": "Does it replace a teacher or a class?", "acceptedAnswer": {"@type": "Answer", "text": "No. Learning with a real teacher is invaluable. Mandapp gives you daily practice at your level between lessons. It also suits you if you studied Mandarin before, aren't taking classes now and want to keep it up."}}, {"@type": "Question", "name": "How does it help with pronunciation and tones?", "acceptedAnswer": {"@type": "Answer", "text": "You shadow natural voices sentence by sentence and see your pitch curve next to the voice's, and tone-pair drills with many voices train your ear."}}, {"@type": "Question", "name": "Is it Mandarin or Cantonese? Simplified or traditional?", "acceptedAnswer": {"@type": "Answer", "text": "Standard Mandarin (普通话) with simplified characters and pinyin. Cantonese is not supported."}}, {"@type": "Question", "name": "Does it work on my phone?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. It runs in the browser on your phone and computer, and you can add it to your home screen. Android and iPhone apps are planned."}}]},
  {"@type":"WebSite","@id":"https://mandapp.pages.dev/#site","name":"Mandapp","url":"https://mandapp.pages.dev/","inLanguage":"en"}
 ]}
 </script>
@@ -203,8 +203,6 @@ section{padding:48px 0;border-top:1.5px dashed #D2C49C}
 .graded .no li::before{content:"✗";position:absolute;left:4px;color:var(--ink2);font:700 1.15rem/32px var(--serif)}
 .graded h3{font:400 1.5rem/32px var(--brush);color:var(--red);margin:0}
 
-/* "soon" tag (Discord) */
-.soon{font:700 .7rem var(--type);letter-spacing:.08em;color:var(--red);border:1.5px solid var(--red);padding:1px 6px;vertical-align:middle;margin-left:8px;transform:rotate(-4deg);display:inline-block}
 
 .center{text-align:center}
 .final .tzrow{justify-content:center;margin:18px 0 8px}
@@ -270,7 +268,7 @@ footer a{color:var(--ink2)}
   <div class="wrap">
     <div class="lh" lang="zh-Hans">课本</div><div class="lh2"></div>
     <h2 class="lh-sub">How it works</h2>
-    <p style="max-width:36em;color:var(--ink2)">Every exercise is about using your words: hearing them in real speech, saying them in whole sentences and meeting them again in texts written for you. Everything adapts to your level after a three-minute placement test.</p>
+    <p style="max-width:36em;color:var(--ink2)">Every exercise is about using your words: hearing them in real speech, saying them in whole sentences and meeting them again in texts written for you. Everything adapts to your level, set by a three-minute placement test or simply by picking your HSK level.</p>
 
     <div class="lesson">
       <div>
@@ -335,7 +333,7 @@ footer a{color:var(--ink2)}
   <div class="wrap">
     <div class="lh" lang="zh-Hans">学习伙伴</div><div class="lh2"></div>
     <h2 class="lh-sub">A study partner that works like an agent</h2>
-    <p style="max-width:38em;color:var(--ink2)">Mandapp is not a fixed course. An AI study partner with access to your word bank, your results and your goals suggests what to practise between lessons and writes the material for you, using the latest language models and natural text-to-speech voices.</p>
+    <p style="max-width:38em;color:var(--ink2)">Mandapp is not a fixed course. An AI study partner with access to your word bank, your results and your goals suggests what to practise between lessons and writes the material for you.</p>
     <div class="cards">
       <div class="card"><div class="tz">看</div><h3>Knows your words</h3><p>It reads your word bank, review history, tone results and grammar patterns before it suggests anything, and remembers what you told it.</p></div>
       <div class="card"><div class="tz">写</div><h3>Writes for you</h3><p>Sentences, stories, dialogues and scenes built from the words you know plus a few new ones, read aloud by natural voices.</p></div>
@@ -377,18 +375,8 @@ footer a{color:var(--ink2)}
         <li>You want a game with characters, leagues and gems</li>
         <li>You need a polished app with nothing unfinished</li>
         <li>You want an app instead of a teacher (it works best alongside one)</li>
-          <li>You're looking for Cantonese</li>
       </ul></div>
     </div>
-  </div>
-</section>
-
-<section id="community">
-  <div class="wrap center">
-    <div class="lh" lang="zh-Hans">同学们</div><div class="lh2"></div>
-    <h2 class="lh-sub">Learn together</h2>
-    <p style="max-width:34em;margin:0 auto 1em;color:var(--ink2)">A place for learners to share progress, ask questions and tell me what to build next is coming. Until then, the feedback button inside the app reaches me directly, and I read everything.</p>
-    <div class="cta" style="justify-content:center"><a class="btn ghost" id="discord" href="#community" aria-disabled="true">Discord <span class="soon">soon</span></a><a class="btn" data-app href="app">Open the app</a></div>
   </div>
 </section>
 
@@ -398,7 +386,7 @@ footer a{color:var(--ink2)}
     <h2 class="lh-sub">Questions</h2>
     <div class="faq">
       <details><summary>Is Mandapp free?</summary><p>Yes. During the beta the whole app is free, including a daily AI quota for generated texts and natural voices. No card needed.</p></details>
-      <details><summary>What level of Mandarin do I need?</summary><p>Any level, from complete beginner to advanced (HSK 7–9). A short placement test sets your level, and texts aim for 95–98&nbsp;% words you already know.</p></details>
+      <details><summary>What level of Mandarin do I need?</summary><p>Any level, from complete beginner to advanced (HSK 7–9). A short placement test sets your level, or you just pick your HSK level, and texts aim for 95–98&nbsp;% words you already know.</p></details>
       <details><summary>Does it help with HSK?</summary><p>Levels and word lists follow HSK 3.0, and the app is ready to import the words and set up your learning for each level, from HSK 1 to 7–9. But the goal is using Mandarin, not just passing a test.</p></details>
       <details><summary>Does it replace a teacher or a class?</summary><p>No. Learning with a real teacher is invaluable. Mandapp gives you daily practice at your level between lessons. It also suits you if you studied Mandarin before, aren't taking classes now and want to keep it up.</p></details>
       <details><summary>How does it help with pronunciation and tones?</summary><p>You shadow natural voices sentence by sentence and see your pitch curve next to the voice's, and tone-pair drills with many voices train your ear.</p></details>
@@ -431,10 +419,6 @@ footer a{color:var(--ink2)}
   // where the app lives (app on the published site, index.html in the personal copy)
   var APP = window.MANDAPP_APP_URL || "app";
   document.querySelectorAll("a[data-app]").forEach(function (a) { a.setAttribute("href", APP); });
-  // set when the community exists; until then the button stays a "soon" placeholder
-  var DISCORD_URL = "";
-  var d = document.getElementById("discord");
-  if (DISCORD_URL) { d.href = DISCORD_URL; d.removeAttribute("aria-disabled"); d.querySelector(".soon").remove(); }
   var top = document.getElementById("top");
   var onScroll = function () { top.classList.toggle("scrolled", window.scrollY > 8); };
   window.addEventListener("scroll", onScroll, { passive: true }); onScroll();
