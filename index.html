@@ -1802,11 +1802,13 @@ function cram(words) {
 const STUDIO_URL = "";
 // Sentences in the shadowing part's sentence bank (text only), for links from the word cards
 let SHADOW_SENT = [];
-fetch("bank/sentences.json").then(r => r.ok ? r.json() : []).then(a => { SHADOW_SENT = Array.isArray(a) ? a.map(x => x.zh).filter(Boolean) : []; }).catch(() => { });
+// the published app has no sentence file (sentences come from the server), so there the link is always shown
+const SHADOW_SRV = !!(window.MANDAPP_CONFIG && MANDAPP_CONFIG.supabaseUrl);
+if (!SHADOW_SRV) fetch("bank/sentences.json").then(r => r.ok ? r.json() : []).then(a => { SHADOW_SENT = Array.isArray(a) ? a.map(x => x.zh).filter(Boolean) : []; }).catch(() => { });
 function shadowLink(word) {
-  if (!word || !SHADOW_SENT.length) return null;
-  const n = SHADOW_SENT.filter(z => z.includes(word) && z !== word).length; if (!n) return null;
-  return h("a", { class: "btn", href: STUDIO_URL + "#ova?q=" + encodeURIComponent(word), style: "text-decoration:none;text-align:center", onclick: ev => ev.stopPropagation() }, t.n("Shadow {n} sentence with {w}", "Shadow {n} sentences with {w}", n, { w: word }));
+  if (!word) return null;
+  if (!SHADOW_SRV && !SHADOW_SENT.some(z => z.includes(word) && z !== word)) return null;
+  return h("a", { class: "btn", href: STUDIO_URL + "#ova?q=" + encodeURIComponent(word), style: "text-decoration:none;text-align:center", onclick: ev => ev.stopPropagation() }, t("Shadow sentences with {w}", { w: word }));
 }
 function sentencePinyin(zh) {
   const parts = []; for (const s of segment(zh)) { if (!s.w) { if ([...s.t].some(isCJK)) return null; continue; } const e = bestEntry(s.t); if (!e) return null; const ps = e.p.split(/\s+/); if (ps.length !== [...s.t].length) return null; parts.push(...ps.map(p => p.toLowerCase())); }
