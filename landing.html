@@ -31,7 +31,7 @@
   "image":"https://mandapp.pages.dev/landing/og.jpg",
   "author":{"@type":"Person","name":"Mattias","alternateName":"马义"},
   "about":[{"@type":"Language","name":"Mandarin Chinese","alternateName":"zh-Hans"}]},
- {"@type": "FAQPage", "@id": "https://mandapp.pages.dev/#faq", "mainEntity": [{"@type": "Question", "name": "Is Mandapp free?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. During the beta the whole app is free, including a daily AI quota for generated texts and natural voices. No card needed."}}, {"@type": "Question", "name": "What level of Mandarin do I need?", "acceptedAnswer": {"@type": "Answer", "text": "Any level from complete beginner to around HSK 5. A short placement test sets your level, and texts aim for 95–98 % words you already know."}}, {"@type": "Question", "name": "Does it help with HSK?", "acceptedAnswer": {"@type": "Answer", "text": "Levels and word lists follow HSK, so it works well next to HSK study, and HSK 3.0 guides are on the way. But the goal is using Mandarin, not just passing a test."}}, {"@type": "Question", "name": "Does it replace a teacher or a class?", "acceptedAnswer": {"@type": "Answer", "text": "No. Learning with a real teacher is invaluable. Mandapp gives you daily practice at your level between lessons."}}, {"@type": "Question", "name": "How does it help with pronunciation and tones?", "acceptedAnswer": {"@type": "Answer", "text": "You shadow natural voices sentence by sentence and see your pitch curve next to the voice's, and tone-pair drills with many voices train your ear."}}, {"@type": "Question", "name": "Is it Mandarin or Cantonese? Simplified or traditional?", "acceptedAnswer": {"@type": "Answer", "text": "Standard Mandarin (普通话) with simplified characters and pinyin. Cantonese is not supported."}}, {"@type": "Question", "name": "Does it work on my phone?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. It runs in the browser on your phone and computer, and you can add it to your home screen. Android and iPhone apps are planned."}}]},
+ {"@type": "FAQPage", "@id": "https://mandapp.pages.dev/#faq", "mainEntity": [{"@type": "Question", "name": "Is Mandapp free?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. During the beta the whole app is free, including a daily AI quota for generated texts and natural voices. No card needed."}}, {"@type": "Question", "name": "What level of Mandarin do I need?", "acceptedAnswer": {"@type": "Answer", "text": "Any level, from complete beginner to advanced (HSK 7–9). A short placement test sets your level, and texts aim for 95–98 % words you already know."}}, {"@type": "Question", "name": "Does it help with HSK?", "acceptedAnswer": {"@type": "Answer", "text": "Levels and word lists follow HSK 3.0, and the app is ready to import the words and set up your learning for each level, from HSK 1 to 7–9. But the goal is using Mandarin, not just passing a test."}}, {"@type": "Question", "name": "Does it replace a teacher or a class?", "acceptedAnswer": {"@type": "Answer", "text": "No. Learning with a real teacher is invaluable. Mandapp gives you daily practice at your level between lessons."}}, {"@type": "Question", "name": "How does it help with pronunciation and tones?", "acceptedAnswer": {"@type": "Answer", "text": "You shadow natural voices sentence by sentence and see your pitch curve next to the voice's, and tone-pair drills with many voices train your ear."}}, {"@type": "Question", "name": "Is it Mandarin or Cantonese? Simplified or traditional?", "acceptedAnswer": {"@type": "Answer", "text": "Standard Mandarin (普通话) with simplified characters and pinyin. Cantonese is not supported."}}, {"@type": "Question", "name": "Does it work on my phone?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. It runs in the browser on your phone and computer, and you can add it to your home screen. Android and iPhone apps are planned."}}]},
  {"@type":"WebSite","@id":"https://mandapp.pages.dev/#site","name":"Mandapp","url":"https://mandapp.pages.dev/","inLanguage":"en"}
 ]}
 </script>
@@ -203,34 +203,7 @@ section{padding:48px 0;border-top:1.5px dashed #D2C49C}
 .graded .no li::before{content:"✗";position:absolute;left:4px;color:var(--ink2);font:700 1.15rem/32px var(--serif)}
 .graded h3{font:400 1.5rem/32px var(--brush);color:var(--red);margin:0}
 
-/* beta: blackboard */
-.board{background:var(--board);color:#EDEFE6;border:12px solid var(--wood);box-shadow:inset 0 0 40px rgba(0,0,0,.35),0 14px 30px -16px rgba(40,36,20,.6);padding:26px 24px;position:relative}
-.board .chalk{font:400 clamp(1.8rem,6vw,2.6rem)/1.2 var(--brush);color:#F6F3E4}
-.board .price{font:700 clamp(2.4rem,8vw,3.4rem) var(--type);color:#F2D36B;margin:6px 0}
-.board p{color:#CBD5CB}
-.board .rows{display:grid;gap:14px;margin-top:18px}
-@media (min-width:860px){.board .rows{grid-template-columns:repeat(3,1fr)}}
-.board .rows div{border-top:1.5px dashed rgba(246,243,228,.45);padding-top:10px}
-.board h3{font:700 .85rem var(--type);letter-spacing:.12em;text-transform:uppercase;color:#F6F3E4;margin:0 0 4px}
-.board .rows p{margin:0;font-size:.98rem}
-.board .btn{background:#F6F3E4;color:var(--board);box-shadow:3px 3px 0 rgba(0,0,0,.35)}
-.board .btn:hover{color:var(--board)}
-
-/* roadmap: homework list for the year */
-.hw{list-style:none;margin:20px 0 0;padding:0;border-top:2px solid var(--ink)}
-.hw li{display:grid;grid-template-columns:auto 1fr auto;gap:6px 14px;align-items:baseline;padding:14px 0;border-bottom:1px solid var(--red-line)}
-.hw .n{font:700 .9rem var(--type);color:var(--ink)}
-.hw h3{font:700 1.12rem var(--serif);margin:0}
-.hw p{grid-column:2/4;margin:0;color:var(--ink2);font-size:.98rem}
-.hw .when{font:400 .78rem var(--type);color:var(--ink2);white-space:nowrap}
-.hw .mark{grid-column:3;grid-row:1}
-.hw .done .when::after{content:"  ✓";color:var(--red);font:700 1.2rem var(--serif)}
-.hw .now .when{color:var(--red);font-weight:700}
-.hw .now .when::after{content:"  ✎";color:var(--red)}
-
-/* hsk: an empty grid waiting to be filled */
-.levels{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0}
-.levels span{font:700 .9rem var(--type);border:1.5px dashed var(--green);color:var(--green);padding:6px 12px;background:var(--paper2)}
+/* "soon" tag (Discord) */
 .soon{font:700 .7rem var(--type);letter-spacing:.08em;color:var(--red);border:1.5px solid var(--red);padding:1px 6px;vertical-align:middle;margin-left:8px;transform:rotate(-4deg);display:inline-block}
 
 .center{text-align:center}
@@ -247,7 +220,7 @@ footer a{color:var(--ink2)}
 <header class="top" id="top">
   <div class="wrap">
     <a class="brand" href="#"><span class="seal">说</span>Mandapp</a>
-    <nav aria-label="Sections"><a href="#how">How it works</a><a href="#missions">Missions</a><a href="#agent">Study partner</a><a href="#yours">Your way</a><a href="#beta">Free beta</a><a href="#roadmap">Roadmap</a></nav>
+    <nav aria-label="Sections"><a href="#how">How it works</a><a href="#missions">Missions</a><a href="#agent">Study partner</a><a href="#yours">Your way</a><a href="#faq">Questions</a></nav>
     <a class="signin" data-app href="app">Sign in</a>
   </div>
 </header>
@@ -333,7 +306,7 @@ footer a{color:var(--ink2)}
         <h3>Word cards that make you produce the word</h3>
         <p>Spaced repetition decides when a word comes back. Each card shows the word with a fresh example sentence, and you also recall the Chinese from the meaning.</p>
         <ol>
-          <li>Grammar patterns from HSK 1 to 6, practised by building new sentences</li>
+          <li>Grammar patterns from HSK 1 to 7–9, practised by building new sentences</li>
           <li>Write characters by hand, stroke by stroke, if you want to</li>
         </ol>
       </div>
@@ -379,7 +352,7 @@ footer a{color:var(--ink2)}
     <h2 class="lh-sub">Your notebook, your way</h2>
     <p style="max-width:38em;color:var(--ink2)">Like a classic spaced-repetition app, Mandapp works with whatever you put into it. There is no fixed path to follow: you decide what to learn and how to practise it, and the study partner only suggests.</p>
     <div class="cards">
-      <div class="card"><div class="tz">选</div><h3>Your own words</h3><p>Add words by typing them, from a photo or a text, or from a topic. Mark whole HSK levels you already know and skip them.</p></div>
+      <div class="card"><div class="tz">选</div><h3>Your own words</h3><p>Add words by typing them, from a photo or a text, or from a topic. Mandapp is ready for HSK 3.0: import the words for any level, from HSK 1 to 7–9, and set up your study for that level in one go. Mark levels you already know and skip them.</p></div>
       <div class="card"><div class="tz">文</div><h3>Your own texts</h3><p>Shadow and read anything you like: an article, a song, a message from a friend or the dialogue from today's class.</p></div>
       <div class="card"><div class="tz">排</div><h3>Your own plan</h3><p>Use any exercise at any time, in any order. Set how many minutes a day you have and what to focus on, or ignore the plan completely.</p></div>
       <div class="card"><div class="tz">调</div><h3>Your own pace</h3><p>Pick Easy, Medium or Hard for each kind of exercise, choose how many new words a day, and show or hide pinyin.</p></div>
@@ -398,7 +371,7 @@ footer a{color:var(--ink2)}
         <li>You like to decide for yourself what to study, but want more than flashcards</li>
         <li>You live in, or are going to, a Mandarin-speaking place and want to get by</li>
         <li>You have 15 to 60 minutes a day and want them well spent</li>
-        <li>You're a beginner or somewhere around HSK 1 to 5</li>
+        <li>You're anywhere from beginner to advanced</li>
       </ul></div>
       <div class="sheet no"><h3>还不适合 Not yet</h3><ul>
         <li>You want a game with characters, leagues and gems</li>
@@ -407,45 +380,6 @@ footer a{color:var(--ink2)}
           <li>You're looking for Cantonese</li>
       </ul></div>
     </div>
-  </div>
-</section>
-
-<section id="beta">
-  <div class="wrap">
-    <div class="board">
-      <div class="chalk">免费 · 测试版</div>
-      <div class="price">$0</div>
-      <p>Free during the beta. No card, no trial that turns into a subscription, no ads. I'm building a community of learners first; that's what the beta is for.</p>
-      <div class="rows">
-        <div><h3>What you get</h3><p>The whole app, with a free daily AI quota for generated texts, example sentences, scenes, the teacher and natural voices.</p></div>
-        <div><h3>What I store</h3><p>Only your e-mail address and how much AI you use. Your words, progress and recordings stay in your browser.</p></div>
-        <div><h3>What I ask</h3><p>Use it, and tell me what's confusing, what's missing and what you love. The feedback button is inside the app.</p></div>
-      </div>
-      <div class="cta"><a class="btn" data-app href="app">Get started</a></div>
-    </div>
-  </div>
-</section>
-
-<section id="roadmap">
-  <div class="wrap">
-    <div class="lh" lang="zh-Hans">学习计划</div><div class="lh2"></div>
-    <h2 class="lh-sub">Open roadmap</h2>
-    <p style="max-width:36em;color:var(--ink2)">Where Mandapp is heading. Dates are plans, not promises, and the order changes when learners tell me something matters more.</p>
-    <ol class="hw">
-      <li class="done"><span class="n">1.</span><h3>The app takes shape</h3><span class="when">Autumn 2026</span><p>Shadowing, listening, tones, review, scenes, stories, grammar and the teacher, used daily by me and a few testers.</p></li>
-      <li class="now"><span class="n">2.</span><h3>Getting ready for others</h3><span class="when">Now · winter</span><p>Accounts, the free AI quota, a shared bank of sentences and this page. Then a small private beta.</p></li>
-      <li><span class="n">3.</span><h3>Open to everyone, free</h3><span class="when">Spring 2027</span><p>Anyone can sign up. Community, weekly challenges and the HSK 3.0 track.</p></li>
-      <li><span class="n">4.</span><h3>Apps for Android and iPhone</h3><span class="when">Later 2027</span><p>The same app in the app stores, so it's easier to keep on your home screen.</p></li>
-    </ol>
-  </div>
-</section>
-
-<section id="hsk">
-  <div class="wrap">
-    <div class="lh" lang="zh-Hans">新HSK</div><div class="lh2"></div>
-    <h2 class="lh-sub">HSK 3.0 <span class="soon">coming</span></h2>
-    <p style="max-width:38em;color:var(--ink2)">The new HSK standard has nine levels instead of six, with more words and characters per level. Free guides are on the way: word lists, what changed from the old HSK, and how to practise each level in Mandapp.</p>
-    <div class="levels" aria-label="HSK 3.0 levels"><span>HSK 1</span><span>HSK 2</span><span>HSK 3</span><span>HSK 4</span><span>HSK 5</span><span>HSK 6</span><span>HSK 7–9</span></div>
   </div>
 </section>
 
@@ -464,8 +398,8 @@ footer a{color:var(--ink2)}
     <h2 class="lh-sub">Questions</h2>
     <div class="faq">
       <details><summary>Is Mandapp free?</summary><p>Yes. During the beta the whole app is free, including a daily AI quota for generated texts and natural voices. No card needed.</p></details>
-      <details><summary>What level of Mandarin do I need?</summary><p>Any level from complete beginner to around HSK 5. A short placement test sets your level, and texts aim for 95–98&nbsp;% words you already know.</p></details>
-      <details><summary>Does it help with HSK?</summary><p>Levels and word lists follow HSK, so it works well next to HSK study, and HSK 3.0 guides are on the way. But the goal is using Mandarin, not just passing a test.</p></details>
+      <details><summary>What level of Mandarin do I need?</summary><p>Any level, from complete beginner to advanced (HSK 7–9). A short placement test sets your level, and texts aim for 95–98&nbsp;% words you already know.</p></details>
+      <details><summary>Does it help with HSK?</summary><p>Levels and word lists follow HSK 3.0, and the app is ready to import the words and set up your learning for each level, from HSK 1 to 7–9. But the goal is using Mandarin, not just passing a test.</p></details>
       <details><summary>Does it replace a teacher or a class?</summary><p>No. Learning with a real teacher is invaluable. Mandapp gives you daily practice at your level between lessons.</p></details>
       <details><summary>How does it help with pronunciation and tones?</summary><p>You shadow natural voices sentence by sentence and see your pitch curve next to the voice's, and tone-pair drills with many voices train your ear.</p></details>
       <details><summary>Is it Mandarin or Cantonese? Simplified or traditional?</summary><p>Standard Mandarin (普通话) with simplified characters and pinyin. Cantonese is not supported.</p></details>
@@ -489,7 +423,7 @@ footer a{color:var(--ink2)}
 </main>
 
 <footer>
-  <div class="wrap"><span>Mandapp · made by one learner</span><span><a href="#roadmap">Roadmap</a> · <a href="#hsk">HSK 3.0</a> · <a href="#faq">Questions</a> · <a href="privacy.html">Privacy</a> · <a data-app href="app">Sign in</a></span></div>
+  <div class="wrap"><span>Mandapp · made by one learner</span><span><a href="#faq">Questions</a> · <a href="privacy.html">Privacy</a> · <a data-app href="app">Sign in</a></span></div>
 </footer>
 </div>
 <script>
