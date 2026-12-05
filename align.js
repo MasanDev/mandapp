@@ -4,7 +4,10 @@
    inga domar om ton eller initial visas (se tools/ml/README.md för mätningarna). */
 (function () {
 "use strict";
-const PARTS = ["models/mandarin-ctc-8l-int8.part00", "models/mandarin-ctc-8l-int8.part01"];
+// Developer mode only (core/dev.js). The model files are NOT in the public repo (the source model has no licence): put the two
+// parts in models/ in a local copy (ignored by git, built with tools/ml/), or point localStorage mandapp-model-base at a folder URL.
+let BASE = "models/"; try { BASE = localStorage.getItem("mandapp-model-base") || BASE; } catch { }
+const PARTS = ["mandarin-ctc-8l-int8.part00", "mandarin-ctc-8l-int8.part01"].map(f => BASE.replace(/\/?$/, "/") + f);
 const ML_CACHE = "mandapp-ml-v1";
 const SYM = ["<s>","<pad>","</s>","<unk>","a","a1","a2","a3","a4","a5","ai1","ai2","ai3","ai4","an1","an2","an3","an4","ang1","ang2","ang3","ang4","ao1","ao2","ao3","ao4","b","c","ch","d","e1","e2","e3","e4","e5","ei1","ei2","ei3","ei4","en1","en2","en3","en4","en5","eng1","eng2","eng3","eng4","er2","er3","er4","f","g","h","i1","i2","i3","i4","i5","ia1","ia2","ia3","ia4","ian1","ian2","ian3","ian4","ian5","iang1","iang2","iang3","iang4","iao1","iao2","iao3","iao4","ie1","ie2","ie3","ie4","in1","in2","in3","in4","ing1","ing2","ing3","ing4","iong1","iong2","iong3","iu1","iu2","iu3","iu4","j","k","l","m","n","o1","o2","o3","o4","o5","ong1","ong2","ong3","ong4","ou1","ou2","ou3","ou4","p","q","r","s","sh","t","u1","u2","u3","u4","u:2","u:3","u:4","u:e4","ua1","ua2","ua3","ua4","uai1","uai2","uai3","uai4","uan1","uan2","uan3","uan4","uang1","uang2","uang3","uang4","ue1","ue2","ue3","ue4","ui1","ui2","ui3","ui4","un1","un2","un3","un4","uo1","uo2","uo3","uo4","uo5","w","x","ya1","ya2","ya3","ya4","ya5","yan1","yan2","yan3","yan4","yang1","yang2","yang3","yang4","yao1","yao2","yao3","yao4","ye1","ye2","ye3","ye4","yi1","yi2","yi3","yi4","yin1","yin2","yin3","yin4","ying1","ying2","ying3","ying4","yong1","yong3","yong4","you1","you2","you3","you4","yu1","yu2","yu3","yu4","yuan1","yuan2","yuan3","yuan4","yue1","yue4","yun1","yun2","yun3","yun4","z","zh"];
 const SI = {}; SYM.forEach((s, i) => SI[s] = i);

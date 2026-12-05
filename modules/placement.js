@@ -425,7 +425,7 @@
   const pairLabel = k => k[0] + " + " + k[1];
   function tonesShow() {
     const T = S.tones; const x = T.items[T.i]; if (!x) return tonesDone();
-    const play = () => { const sk = ctx.SK && ctx.SK(); if (sk && sk.sayWord) { audio.pause(); return sk.sayWord(x.zh); } audio.src = "audio/tonpar/" + encodeURIComponent(x.zh) + ".mp3"; audio.play().catch(() => ctx.toast(t("Could not play"))); };
+    const play = () => { const sk = ctx.SK && ctx.SK(); if (sk && sk.sayWord) { audio.pause(); return sk.sayWord(x.zh); } ctx.speak(x.zh, 0.8); };
     const opts = shuffle([x.k].concat(pick(T.keys.filter(k => k !== x.k), 3)));
     const box = h("div", { class: "row", style: "flex-wrap:wrap;gap:8px;justify-content:center" }, opts.map(k => h("button", { type: "button", class: "btn", style: "min-width:90px", onclick: () => {
       const ok = k === x.k; T.ans.push({ k: x.k, said: k, ok });

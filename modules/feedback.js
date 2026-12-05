@@ -4,12 +4,13 @@
      status:new → status:working → status:review (ready to test) → closed (approved) · status:changes (asked for changes)
    Claude reads the issues, fixes them in pull requests and sets the labels; the tester approves or asks for changes here.
 
-   Turning it off: set FEEDBACK_ENABLED to false (or remove the script tag) before the app is published. Without the switch
+   Only in developer mode (core/dev.js: open the app with ?dev=1 or a #feedback-setup link), so the published app never
+   loads it. Without the switch
    in Settings and a GitHub token nothing is shown, so ordinary users never see it. It uses the same repo and token as the
    test recordings (localStorage studio-gh-repo / studio-gh-token). The token needs Issues and Contents: read and write. */
 (function () {
   "use strict";
-  const FEEDBACK_ENABLED = true;   // ← false before publishing
+  const FEEDBACK_ENABLED = !!window.MANDAPP_DEV;   // developer mode only (core/dev.js)
   if (!FEEDBACK_ENABLED) return;
 
   const t = (s, v) => window.t(s, v);

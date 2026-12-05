@@ -12,8 +12,9 @@ general comment), types or dictates the comment, and the app creates a GitHub is
   if that browser has no token yet; the link is removed from the address bar after it is used, and the fragment is never
   sent to a server).
 - The token is a fine-grained GitHub token for `MasanDev/mandapp-tester` only, with **Issues** and **Contents**: read and write.
-- Before publishing: set `FEEDBACK_ENABLED = false` at the top of `modules/feedback.js` (or remove its script tag, the
-  `Mandapp.feedback.settings` line in Settings and its `sw.js` entries) and revoke the token.
+- Feedback only runs in **developer mode** (`core/dev.js`): open the app once with `?dev=1` (a `#feedback-setup` link
+  also turns it on). `?dev=0` turns it off. The published app never shows it, so nothing has to change before publishing;
+  revoke the token when testing ends.
 
 ## The issue
 
