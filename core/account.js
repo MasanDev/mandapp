@@ -11,7 +11,7 @@
 
    Mandapp.account: enabled, signedIn(), email(), userId(), sendCode(email), verify(email, code), signOut(), token(),
    ai(body, tier, opts), tts({ text, voice, style, rate }), quota(fresh), lastQuota(), deleteAccount(), ownKeyAllowed(),
-   settingsBox(app), msg(error). Fires window event "mandapp-account" when the sign-in state changes. */
+   settingsBox(app), msg(error), rest(path, opts). Fires window event "mandapp-account" when the sign-in state changes. */
 (function () {
   "use strict";
   const C = window.MANDAPP_CONFIG || {};
@@ -156,6 +156,18 @@
     if (last && !fresh) return last;
     const r = await fn("account", { method: "GET" }); const j = await r.json();
     last = j.quota; return last;
+  }
+  // PostgREST (tables and RPCs under RLS, as the signed-in learner): rest("user_interests?select=*") or
+  // rest("rpc/name", { method: "POST", body: JSON.stringify({...}) }). Returns parsed JSON (null for an empty answer).
+  async function rest(path, opts) {
+    const tok = await token(); if (!tok) throw { code: "signin" };
+    const o = Object.assign({ method: "GET" }, opts || {});
+    o.headers = Object.assign({ apikey: ANON, authorization: "Bearer " + tok, "content-type": "application/json" }, (opts && opts.headers) || {});
+    let r; try { r = await fetch(URL0 + "/rest/v1/" + String(path).replace(/^\/+/, ""), o); } catch { throw { code: "network" }; }
+    const txt = await r.text(); let j = null; try { j = txt ? JSON.parse(txt) : null; } catch { j = null; }
+    if (r.status === 401) throw { code: "signin" };
+    if (!r.ok) throw { code: "rest_error", status: r.status, detail: (j && (j.message || j.hint)) || txt.slice(0, 200) };
+    return j;
   }
   async function deleteAccount() {
     await fn("account", { method: "POST", body: JSON.stringify({ action: "delete" }) });
@@ -307,6 +319,6 @@ html.signed-out .app,html.signed-out nav.tabs,html.signed-out #btnSettings,html.
 
   window.Mandapp = Object.assign(window.Mandapp || {}, { account: {
     enabled, signedIn: () => !!ses, email: () => (ses && ses.user && ses.user.email) || "", userId: () => (ses && ses.user && ses.user.id) || "",
-    sendCode, verify, google, signOut, token, ai, tts, rpc, quota, lastQuota: () => last, deleteAccount, ownKeyAllowed, settingsBox, msg, env: C.env || ""
+    sendCode, verify, google, signOut, token, ai, tts, rpc, quota, lastQuota: () => last, deleteAccount, ownKeyAllowed, settingsBox, msg, rest, env: C.env || ""
   } });
 })();

@@ -3,3 +3,4 @@ dist/
 supabase/.env*
 supabase/.temp/
 supabase/.branches/
+__pycache__/

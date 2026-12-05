@@ -9,6 +9,27 @@
   const KEY = "scenes-v1";
   const STEPS = [["learn", "Learn the words and phrases"], ["customs", "Know the customs"], ["dialogue", "Listen and speak"], ["quiz", "Check yourself"]];
   const IDEAS = ["Order food in a restaurant", "Take a taxi", "Play a game of mahjong", "Shop at a market and bargain", "Check in at a hotel", "Introduce yourself at a dinner", "See a doctor", "Buy a train ticket", "Sing at KTV", "Ask for directions"];
+  // more ideas that only come up for learners with that interest, and which interests each idea fits (modules/interests.js)
+  const IDEAS_MORE = ["Watch a football match with fans", "Talk about a game with colleagues", "Meet a new client", "Negotiate a price with a supplier", "Fix your phone at a repair shop", "Set up WeChat Pay", "Go to a concert", "Buy tickets at the cinema", "Find a book in a bookshop", "Rent an apartment", "Join a gym", "Go hiking with friends", "Take your pet to the vet", "Visit a tea house", "Celebrate Spring Festival with a family", "Open a bank account", "Ask a classmate for help with homework", "Chat at a party"];
+  const IDEA_TAGS = {
+    "Order food in a restaurant": ["food", "daily", "travel"], "Take a taxi": ["transport", "travel", "city"], "Play a game of mahjong": ["games", "culture", "social"],
+    "Shop at a market and bargain": ["shopping", "food", "money"], "Check in at a hotel": ["travel"], "Introduce yourself at a dinner": ["social", "family", "business", "daily"],
+    "See a doctor": ["daily", "city"], "Buy a train ticket": ["transport", "travel"], "Sing at KTV": ["music", "social"], "Ask for directions": ["transport", "travel", "daily"],
+    "Watch a football match with fans": ["football", "sports"], "Talk about a game with colleagues": ["football", "sports", "work"], "Meet a new client": ["business", "work"],
+    "Negotiate a price with a supplier": ["business", "money"], "Fix your phone at a repair shop": ["tech", "city"], "Set up WeChat Pay": ["tech", "money", "city"],
+    "Go to a concert": ["music"], "Buy tickets at the cinema": ["film"], "Find a book in a bookshop": ["books", "shopping"], "Rent an apartment": ["city", "money"],
+    "Join a gym": ["sports"], "Go hiking with friends": ["nature", "sports", "social"], "Take your pet to the vet": ["pets"], "Visit a tea house": ["culture", "food"],
+    "Celebrate Spring Festival with a family": ["culture", "family"], "Open a bank account": ["money", "city"], "Ask a classmate for help with homework": ["study"], "Chat at a party": ["social"]
+  };
+  // the general ideas first for a learner without interests; otherwise ideas on their interests first, in the order they picked them
+  function ideas() {
+    const mine = window.Mandapp && Mandapp.interests ? Mandapp.interests.ids() : [];
+    if (!mine.length) return IDEAS.slice();
+    // take turns between the interests, so the first few ideas cover several of them
+    const all = IDEAS.concat(IDEAS_MORE); const lists = mine.map(id => all.filter(x => (IDEA_TAGS[x] || []).includes(id)));
+    const out = []; for (let k = 0; lists.some(l => k < l.length); k++) for (const l of lists) if (l[k] && !out.includes(l[k])) out.push(l[k]);
+    return [...new Set(out.concat(IDEAS))];
+  }
   let ctx = null, S = [], loaded = null, busy = false;
   const load = () => loaded || (loaded = ctx.kv.get(KEY).then(v => { S = Array.isArray(v) ? v : []; }).catch(() => { S = []; }));
   const save = () => ctx.kv.set(KEY, S).catch(e => console.warn("scenes save", e));
@@ -95,7 +116,7 @@ Answer only with JSON: {"hanzi":"...","pinyin":"with tone marks","gloss":"short 
       h("div", { class: "note" }, "Learn Chinese one real situation at a time. Each scene is a short, intensive course; when you finish it, go and try it for real. Scenes soon start to overlap."),
       h("div", { class: "card stack" },
         h("label", { class: "lbl" }, "New scene: which situation do you want to handle?"), input,
-        h("div", { class: "row", style: "flex-wrap:wrap;gap:6px" }, IDEAS.filter(x => !S.some(s => s.situation === t(x))).slice(0, 6).map(x => h("button", { class: "chip", type: "button", onclick: () => { input.value = t(x); } }, x))),
+        h("div", { class: "row", style: "flex-wrap:wrap;gap:6px" }, ideas().filter(x => !S.some(s => s.situation === t(x))).slice(0, 6).map(x => h("button", { class: "chip", type: "button", onclick: () => { input.value = t(x); } }, x))),
         Mandapp.difficulty ? Mandapp.difficulty.picker("scene") : null,
         h("div", { class: "row" }, btn), note),
       active.length ? h("div", { class: "lbl" }, "In progress") : null,
@@ -344,7 +365,7 @@ Answer only with JSON: {"goal":"one sentence in ${c.explainIn()}","secret":"what
   /* ---------- teacher tools ---------- */
   if (Mandapp.teacherTools) {
     Mandapp.teacherTools.register({ name: "get_scenes", status: "Looking at your scenes…", description: "The learner's scenes (small intensive courses for one real-life situation, e.g. a restaurant or a game of mahjong): title, status (active or done), which of the 4 steps are done, quiz score, whether they tried it for real, and the scene's words. Use it to suggest the next scene, ideally one that overlaps with finished ones. Link a scene as #scene?q=<id>.", input_schema: { type: "object", properties: {}, additionalProperties: false },
-      run: async (i, c) => { ctx = ctx || c; await load(); return { scenes: S.map(s => ({ id: s.id, title: s.title, zh: s.zh, situation: s.situation, status: s.status, markedKnownWithoutSteps: s.knownMarked || null, created: s.created, done: s.doneDate || null, stepsDone: STEPS.filter(([k]) => s.steps[k]).map(([k]) => k), quizBest: s.quizBest, triedForReal: s.triedForReal || null, words: s.words.map(w => w.hanzi), link: "#scene?q=" + s.id })), ideasNotStarted: IDEAS.filter(x => !S.some(s => s.situation === x)) }; } });
+      run: async (i, c) => { ctx = ctx || c; await load(); return { scenes: S.map(s => ({ id: s.id, title: s.title, zh: s.zh, situation: s.situation, status: s.status, markedKnownWithoutSteps: s.knownMarked || null, created: s.created, done: s.doneDate || null, stepsDone: STEPS.filter(([k]) => s.steps[k]).map(([k]) => k), quizBest: s.quizBest, triedForReal: s.triedForReal || null, words: s.words.map(w => w.hanzi), link: "#scene?q=" + s.id })), ideasNotStarted: ideas().filter(x => !S.some(s => s.situation === x || s.situation === t(x))).slice(0, 12), learnerInterests: Mandapp.interests ? Mandapp.interests.summary() : "" }; } });
     Mandapp.teacherTools.register({ name: "create_scene", write: true, description: "Create a new scene for a real-life situation the learner wants to handle (builds a short course with words, phrases, customs and a dialogue; takes up to a minute). Requires approval.", input_schema: { type: "object", properties: { situation: { type: "string", description: "the situation in a short sentence, in English" } }, required: ["situation"], additionalProperties: false },
       describe: i => t("Create a new scene: {s}", { s: str(i.situation, 120) }),
       async apply(i, c) { ctx = ctx || c; const s = await create(str(i.situation, 200)); c.refreshHome && c.refreshHome(); return { result: { created: s.title, link: "#scene?q=" + s.id }, undo: { id: s.id } }; },
@@ -360,7 +381,7 @@ Answer only with JSON: {"goal":"one sentence in ${c.explainIn()}","secret":"what
       { type: "talk", label: "Talk in a scene", unit: "messages", href: "#scenes", perMin: 1, weight: 0.8, focus: ["speaking"] }],
     init(c) { ctx = c; load(); }
   });
-  Mandapp.scenes = { list: async () => { await load(); return S; }, create, ideas: () => IDEAS.slice(), steps: STEPS.length, stepsDone };
+  Mandapp.scenes = { list: async () => { await load(); return S; }, create, ideas, steps: STEPS.length, stepsDone };
 
   const css = document.createElement("style");
   css.textContent = ".scrow{display:flex;align-items:center;gap:10px;text-decoration:none;color:inherit}.scdots{display:inline-flex;gap:4px;flex:none}.scdots i{width:9px;height:9px;border-radius:50%;background:var(--sunk);border:1px solid var(--line)}.scdots i.d{background:var(--good);border-color:var(--good)}"
@@ -372,6 +393,10 @@ Answer only with JSON: {"goal":"one sentence in ${c.explainIn()}","secret":"what
     "You marked this situation as one you already handle, without doing the steps. The words were not added to your word bank.": "你没有做这些步骤，直接把这个场景标为已经能应付。词语没有加入词库。",
     "Scenes": "场景", "Scene": "场景", "Your scene": "你的场景", "Scene steps": "场景步骤", "steps": "步",
     "Learn the words and phrases": "学词语和句子", "Know the customs": "了解习俗", "Listen and speak": "听和说", "Who you will meet": "你会遇到的人", "Check yourself": "自测",
+    "Watch a football match with fans": "和球迷一起看球赛", "Talk about a game with colleagues": "和同事聊比赛", "Meet a new client": "见新客户", "Negotiate a price with a supplier": "和供应商谈价格",
+    "Fix your phone at a repair shop": "去维修店修手机", "Set up WeChat Pay": "开通微信支付", "Go to a concert": "去听演唱会", "Buy tickets at the cinema": "在电影院买票", "Find a book in a bookshop": "在书店找书",
+    "Rent an apartment": "租房子", "Join a gym": "办健身卡", "Go hiking with friends": "和朋友去爬山", "Take your pet to the vet": "带宠物去看兽医", "Visit a tea house": "去茶馆喝茶",
+    "Celebrate Spring Festival with a family": "和一家人过春节", "Open a bank account": "开银行账户", "Ask a classmate for help with homework": "请同学帮忙做作业", "Chat at a party": "在聚会上聊天",
     "Order food in a restaurant": "在饭馆点菜", "Take a taxi": "打车", "Play a game of mahjong": "打一局麻将", "Shop at a market and bargain": "在市场买东西、讲价", "Check in at a hotel": "在酒店办入住", "Introduce yourself at a dinner": "在饭局上自我介绍", "See a doctor": "看医生", "Buy a train ticket": "买火车票", "Sing at KTV": "去KTV唱歌", "Ask for directions": "问路",
     "e.g. order food in a Sichuan restaurant with friends": "例如：和朋友在川菜馆点菜", "Write a situation first.": "请先写一个场景。", "Generating the scene… (up to a minute)": "正在生成场景…（最多一分钟）", "Build the scene": "生成场景",
     "Learn Chinese one real situation at a time. Each scene is a short, intensive course; when you finish it, go and try it for real. Scenes soon start to overlap.": "一次学会一个真实场景。每个场景都是一个短而密集的小课程；学完就去现实里试一试。场景之间很快就会有重叠。",

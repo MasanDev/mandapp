@@ -2,7 +2,9 @@
    Ideas taken from other placement tests:
    - computer-adaptive tests (CAT, as in the Duolingo English Test and adaptive HSK mocks): every answer updates an ability
      estimate on a continuous HSK scale (θ, 0–7) and the next item is the one closest to that estimate; the test stops
-     when the estimate is precise enough. θ = n means "has mastered the HSK n vocabulary".
+     when the estimate is precise enough. θ = n means "has mastered the HSK n vocabulary". The scale is HSK 3.0 (the
+     2025 exam syllabus in hsk.json): 1–6, and 7 = HSK 7–9, one vocabulary band in the syllabus. Item levels below were
+     set by measuring each text and gap word against those lists (2026-12-05; before that they were HSK 2.0 levels).
    - vocabulary size tests with made-up words (LexTALE, Nation's yes/no test): yes/no on real HSK words plus pseudowords;
      the false-alarm rate corrects for guessing.
    - self-assessment first (DIALANG, CEFR can-do statements): one can-do question sets the starting point.
@@ -20,7 +22,7 @@
   const t = (s, v) => window.t(s, v);
 
   /* ---------- fixed items ---------- */
-  // reading: short texts (HSK 1–6) with two questions each; the first option is correct
+  // reading: short texts (HSK 3.0 levels 1–6) with two questions each; the first option is correct
   const READING = [
     { band: 1, text: "我叫李明，我是老师。我有一个女儿，她今年八岁。今天是星期六，我们不去学校，在家里看电视。",
       qs: [["李明做什么工作？", ["老师", "医生", "学生", "司机"]], ["今天他们在哪儿？", ["在家里", "在学校", "在饭店", "在商店"]]] },
@@ -40,41 +42,42 @@
     { band: 1, s: "我___中国人，我是瑞典人。", o: ["不是", "没有", "不在", "很"] },
     { band: 1, s: "我有两___哥哥。", o: ["个", "本", "张", "只"] },
     { band: 1, s: "你喝茶___？", o: ["吗", "的", "很", "是"] },
-    { band: 2, s: "我们一起去吃饭___！", o: ["吧", "吗", "呢", "的"] },
+    { band: 1, s: "我们一起去吃饭___！", o: ["吧", "吗", "呢", "的"] },
     { band: 2, s: "他比我___三岁。", o: ["大", "多", "老", "高"] },
     { band: 2, s: "别说话，他正在打电话___。", o: ["呢", "吗", "吧", "过"] },
     { band: 3, s: "他说汉语说___很流利。", o: ["得", "的", "地", "了"] },
     { band: 3, s: "虽然下雨了，___我们还是去了公园。", o: ["但是", "因为", "所以", "如果"] },
-    { band: 3, s: "老师说得太快了，我听___懂。", o: ["不", "没", "别", "无"] },
-    { band: 4, s: "___你明天有空，我们就去看电影。", o: ["如果", "虽然", "因为", "不但"] },
-    { band: 4, s: "他___没来上班，___没打电话请假。", o: ["不但……而且", "虽然……但是", "因为……所以", "只要……就"] },
+    { band: 2, s: "老师说得太快了，我听___懂。", o: ["不", "没", "别", "无"] },
+    { band: 3, s: "___你明天有空，我们就去看电影。", o: ["如果", "虽然", "因为", "不但"] },
+    { band: 3, s: "他___没来上班，___没打电话请假。", o: ["不但……而且", "虽然……但是", "因为……所以", "只要……就"] },
     { band: 4, s: "这件事___他来说并不难。", o: ["对", "给", "向", "跟"] },
     { band: 5, s: "他的建议___了大家的一致同意。", o: ["得到", "达到", "收到", "到达"] },
-    { band: 5, s: "为了不影响别人，他___把音乐关小了。", o: ["特意", "何必", "未必", "不免"] },
-    { band: 5, s: "这次比赛的结果完全___我们的预料。", o: ["出乎", "超过", "出于", "越过"] },
-    { band: 6, s: "他做事一向___，从来不拖拖拉拉。", o: ["雷厉风行", "半途而废", "犹豫不决", "漫不经心"] },
-    { band: 6, s: "面对批评，他不但没有生气，___虚心地接受了。", o: ["反而", "何况", "况且", "因而"] },
-    { band: 6, s: "这个方案___可行，___还需要进一步论证。", o: ["固然……但", "既然……就", "与其……不如", "不管……都"] }
+    { band: 6, s: "为了不影响别人，他___把音乐关小了。", o: ["特意", "何必", "未必", "不免"] },
+    { band: 6, s: "这次比赛的结果完全___我们的预料。", o: ["出乎", "超过", "出于", "越过"] },
+    { band: 7, s: "他做事一向___，从来不拖拖拉拉。", o: ["雷厉风行", "半途而废", "犹豫不决", "漫不经心"] },
+    { band: 5, s: "面对批评，他不但没有生气，___虚心地接受了。", o: ["反而", "何况", "况且", "因而"] },
+    { band: 7, s: "这个方案___可行，___还需要进一步论证。", o: ["固然……但", "既然……就", "与其……不如", "不管……都"] }
   ];
-  // can-do statements (self-assessment) → starting point on the HSK scale
+  // can-do statements (self-assessment) → starting point on the HSK 3.0 scale (HSK 3 ≈ 1,000 words, HSK 4 ≈ 2,000)
   const CANDO = [
     [0.4, "I am new to Chinese, or know only a few words"],
-    [1.3, "I can greet people, introduce myself and use very simple phrases"],
-    [2.3, "I can talk about my day and everyday things in short sentences"],
-    [3.3, "I can handle most everyday situations (shopping, travel, eating out), slowly"],
-    [4.3, "I can talk about familiar topics at length and read simple articles"],
-    [5.3, "I can follow TV series and read news with some help"],
-    [6.2, "I can discuss abstract topics and read most texts"]
+    [1.0, "I can greet people, introduce myself and use very simple phrases"],
+    [1.6, "I can talk about my day and everyday things in short sentences"],
+    [2.6, "I can handle most everyday situations (shopping, travel, eating out), slowly"],
+    [3.6, "I can talk about familiar topics at length and read simple articles"],
+    [4.8, "I can follow TV series and read news with some help"],
+    [6.0, "I can discuss abstract topics and read most texts"]
   ];
   const FOCUS = [["listening", "Listening"], ["speaking", "Speaking and pronunciation"], ["reading", "Reading"], ["vocabulary", "Vocabulary"], ["tones", "Tones"], ["characters", "Characters"], ["grammar", "Grammar"]];
-  const BAND_WORDS = { 1: 150, 2: 149, 3: 295, 4: 598, 5: 1300, 6: 2499 };
+  const TOP = 7;   // HSK 7–9
+  const BAND_WORDS = { 1: 300, 2: 200, 3: 500, 4: 1000, 5: 1600, 6: 1800, 7: 5600 };   // new words per HSK 3.0 level
   const PACKS = new Set(["bank", "tatoeba", "stcmds", "rost", "aishell"]);   // sentence packs in Shadow, the sentence bank (kept by Start clean)
   const hanCount = s => [...s].filter(c => /[一-鿿]/.test(c)).length;
   const shuffle = a => a.map(x => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
   const pick = (a, n) => shuffle(a).slice(0, n);
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   const r1 = x => Math.round(x * 10) / 10;
-  const labelOf = band => band <= 0 ? "Beginner (below HSK 1)" : "HSK " + band;
+  const labelOf = band => band <= 0 ? "Beginner (below HSK 1)" : band >= TOP ? "HSK 7–9" : "HSK " + band;
 
   /* ---------- adaptive scoring (1-parameter logistic model on a grid) ---------- */
   const GRID = Array.from({ length: 71 }, (_, i) => i / 10);
@@ -98,8 +101,8 @@
     let v = 0; for (let i = 0; i < GRID.length; i++) v += (GRID[i] - m) ** 2 * w[i] / tot;
     return { theta: m, sd: Math.sqrt(v), n };
   }
-  const bandOf = th => clamp(Math.floor(th + 0.3), 0, 6);
-  const vocabSize = th => { let s = 0; for (let b = 1; b <= 6; b++) s += BAND_WORDS[b] * logistic(SLOPE * (th - (b - 0.5))); return Math.round(s / 50) * 50; };
+  const bandOf = th => clamp(Math.floor(th + 0.3), 0, TOP);
+  const vocabSize = th => { let s = 0; for (let b = 1; b <= TOP; b++) s += BAND_WORDS[b] * logistic(SLOPE * (th - (b - 0.5))); return Math.round(s / 50) * 50; };
 
   let ctx = null, el = null;
   let S = null;   // state of the current run
@@ -219,10 +222,10 @@
   /* ---------- deep step 1: about you ---------- */
   function about() {
     S.step = "about"; const p = ctx.profile() || {}; const A = S.about;
-    Object.assign(A, { minutesPerDay: A.minutesPerDay || p.minutesPerDay || 30, daysPerWeek: A.daysPerWeek || p.daysPerWeek || 5, focus: A.focus || p.focus || ["listening", "speaking"], goals: A.goals != null ? A.goals : (p.goals || ""), goalDate: A.goalDate || p.goalDate || "", interests: A.interests != null ? A.interests : (p.interests || "") });
+    Object.assign(A, { minutesPerDay: A.minutesPerDay || p.minutesPerDay || 30, daysPerWeek: A.daysPerWeek || p.daysPerWeek || 5, focus: A.focus || p.focus || ["listening", "speaking"], goals: A.goals != null ? A.goals : (p.goals || ""), goalDate: A.goalDate || p.goalDate || "", interests: A.interests != null ? A.interests : (p.interests || ""), interestIds: A.interestIds || (Mandapp.interests ? Mandapp.interests.ids() : []) });
     const goals = h("input", { type: "text", value: A.goals, placeholder: t("e.g. pass HSK 5 in June"), oninput: e => A.goals = e.target.value });
     const date = h("input", { type: "date", value: A.goalDate, oninput: e => A.goalDate = e.target.value, style: "max-width:200px" });
-    const ints = h("input", { type: "text", value: A.interests, placeholder: t("e.g. cooking, football, travel in Taiwan"), oninput: e => A.interests = e.target.value });
+    const ints = h("input", { type: "text", value: A.interests, placeholder: t(Mandapp.interests ? "Anything more specific? (optional)" : "e.g. cooking, football, travel in Taiwan"), oninput: e => A.interests = e.target.value });
     show(deepHeader("How do you want to study?", 1), h("div", { class: "card stack" },
       h("div", { class: "note" }, "First a few questions about how you want to study. The week plan on the start screen is built from them."),
       h("label", { class: "lbl" }, "Language / 语言"),
@@ -235,7 +238,9 @@
       chips(FOCUS, A.focus, true, v => A.focus = v),
       h("label", { class: "lbl" }, "Goal"), goals,
       h("label", { class: "lbl" }, "Goal date (optional)"), date,
-      h("label", { class: "lbl" }, "Interests (used in texts and example sentences)"), ints,
+      h("label", { class: "lbl" }, "Interests (used in texts and example sentences)"),
+      Mandapp.interests ? Mandapp.interests.picker(new Set(A.interestIds), sel => { A.interestIds = [...sel]; A.pickedInterests = true; }) : null,
+      ints,
       h("button", { class: "btn primary block", type: "button", onclick: () => selfAssess() }, "Next"),
       h("button", { class: "btn block", type: "button", onclick: () => { saveAbout(); ctx.toast(t("Saved")); location.hash = "hem"; } }, "Only save this, skip the test")));
   }
@@ -244,7 +249,16 @@
     if (S.mode === "deep" && A.minutesPerDay) Object.assign(p, { minutesPerDay: A.minutesPerDay, daysPerWeek: A.daysPerWeek, focus: A.focus || [], goals: (A.goals || "").trim(), goalDate: A.goalDate || "", interests: (A.interests || "").trim() });
     Object.assign(p, extra || {});
     if (Mandapp.week) Mandapp.week.reset();
-    return ctx.saveProfile(p).catch(e => console.warn("placement save", e));
+    return ctx.saveProfile(p).then(() => interestsAfter()).catch(e => console.warn("placement save", e));
+  }
+
+  // interests picked in the deep test are the learner's own choice (confirmed); words in the goal or the free text only
+  // become suggestions that the learner says yes or no to on Home
+  function interestsAfter() {
+    const I = Mandapp.interests; if (!I) return; const A = S.about;
+    const more = I.fromText([A.goals, A.interests].join(" "));
+    if (S.mode === "deep" && A.pickedInterests) return I.set(A.interestIds || []).then(() => I.suggest(more.filter(id => !(A.interestIds || []).includes(id)), "placement"));
+    return I.suggest(more, "placement");
   }
 
   /* ---------- self-assessment (can-do) ---------- */
@@ -276,7 +290,7 @@
   }
   function nextVocab(skillEst) {
     const nFake = S.ans.filter(a => a.kind === "fake").length, nVocab = S.ans.filter(a => a.skill === "vocab").length + nFake;
-    const band = clamp(Math.round(skillEst.theta + 0.5 + (nVocab > 3 ? [-1, 0, 0, 0, 1][Math.floor(Math.random() * 5)] : 0)), 1, 6);
+    const band = clamp(Math.round(skillEst.theta + 0.5 + (nVocab > 3 ? [-1, 0, 0, 0, 1][Math.floor(Math.random() * 5)] : 0)), 1, TOP);
     // about one in four is a made-up word, at least one in the first five
     if ((nVocab >= 2 && nFake === 0) || (nVocab >= 4 && Math.random() < 0.25 && nFake < nVocab / 3)) { const w = fakeWord(band); if (w) return { w, kind: "fake", band }; }
     const cand = realWords(band).filter(w => !S.used.has(w)); const w = cand[Math.floor(Math.random() * cand.length)];
@@ -464,7 +478,7 @@
     if (s.reading) p.push("reading θ " + s.reading.theta);
     if (s.grammar) p.push("grammar θ " + s.grammar.theta);
     if (s.tones) p.push("tone recognition " + s.tones.pct + " %");
-    return (P.mode === "beginner" ? "Beginner, chose to start from zero" : (P.mode === "deep" ? "Deep" : "Quick") + " test: " + P.label + " (θ " + P.theta + " ± " + P.sd + " on the HSK scale, θ = n means HSK n vocabulary mastered)") + (p.length ? ": " + p.join(", ") : "");
+    return (P.mode === "beginner" ? "Beginner, chose to start from zero" : (P.mode === "deep" ? "Deep" : "Quick") + " test: " + P.label + " (θ " + P.theta + " ± " + P.sd + " on the HSK 3.0 scale, θ = n means HSK n vocabulary mastered, 7 = HSK 7–9)") + (p.length ? ": " + p.join(", ") : "");
   }
   async function finish() {
     audio.pause();
@@ -487,7 +501,7 @@
     const P = S.result || (ctx.profile() || {}).placement; if (!P) { S = fresh(); return start(); }
     S.result = P; S.step = "result";
     const s = P.skills || {};
-    const lvl = x => x == null ? "–" : (bandOf(x) ? "HSK " + bandOf(x) : t("Below HSK 1"));
+    const lvl = x => x == null ? "–" : (bandOf(x) ? labelOf(bandOf(x)) : t("Below HSK 1"));
     const tile = (big, label, sub) => h("div", { class: "tile" }, h("b", null, big), t(label), sub ? h("div", { class: "note" }, sub) : null);
     const comment = h("div", { class: "note" });
     if (P.comment && P.comment.lang === I18N.lang()) comment.textContent = P.comment.text;
@@ -531,12 +545,12 @@ Write a short, warm and concrete comment (3–4 sentences) in ${lang}: what the 
   const DAY = 86400000, KNOWN_DAYS = 60;
   const knownCard = card => { const n = Date.now(); return Object.assign({}, card || {}, { state: 2, stability: KNOWN_DAYS, difficulty: 5, elapsed_days: 0, scheduled_days: KNOWN_DAYS, learning_steps: 0, reps: Math.max(1, (card && card.reps) || 0), lapses: (card && card.lapses) || 0, due: n + KNOWN_DAYS * DAY, last_review: n }); };
   function buildPack(count) {
-    const P = S.result; const L = P.level; const nb = clamp(L + 1, 1, 6);
+    const P = S.result; const L = P.level; const nb = clamp(L + 1, 1, TOP);
     const has = w => ctx.hasWord(w);
     const vocabAns = S.ans.filter(a => a.skill === "vocab" && a.kind === "yn");
     // words the learner said they did not know, at or just above their level, first; then the rest of the next band
     const missed = vocabAns.filter(a => !a.yes && a.band <= nb).sort((a, b) => a.band - b.band).map(a => a.w);
-    const fill = shuffle(realWords(nb)).concat(L >= 1 && L < 6 ? shuffle(realWords(L)) : []);
+    const fill = shuffle(realWords(nb)).concat(L >= 1 && L < TOP ? shuffle(realWords(L)) : []);
     const learn = [...new Set(missed.concat(fill))].filter(w => !has(w)).slice(0, count);
     const known = faRate() < 0.34 ? [...new Set(vocabAns.filter(a => a.yes && a.band <= Math.max(1, L)).map(a => a.w))].filter(w => !has(w) && !learn.includes(w)) : [];
     return { nb, learn, known };
@@ -559,7 +573,7 @@ Write a short, warm and concrete comment (3–4 sentences) in ${lang}: what the 
     show(h("h2", { style: "margin:0" }, "Practise at your level"),
       h("div", { class: "note" }, t("Your level: {l}. This is what the app sets up now:", { l: t(P.label) })),
       h("div", { class: "card stack" },
-        h("b", null, t("New words for Review (HSK {n})", { n: pack.nb })),
+        h("b", null, t("New words for Review (HSK {n})", { n: pack.nb >= TOP ? "7–9" : pack.nb })),
         h("div", { class: "note" }, "Words at the edge of your level, starting with the ones you did not know in the test. They are introduced a few per day in Review (New words per day in Settings). Tap a word to leave it out."),
         chips([10, 20, 30].map(n => [n, String(n)]), count, false, v => { count = v; pack = buildPack(count); removed.clear(); drawList(); }),
         list,
@@ -574,7 +588,7 @@ Write a short, warm and concrete comment (3–4 sentences) in ${lang}: what the 
       go,
       h("a", { class: "btn ghost block", href: "#hem", style: "text-decoration:none;text-align:center" }, "Skip, go to the start screen"));
   }
-  function rangeFor(L) { return [Math.max(1, L - 1), L >= 5 ? 7 : Math.max(2, L + 1)]; }
+  function rangeFor(L) { return [Math.max(1, L - 1), L >= 5 ? TOP + 1 : Math.max(2, L + 1)]; }
   async function applyPack(learn, known) {
     const added = await ctx.addWords(learn.map(w => ({ hanzi: w, extra: { source: "placement" } })));
     const knownN = known.length ? await ctx.addWords(known.map(w => ({ hanzi: w, extra: { source: "placement (known)", known: Date.now() } })), knownCard) : 0;
@@ -630,6 +644,11 @@ Write a short, warm and concrete comment (3–4 sentences) in ${lang}: what the 
       // first visit: offer the placement test right away (only once, and only for a brand-new learner)
       let offered = false; try { offered = !!localStorage.getItem("mandapp-placement-offered"); } catch { }
       const p = c.profile() || {};
+      // a result moved from the HSK 2.0 scale (index.html, migrateProfileHsk3) gets its summary rewritten with the new numbers
+      if (p.placement && p.placement.hsk2 && !p.placement.summary3) {
+        const P = p.placement; P.summary = summaryEn(P) + " Moved from an HSK 2.0 result (" + (P.hsk2.label || "HSK " + P.hsk2.level) + ") on " + c.dayKey() + "."; P.summary3 = true;
+        c.saveProfile(p);
+      }
       if (!offered && !p.placement && !c.words().length && (!location.hash || location.hash === "#hem")) {
         try { localStorage.setItem("mandapp-placement-offered", "1"); } catch { }
         location.hash = "placement";
@@ -657,7 +676,7 @@ Write a short, warm and concrete comment (3–4 sentences) in ${lang}: what the 
     "Export a backup first": "先导出备份", "Back": "返回", "Everything is erased. Pick how to find your level.": "已全部清除。请选择如何测试你的水平。",
     "First a few questions about how you want to study. The week plan on the start screen is built from them.": "先回答几个关于学习方式的问题。首页的周计划会根据这些来安排。",
     "Minutes per day": "每天几分钟", "Days per week": "每周几天", "What do you want to focus on?": "你想重点练习什么？", "Speaking and pronunciation": "口语和发音", "Characters": "汉字",
-    "Goal date (optional)": "目标日期（可选）", "Interests (used in texts and example sentences)": "兴趣（用于文章和例句）", "e.g. cooking, football, travel in Taiwan": "如：做饭、足球、去台湾旅行",
+    "Goal date (optional)": "目标日期（可选）", "Interests (used in texts and example sentences)": "兴趣（用于文章和例句）", "e.g. cooking, football, travel in Taiwan": "如：做饭、足球、去台湾旅行", "Anything more specific? (optional)": "更具体一点？（可选）",
     "Next": "下一步", "Only save this, skip the test": "只保存这些，跳过测试",
     "Which sentence fits you best?": "哪句话最符合你？", "This is only the starting point. The questions after it decide your level.": "这只是起点，后面的题目才决定你的水平。", "Not sure, just start": "不确定，直接开始",
     "I am new to Chinese, or know only a few words": "我刚开始学中文，或者只认识几个词", "I can greet people, introduce myself and use very simple phrases": "我会打招呼、自我介绍，会用很简单的句子",

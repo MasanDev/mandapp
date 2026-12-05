@@ -26,7 +26,7 @@
     for (const d of Object.keys(logs)) for (const e of (logs[d].entries || [])) if (e.k === "read" && e.n) { all += e.n; if (e.t >= wk) n += e.n; }
     return { week: n, all };
   }
-  const levelLine = () => { try { const L = Mandapp.level.get(); return "The learner's level is about HSK " + L.band + "."; } catch { return ""; } };
+  const levelLine = () => { try { const L = Mandapp.level.get(); return "The learner's level is about " + (Mandapp.level.name ? Mandapp.level.name(L.band) : "HSK " + L.band) + " (new HSK 3.0 scale)."; } catch { return ""; } };
   async function writeEpisode(se, extra) {
     const known = typeof knownSample === "function" ? knownSample(200) : [];
     const n = se.eps.length + 1;
@@ -79,6 +79,9 @@ Answer only with JSON: {"title":"...","premise":"...","people":["王丽 – a nu
     const note = h("div", { class: "note" });
     const topic = h("input", { type: "text", placeholder: t("Optional: a topic for every episode (e.g. cooking, startups, a hospital)"), "data-noi18n": "" });
     let genre = GENRES[0];
+    // the learner's interests as one-tap topics (modules/interests.js)
+    const myInt = Mandapp.interests ? Mandapp.interests.ids() : [];
+    const intChips = myInt.length ? h("div", { class: "row", style: "flex-wrap:wrap;gap:6px" }, myInt.map(id => h("button", { type: "button", class: "chip", onclick: () => { topic.value = Mandapp.interests.LIST.find(x => x.id === id).en; } }, Mandapp.interests.label(id)))) : null;
     const chips = h("div", { class: "row", style: "flex-wrap:wrap;gap:6px" });
     const drawChips = () => chips.replaceChildren(...GENRES.map(g => h("button", { type: "button", class: "chip" + (g === genre ? " on" : ""), onclick: () => { genre = g; drawChips(); } }, g)));
     drawChips();
@@ -96,7 +99,7 @@ Answer only with JSON: {"title":"...","premise":"...","people":["王丽 – a nu
         return h("a", { class: "card scrow", href: "#stories?q=" + x.id + (unread ? "&ep=" + unread.n : "") },
           h("div", { style: "min-width:0;flex:1" }, h("b", { class: "zh", "data-noi18n": "" }, x.title), " ", h("span", { class: "note" }, t(x.genre)),
             h("div", { class: "note" }, t("{n} episodes", { n: x.eps.length }) + (unread ? " · " + t("next: episode {n}", { n: unread.n }) : last ? " · " + t("all read") : ""))), h("span", { class: "muted" }, "›")); }),
-      h("div", { class: "card stack" }, h("b", null, "New series"), c.hasClaude() ? null : h("div", { class: "banner" }, c.sampleMsg({ code: "no_key" })), h("div", { class: "lbl" }, "Genre"), chips, topic, go, note)
+      h("div", { class: "card stack" }, h("b", null, "New series"), c.hasClaude() ? null : h("div", { class: "banner" }, c.sampleMsg({ code: "no_key" })), h("div", { class: "lbl" }, "Genre"), chips, topic, intChips, go, note)
     ].filter(Boolean));
   }
   function seriesView(el, c, se) {

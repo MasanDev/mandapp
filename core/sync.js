@@ -1,4 +1,4 @@
-/* Sync of the learner's own data to the account (Supabase table user_data, supabase/migrations/20261205170000_user_sync.sql).
+/* Sync of the learner's own data to the account (Supabase table user_data, supabase/migrations/20261205200000_user_sync.sql).
    Only active when core/config.js names a backend and the learner is signed in; the personal copy without a backend works
    exactly as before.
 

@@ -20,7 +20,7 @@ Client side: `core/config.js` (written at build time by `tools/write-config.mjs`
 
 ## Sync of the learner's data
 
-`core/sync.js` saves the learner's own data on the account (table `user_data`, migration `20261205170000_user_sync.sql`)
+`core/sync.js` saves the learner's own data on the account (table `user_data`, migration `20261205200000_user_sync.sql`)
 so it follows them to new devices. One row per document: `w:<id>` (word + FSRS card), `profile` (without the free-text
 interests), `log:<day>:<device>`, `act:<device>`, `si:<id>` (own Shadow phrases and sentences the learner has met),
 `sk:*` (Listen first schedule, ear stats, Shadow history, pronunciation focus), `kv:*` (grammar, scenes, stories, rewrite,
