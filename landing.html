@@ -3,12 +3,38 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Mandapp · Learn to use the Mandarin you know</title>
-<meta name="description" content="A Mandarin app for using the words you learn: hear them, say them and read them in context, at exactly your level. Free during the beta.">
+<!-- SEO: the name (Mandapp) and address (https://mandapp.pages.dev) are placeholders until the final name and domain
+     are chosen. The build (tools/write-config.mjs) swaps the address for SITE_URL; the name is a find-and-replace of
+     "Mandapp" in this file. Headlines and text say Mandarin; title and description also say Chinese, the word most
+     people search for. -->
+<title>Mandapp: Speak Mandarin, learn Chinese at your level</title>
+<meta name="description" content="Learn Chinese by using it. Mandapp turns the Mandarin words you learn into sentences, stories and real-life missions at your level, with shadowing and spaced repetition. Free beta.">
+<link rel="canonical" href="https://mandapp.pages.dev/">
 <meta name="theme-color" content="#B5262A">
-<meta property="og:title" content="Mandapp · Learn to use the Mandarin you know">
-<meta property="og:description" content="Hear, say and read your words in context, at exactly your level. Free during the beta.">
 <meta property="og:type" content="website">
+<meta property="og:site_name" content="Mandapp">
+<meta property="og:url" content="https://mandapp.pages.dev/">
+<meta property="og:title" content="Mandapp: Learn to use the Mandarin you know">
+<meta property="og:description" content="Hear, say and read your words in context, at exactly your level. A Chinese learning app made by a learner. Free during the beta.">
+<meta property="og:image" content="https://mandapp.pages.dev/landing/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Mandapp on exercise-book paper: the headline Learn to use the Mandarin you know, next to two phones with the app.">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@graph":[
+ {"@type":"WebApplication","@id":"https://mandapp.pages.dev/#app","name":"Mandapp","url":"https://mandapp.pages.dev/",
+  "description":"A Mandarin Chinese learning app that puts the words you learn into sentences, stories and real-life missions at your level, with shadowing, spaced repetition and an AI study partner.",
+  "applicationCategory":"EducationalApplication","operatingSystem":"Web browser (phone and computer)","inLanguage":"en",
+  "isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},
+  "image":"https://mandapp.pages.dev/landing/og.jpg",
+  "author":{"@type":"Person","name":"Mattias","alternateName":"马义"},
+  "about":[{"@type":"Language","name":"Mandarin Chinese","alternateName":"zh-Hans"}]},
+ {"@type": "FAQPage", "@id": "https://mandapp.pages.dev/#faq", "mainEntity": [{"@type": "Question", "name": "Is Mandapp free?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. During the beta the whole app is free, including a daily AI quota for generated texts and natural voices. No card needed."}}, {"@type": "Question", "name": "What level of Mandarin do I need?", "acceptedAnswer": {"@type": "Answer", "text": "Any level from complete beginner to around HSK 5. A short placement test sets your level, and texts aim for 95–98 % words you already know."}}, {"@type": "Question", "name": "Does it help with HSK?", "acceptedAnswer": {"@type": "Answer", "text": "Levels and word lists follow HSK, so it works well next to HSK study, and HSK 3.0 guides are on the way. But the goal is using Mandarin, not just passing a test."}}, {"@type": "Question", "name": "Does it replace a teacher or a class?", "acceptedAnswer": {"@type": "Answer", "text": "No. Learning with a real teacher is invaluable. Mandapp gives you daily practice at your level between lessons."}}, {"@type": "Question", "name": "How does it help with pronunciation and tones?", "acceptedAnswer": {"@type": "Answer", "text": "You shadow natural voices sentence by sentence and see your pitch curve next to the voice's, and tone-pair drills with many voices train your ear."}}, {"@type": "Question", "name": "Is it Mandarin or Cantonese? Simplified or traditional?", "acceptedAnswer": {"@type": "Answer", "text": "Standard Mandarin (普通话) with simplified characters and pinyin. Cantonese is not supported."}}, {"@type": "Question", "name": "Does it work on my phone?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. It runs in the browser on your phone and computer, and you can add it to your home screen. Android and iPhone apps are planned."}}]},
+ {"@type":"WebSite","@id":"https://mandapp.pages.dev/#site","name":"Mandapp","url":"https://mandapp.pages.dev/","inLanguage":"en"}
+]}
+</script>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <script>
@@ -27,7 +53,7 @@
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Noto+Serif+SC:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Patrick+Hand&family=Noto+Serif+SC:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 /* Skolhäftet 作业本 (design-3/Skolhafte.dc.html): yellowed exercise-book paper, 田字格 squares with paper texture,
    四线三格 pinyin lines, blue fountain-pen ink, the teacher's red pen with ✓ and stamps, 小红花, blackboard, 复读机.
@@ -130,9 +156,12 @@ section{padding:48px 0;border-top:1.5px dashed #D2C49C}
 .sheet mark{background:none;color:inherit;text-decoration:underline 2px var(--red);text-underline-offset:5px}
 .sheet .margin-note{font:400 1.15rem/32px var(--brush);color:var(--red);display:block;margin:0 0 32px}
 .sig{display:flex;align-items:center;gap:14px;margin-top:20px;font:400 .85rem var(--type);color:var(--ink2)}
-.sig .name{font:400 1.7rem var(--brush);color:var(--ink)}
+.sig .name{font:400 1.7rem var(--brush);color:var(--ink);white-space:nowrap}
 .flowers{color:var(--red);letter-spacing:.2em;font-size:1.1rem}
 .sheet .stamp{right:16px;bottom:14px;width:62px;height:62px;font-size:1.6rem}
+/* my story: a handwritten letter, still on the lines and easy to read */
+.letter p{font:400 1.32rem/32px "Patrick Hand",var(--sans);color:#1E2B5C;letter-spacing:.01em}
+.letter mark{text-underline-offset:4px}
 .sheet:has(.stamp){padding-bottom:76px}
 
 /* features: lessons in the textbook */
@@ -155,6 +184,15 @@ section{padding:48px 0;border-top:1.5px dashed #D2C49C}
 .card .tz{width:52px;font-size:1.8rem;margin-bottom:10px}
 .card h3{font:700 1.08rem var(--serif);margin:0 0 6px}
 .card p{margin:0;font-size:.95rem;color:var(--ink2)}
+
+/* questions: plain list that opens per question */
+.faq{max-width:46em;margin:0 auto}
+.faq details{border-bottom:1px dotted #BFB38C;padding:12px 0}
+.faq summary{cursor:pointer;list-style:none;font:700 1.05rem/1.4 var(--serif);color:var(--ink);padding-right:28px;position:relative}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"+";position:absolute;right:4px;top:0;color:var(--red);font-weight:700}
+.faq details[open] summary::after{content:"−"}
+.faq details p{margin:8px 0 2px;color:var(--ink2)}
 
 /* who it's for: graded homework */
 .graded{display:grid;gap:16px;margin-top:18px}
@@ -232,7 +270,7 @@ footer a{color:var(--ink2)}
       </div>
       <div class="shots">
         <div class="phone back"><img src="landing/sk-home.webp" width="390" height="844" alt="Home: this week's homework as one bar per part of the app (Shadow, Practice, Scenes, Words), each with the next exercise to do."></div>
-        <div class="phone front"><img src="landing/sk-shadow.webp" width="390" height="844" alt="The shadowing player: a sentence with pinyin above each character, a pitch chart on grid paper and a big red record button."></div>
+        <div class="phone front"><img src="landing/sk-shadow.webp" width="390" height="844" fetchpriority="high" alt="The shadowing player: a sentence with pinyin above each character, a pitch chart on grid paper and a big red record button."></div>
         <div class="stamp" aria-hidden="true">优<small>GREAT</small></div>
         <div class="sticker"><b>One tap</b><span>voice, beep, you speak, compare</span></div>
       </div>
@@ -242,13 +280,13 @@ footer a{color:var(--ink2)}
 
 <section id="why">
   <div class="wrap">
-    <h2 class="lh">我的故事</h2><div class="lh2"></div>
-    <div class="lh-sub">Why I'm building this</div>
-    <div class="sheet">
+    <div class="lh" lang="zh-Hans">我的故事</div><div class="lh2"></div>
+    <h2 class="lh-sub">Why I'm building this</h2>
+    <div class="sheet letter">
       <p>I studied Mandarin in Sweden for years. I knew lots of words, plenty of grammar and some pretty impressive idioms. Then I moved to China, and the moment I set foot there I noticed that <mark>I could hardly use any of it</mark>. The words were useful; I had just never learned to use them. My studies had taught me to know Mandarin, not to use it.</p>
       <span class="margin-note">认识 ≠ 会用</span>
       <p>So I built this app for myself. First it was just a way to practise pronunciation efficiently: hear a sentence, say it back, compare. Then it grew, because what I really needed was to put the words I was learning into context, both to hear them and to work them out in sentences and texts.</p>
-      <p>I'm also a tech junkie who works in software development, so I built Mandapp the way I'd want a study partner to work: as <mark>an AI agent that knows your words</mark> and results, plans what you practise, and uses the latest language and text-to-speech models to make every exercise fit exactly the level where you learn the most.</p>
+      <p>I'm also a tech junkie who works in software development, and I love trying out the newest technology. So Mandapp is built on cutting-edge AI, the way I'd want a study partner to work: <mark>an AI agent that knows your words</mark> and results, plans what you practise, and uses the latest language and text-to-speech models to make every exercise fit exactly the level where you learn the most.</p>
       <div class="stamp" aria-hidden="true">阅</div>
     </div>
     <div class="sig"><span class="name">马义</span><span>Mattias · learner, developer and builder of Mandapp</span></div>
@@ -257,8 +295,8 @@ footer a{color:var(--ink2)}
 
 <section id="how">
   <div class="wrap">
-    <h2 class="lh">课本</h2><div class="lh2"></div>
-    <div class="lh-sub">How it works</div>
+    <div class="lh" lang="zh-Hans">课本</div><div class="lh2"></div>
+    <h2 class="lh-sub">How it works</h2>
     <p style="max-width:36em;color:var(--ink2)">Every exercise is about using your words: hearing them in real speech, saying them in whole sentences and meeting them again in texts written for you. Everything adapts to your level after a three-minute placement test.</p>
 
     <div class="lesson">
@@ -322,8 +360,8 @@ footer a{color:var(--ink2)}
 
 <section id="agent">
   <div class="wrap">
-    <h2 class="lh">学习伙伴</h2><div class="lh2"></div>
-    <div class="lh-sub">A study partner that works like an agent</div>
+    <div class="lh" lang="zh-Hans">学习伙伴</div><div class="lh2"></div>
+    <h2 class="lh-sub">A study partner that works like an agent</h2>
     <p style="max-width:38em;color:var(--ink2)">Mandapp is not a fixed course. An AI study partner with access to your word bank, your results and your goals suggests what to practise between lessons and writes the material for you, using the latest language models and natural text-to-speech voices.</p>
     <div class="cards">
       <div class="card"><div class="tz">看</div><h3>Knows your words</h3><p>It reads your word bank, review history, tone results and grammar patterns before it suggests anything, and remembers what you told it.</p></div>
@@ -337,8 +375,8 @@ footer a{color:var(--ink2)}
 
 <section id="yours">
   <div class="wrap">
-    <h2 class="lh">自己做主</h2><div class="lh2"></div>
-    <div class="lh-sub">Your notebook, your way</div>
+    <div class="lh" lang="zh-Hans">自己做主</div><div class="lh2"></div>
+    <h2 class="lh-sub">Your notebook, your way</h2>
     <p style="max-width:38em;color:var(--ink2)">Like a classic spaced-repetition app, Mandapp works with whatever you put into it. There is no fixed path to follow: you decide what to learn and how to practise it, and the study partner only suggests.</p>
     <div class="cards">
       <div class="card"><div class="tz">选</div><h3>Your own words</h3><p>Add words by typing them, from a photo or a text, or from a topic. Mark whole HSK levels you already know and skip them.</p></div>
@@ -351,8 +389,8 @@ footer a{color:var(--ink2)}
 
 <section>
   <div class="wrap">
-    <h2 class="lh">适合谁</h2><div class="lh2"></div>
-    <div class="lh-sub">Who it's for</div>
+    <div class="lh" lang="zh-Hans">适合谁</div><div class="lh2"></div>
+    <h2 class="lh-sub">Who it's for</h2>
     <div class="graded">
       <div class="sheet ok"><h3>适合 Good fit</h3><ul>
         <li>You know words and grammar, but freeze when it's time to use them</li>
@@ -390,8 +428,8 @@ footer a{color:var(--ink2)}
 
 <section id="roadmap">
   <div class="wrap">
-    <h2 class="lh">学习计划</h2><div class="lh2"></div>
-    <div class="lh-sub">Open roadmap</div>
+    <div class="lh" lang="zh-Hans">学习计划</div><div class="lh2"></div>
+    <h2 class="lh-sub">Open roadmap</h2>
     <p style="max-width:36em;color:var(--ink2)">Where Mandapp is heading. Dates are plans, not promises, and the order changes when learners tell me something matters more.</p>
     <ol class="hw">
       <li class="done"><span class="n">1.</span><h3>The app takes shape</h3><span class="when">Autumn 2026</span><p>Shadowing, listening, tones, review, scenes, stories, grammar and the teacher, used daily by me and a few testers.</p></li>
@@ -404,8 +442,8 @@ footer a{color:var(--ink2)}
 
 <section id="hsk">
   <div class="wrap">
-    <h2 class="lh">新HSK</h2><div class="lh2"></div>
-    <div class="lh-sub">HSK 3.0 <span class="soon">coming</span></div>
+    <div class="lh" lang="zh-Hans">新HSK</div><div class="lh2"></div>
+    <h2 class="lh-sub">HSK 3.0 <span class="soon">coming</span></h2>
     <p style="max-width:38em;color:var(--ink2)">The new HSK standard has nine levels instead of six, with more words and characters per level. Free guides are on the way: word lists, what changed from the old HSK, and how to practise each level in Mandapp.</p>
     <div class="levels" aria-label="HSK 3.0 levels"><span>HSK 1</span><span>HSK 2</span><span>HSK 3</span><span>HSK 4</span><span>HSK 5</span><span>HSK 6</span><span>HSK 7–9</span></div>
   </div>
@@ -413,10 +451,26 @@ footer a{color:var(--ink2)}
 
 <section id="community">
   <div class="wrap center">
-    <h2 class="lh">同学们</h2><div class="lh2"></div>
-    <div class="lh-sub">Learn together</div>
+    <div class="lh" lang="zh-Hans">同学们</div><div class="lh2"></div>
+    <h2 class="lh-sub">Learn together</h2>
     <p style="max-width:34em;margin:0 auto 1em;color:var(--ink2)">A place for learners to share progress, ask questions and tell me what to build next is coming. Until then, the feedback button inside the app reaches me directly, and I read everything.</p>
     <div class="cta" style="justify-content:center"><a class="btn ghost" id="discord" href="#community" aria-disabled="true">Discord <span class="soon">soon</span></a><a class="btn" data-app href="app">Open the app</a></div>
+  </div>
+</section>
+
+<section id="faq">
+  <div class="wrap">
+    <div class="lh" lang="zh-Hans">问答</div><div class="lh2"></div>
+    <h2 class="lh-sub">Questions</h2>
+    <div class="faq">
+      <details><summary>Is Mandapp free?</summary><p>Yes. During the beta the whole app is free, including a daily AI quota for generated texts and natural voices. No card needed.</p></details>
+      <details><summary>What level of Mandarin do I need?</summary><p>Any level from complete beginner to around HSK 5. A short placement test sets your level, and texts aim for 95–98&nbsp;% words you already know.</p></details>
+      <details><summary>Does it help with HSK?</summary><p>Levels and word lists follow HSK, so it works well next to HSK study, and HSK 3.0 guides are on the way. But the goal is using Mandarin, not just passing a test.</p></details>
+      <details><summary>Does it replace a teacher or a class?</summary><p>No. Learning with a real teacher is invaluable. Mandapp gives you daily practice at your level between lessons.</p></details>
+      <details><summary>How does it help with pronunciation and tones?</summary><p>You shadow natural voices sentence by sentence and see your pitch curve next to the voice's, and tone-pair drills with many voices train your ear.</p></details>
+      <details><summary>Is it Mandarin or Cantonese? Simplified or traditional?</summary><p>Standard Mandarin (普通话) with simplified characters and pinyin. Cantonese is not supported.</p></details>
+      <details><summary>Does it work on my phone?</summary><p>Yes. It runs in the browser on your phone and computer, and you can add it to your home screen. Android and iPhone apps are planned.</p></details>
+    </div>
   </div>
 </section>
 
@@ -435,7 +489,7 @@ footer a{color:var(--ink2)}
 </main>
 
 <footer>
-  <div class="wrap"><span>Mandapp · made by one learner</span><span><a href="#roadmap">Roadmap</a> · <a href="#hsk">HSK 3.0</a> · <a href="privacy.html">Privacy</a> · <a data-app href="app">Sign in</a></span></div>
+  <div class="wrap"><span>Mandapp · made by one learner</span><span><a href="#roadmap">Roadmap</a> · <a href="#hsk">HSK 3.0</a> · <a href="#faq">Questions</a> · <a href="privacy.html">Privacy</a> · <a data-app href="app">Sign in</a></span></div>
 </footer>
 </div>
 <script>
