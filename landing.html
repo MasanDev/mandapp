@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Mandapp · Learn to use the Chinese you know</title>
-<meta name="description" content="A Chinese app for using the words you learn: hear them, say them and read them in context, at exactly your level. Free during the beta.">
+<title>Mandapp · Learn to use the Mandarin you know</title>
+<meta name="description" content="A Mandarin app for using the words you learn: hear them, say them and read them in context, at exactly your level. Free during the beta.">
 <meta name="theme-color" content="#B5262A">
-<meta property="og:title" content="Mandapp · Learn to use the Chinese you know">
+<meta property="og:title" content="Mandapp · Learn to use the Mandarin you know">
 <meta property="og:description" content="Hear, say and read your words in context, at exactly your level. Free during the beta.">
 <meta property="og:type" content="website">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -115,8 +115,8 @@ header nav a{color:var(--ink);text-decoration:none} header nav a:hover{color:var
 .stamp{position:absolute;width:76px;height:76px;border:3px solid var(--red);border-radius:50%;color:var(--red);display:grid;place-items:center;font:700 2rem var(--han);transform:rotate(-14deg);background:rgba(244,237,214,.6);mix-blend-mode:multiply}
 .stamp small{display:block;font:700 .55rem var(--type);letter-spacing:.1em;margin-top:-10px}
 .shots .stamp{right:-4%;top:-2%;z-index:3}
-.sticker{position:absolute;z-index:3;left:2%;bottom:5%;background:var(--sheet);border:1px solid #D8CDA8;padding:10px 14px;max-width:200px;transform:rotate(-3deg);box-shadow:0 10px 20px -10px rgba(40,36,20,.4);background-image:repeating-linear-gradient(180deg,transparent 0 25px,#CFE0D2 25px 26px);font:500 .85rem/1.35 var(--sans);color:var(--ink2)}
-.sticker b{display:block;font:400 1.25rem var(--brush);color:var(--red)}
+.sticker{position:absolute;z-index:3;left:2%;bottom:5%;background:var(--sheet);border:1px solid #D8CDA8;padding:10px 14px;max-width:200px;transform:rotate(-3deg);box-shadow:0 10px 20px -10px rgba(40,36,20,.4);background-image:repeating-linear-gradient(180deg,transparent 0 25px,#CFE0D2 25px 26px);background-position:0 5px;font:500 .85rem/26px var(--sans);color:var(--ink2)}
+.sticker b{display:block;font:400 1.25rem/26px var(--brush);color:var(--red)}
 .redpen{font:400 1.25rem/1.4 var(--brush);color:var(--red)}
 .fine{font:400 .85rem var(--type);color:var(--ink2);margin:0}
 
@@ -124,15 +124,16 @@ section{padding:48px 0;border-top:1.5px dashed #D2C49C}
 .sec-head{margin-bottom:8px}
 
 /* teacher's note / story: lined sheet with red pen corrections */
-.sheet{position:relative;background-color:var(--sheet);border:1px solid #D8CDA8;padding:22px 22px 18px;background-image:repeating-linear-gradient(180deg,transparent 0 31px,#CFE0D2 31px 32px);line-height:32px;box-shadow:2px 3px 0 rgba(40,36,20,.08)}
+.sheet{position:relative;background-color:var(--sheet);border:1px solid #D8CDA8;padding:22px 22px 18px;background-image:repeating-linear-gradient(180deg,transparent 0 31px,#CFE0D2 31px 32px);background-position:0 16px;line-height:32px;box-shadow:2px 3px 0 rgba(40,36,20,.08)}
 .sheet p{margin:0 0 32px;font-size:1.08rem}
 .sheet p:last-of-type{margin-bottom:0}
 .sheet mark{background:none;color:inherit;text-decoration:underline 2px var(--red);text-underline-offset:5px}
-.sheet .margin-note{font:400 1.15rem/1.3 var(--brush);color:var(--red);display:block;margin:-4px 0 30px}
+.sheet .margin-note{font:400 1.15rem/32px var(--brush);color:var(--red);display:block;margin:0 0 32px}
 .sig{display:flex;align-items:center;gap:14px;margin-top:20px;font:400 .85rem var(--type);color:var(--ink2)}
 .sig .name{font:400 1.7rem var(--brush);color:var(--ink)}
 .flowers{color:var(--red);letter-spacing:.2em;font-size:1.1rem}
 .sheet .stamp{right:16px;bottom:14px;width:62px;height:62px;font-size:1.6rem}
+.sheet:has(.stamp){padding-bottom:76px}
 
 /* features: lessons in the textbook */
 .lesson{display:grid;gap:26px;align-items:center;padding:26px 0}
@@ -219,7 +220,7 @@ footer a{color:var(--ink2)}
     <div class="grid">
       <div class="copy">
         <div class="pill"><i></i>Free beta · no card needed</div>
-        <h1>Learn to <span class="hl">use</span> the Chinese you know.</h1>
+        <h1>Learn to <span class="hl">use</span> the Mandarin you know.</h1>
         <p class="lead">Knowing a word is not the same as using it. Mandapp puts the words you learn into sentences, stories and real situations, so you hear them, say them out loud and read them in context, always at your level.</p>
         <div class="cta"><a class="btn" data-app href="app">Get started free</a><a class="btn ghost" href="#how">See how it works</a></div>
         <ul class="proof">
@@ -244,7 +245,7 @@ footer a{color:var(--ink2)}
     <h2 class="lh">我的故事</h2><div class="lh2"></div>
     <div class="lh-sub">Why I'm building this</div>
     <div class="sheet">
-      <p>I studied Chinese in Sweden for years. I knew lots of words, plenty of grammar and some pretty impressive idioms. Then I moved to China, and the moment I set foot there I noticed that <mark>I could hardly use any of it</mark>. The words were useful; I had just never learned to use them. My studies had taught me to know Chinese, not to use it.</p>
+      <p>I studied Mandarin in Sweden for years. I knew lots of words, plenty of grammar and some pretty impressive idioms. Then I moved to China, and the moment I set foot there I noticed that <mark>I could hardly use any of it</mark>. The words were useful; I had just never learned to use them. My studies had taught me to know Mandarin, not to use it.</p>
       <span class="margin-note">认识 ≠ 会用</span>
       <p>So I built this app for myself. First it was just a way to practise pronunciation efficiently: hear a sentence, say it back, compare. Then it grew, because what I really needed was to put the words I was learning into context, both to hear them and to work them out in sentences and texts.</p>
       <p>I'm also a tech junkie who works in software development, so I built Mandapp the way I'd want a study partner to work: as <mark>an AI agent that knows your words</mark> and results, plans what you practise, and uses the latest language and text-to-speech models to make every exercise fit exactly the level where you learn the most.</p>
@@ -355,9 +356,9 @@ footer a{color:var(--ink2)}
     <div class="graded">
       <div class="sheet ok"><h3>适合 Good fit</h3><ul>
         <li>You know words and grammar, but freeze when it's time to use them</li>
-        <li>You want to actually speak and understand Chinese, not collect streaks</li>
+        <li>You want to actually speak and understand Mandarin, not collect streaks</li>
         <li>You like to decide for yourself what to study, but want more than flashcards</li>
-        <li>You live in, or are going to, a Chinese-speaking place and want to get by</li>
+        <li>You live in, or are going to, a Mandarin-speaking place and want to get by</li>
         <li>You have 15 to 60 minutes a day and want them well spent</li>
         <li>You're a beginner or somewhere around HSK 1 to 5</li>
       </ul></div>
