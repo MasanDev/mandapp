@@ -1,0 +1,42 @@
+# Deploys the database migrations and Edge Functions in supabase/.
+# Pull requests → the test project; main → the production project. Nothing runs until the secrets exist
+# (GitHub → Settings → Secrets and variables → Actions; see docs/BACKEND.md):
+#   SUPABASE_ACCESS_TOKEN, SUPABASE_PROJECT_REF_TEST, SUPABASE_DB_PASSWORD_TEST, SUPABASE_PROJECT_REF_PROD, SUPABASE_DB_PASSWORD_PROD
+name: supabase
+on:
+  push:
+    branches: [main]
+    paths: ["supabase/**", ".github/workflows/supabase.yml"]
+  pull_request:
+    paths: ["supabase/**", ".github/workflows/supabase.yml"]
+  workflow_dispatch:
+concurrency:
+  group: supabase-${{ github.event_name == 'push' && 'prod' || 'test' }}
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    # pull requests from forks get no secrets
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      REF: ${{ github.event_name == 'pull_request' && secrets.SUPABASE_PROJECT_REF_TEST || secrets.SUPABASE_PROJECT_REF_PROD }}
+      SUPABASE_DB_PASSWORD: ${{ github.event_name == 'pull_request' && secrets.SUPABASE_DB_PASSWORD_TEST || secrets.SUPABASE_DB_PASSWORD_PROD }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Secrets present?
+        id: chk
+        run: if [ -n "$SUPABASE_ACCESS_TOKEN" ] && [ -n "$REF" ]; then echo "ok=1" >> "$GITHUB_OUTPUT"; else echo "Supabase secrets are not set yet, skipping."; fi
+      - uses: supabase/setup-cli@v1
+        if: steps.chk.outputs.ok == '1'
+        with:
+          version: latest
+      - name: Link project
+        if: steps.chk.outputs.ok == '1'
+        run: supabase link --project-ref "$REF"
+      - name: Database migrations
+        if: steps.chk.outputs.ok == '1'
+        run: supabase db push
+      - name: Edge Functions
+        if: steps.chk.outputs.ok == '1'
+        run: supabase functions deploy --project-ref "$REF"

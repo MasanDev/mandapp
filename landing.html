@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mandapp · Learn to speak Chinese for real</title>
+<meta name="description" content="A free Chinese app built around shadowing, listening and a teacher that knows your words. Free during the beta, no card needed.">
+<meta property="og:title" content="Mandapp · Learn to speak Chinese for real">
+<meta property="og:description" content="Shadowing, listening first and a teacher that knows your words. Free during the beta.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#2346A8">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<script>
+/* The landing page is what a first-time visitor sees (Cloudflare build: this file becomes index.html and the app moves to
+   /app, see tools/write-config.mjs). Signed-in learners go straight to the app, and a sign-in link that arrives here
+   (#access_token=…) is passed on to the app. ?about keeps a signed-in learner on this page. In the personal copy
+   (masandev.github.io/mandapp/landing.html) the app is index.html and nobody is redirected. */
+(function () {
+  var personal = /landing\.html$/.test(location.pathname);
+  var APP = personal ? "index.html" : "app";
+  window.MANDAPP_APP_URL = APP;
+  if (personal || /[?&]about\b/.test(location.search)) return;
+  var signedIn = false; try { signedIn = !!localStorage.getItem("mandapp-session"); } catch (e) {}
+  if (signedIn || /(^#|&)(access_token|error_description)=/.test(location.hash)) location.replace(APP + location.hash);
+})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&family=Noto+Serif+SC:wght@600;700&display=swap">
+<style>
+:root{
+  --bg:#EDF0F4; --surface:#FFFFFF; --sunk:#E3E8EF; --fg:#172033; --muted:#5A6477; --line:#D3DAE4;
+  --accent:#2346A8; --accent-soft:#DCE4F8; --on-accent:#FFFFFF; --red:#C8382B;
+  --head:"Bricolage Grotesque",system-ui,sans-serif; --body:"Figtree",system-ui,sans-serif; --han:"Noto Serif SC","Songti SC",serif;
+  color-scheme:light dark;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0D121C; --surface:#161D2B; --sunk:#1E2738; --fg:#E6EBF4; --muted:#98A3B7; --line:#2A3448;
+  --accent:#86A2FF; --accent-soft:#22305A; --on-accent:#0D121C; --red:#F07A6E;
+}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.6 var(--body)}
+a{color:var(--accent)}
+a:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}
+h1,h2,h3{font-family:var(--head);line-height:1.12;letter-spacing:-.01em;margin:0}
+h2{font-size:clamp(1.6rem,4.5vw,2.3rem);margin-bottom:.5em}
+h3{font-size:1.2rem;margin-bottom:.3em}
+p{margin:0 0 1em}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+.muted{color:var(--muted)}
+.han{font-family:var(--han)}
+
+/* header */
+header.top{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:saturate(1.4) blur(10px);-webkit-backdrop-filter:saturate(1.4) blur(10px);border-bottom:1px solid transparent;padding-top:env(safe-area-inset-top)}
+header.top.scrolled{border-bottom-color:var(--line)}
+header.top .wrap{display:flex;align-items:center;gap:16px;height:60px}
+.brand{display:flex;align-items:center;gap:10px;font:700 1.2rem var(--head);color:var(--fg);text-decoration:none}
+.brand img{width:32px;height:32px;border-radius:9px}
+header nav{display:none;gap:22px;margin-left:auto}
+header nav a{color:var(--muted);text-decoration:none;font-weight:500;font-size:.95rem}
+header nav a:hover{color:var(--fg)}
+.signin{margin-left:auto;font-weight:600;font-size:.95rem;text-decoration:none;padding:8px 14px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--fg)}
+@media (min-width:860px){header nav{display:flex}.signin{margin-left:6px}}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font:600 1.05rem var(--body);text-decoration:none;padding:14px 26px;border-radius:14px;border:1px solid var(--accent);background:var(--accent);color:var(--on-accent);transition:transform .15s,box-shadow .15s}
+.btn:hover{transform:translateY(-1px);box-shadow:0 6px 18px color-mix(in srgb,var(--accent) 30%,transparent)}
+.btn.ghost{background:transparent;color:var(--accent)}
+
+/* hero */
+.hero{padding:36px 0 56px}
+.hero .wrap{display:grid;gap:36px;align-items:center}
+.badge{display:inline-flex;align-items:center;gap:8px;background:var(--accent-soft);color:var(--accent);font-weight:600;font-size:.85rem;padding:5px 12px;border-radius:999px;margin-bottom:18px}
+.badge i{width:8px;height:8px;border-radius:50%;background:var(--red);display:inline-block}
+.hero h1{font-size:clamp(2.3rem,8.5vw,4rem);margin-bottom:.35em}
+.hero h1 .han{color:var(--accent);font-weight:700}
+.hero .lead{font-size:1.15rem;color:var(--muted);max-width:34em}
+.cta{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:26px 0 12px}
+.fine{font-size:.9rem;color:var(--muted);margin:0}
+.fine b{color:var(--fg);font-weight:600}
+@media (min-width:860px){.hero{padding:64px 0 80px}.hero .wrap{grid-template-columns:1.15fr .85fr;gap:56px}}
+
+/* phone frame around a real screenshot */
+.phone{position:relative;width:min(300px,78vw);margin:0 auto;aspect-ratio:390/844;border-radius:38px;padding:9px;background:#141a26;box-shadow:0 30px 60px -20px rgba(23,32,51,.35),0 0 0 1px rgba(255,255,255,.06) inset}
+.phone img{display:block;width:100%;height:100%;object-fit:cover;object-position:top;border-radius:30px;background:#EDF0F4}
+.hero .phone{transform:rotate(2deg)}
+.floating{position:absolute;left:-12%;bottom:14%;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 14px;font-size:.85rem;box-shadow:0 12px 30px -12px rgba(23,32,51,.3);transform:rotate(-2deg);max-width:210px}
+.floating b{display:block;font-family:var(--han);font-size:1.25rem;color:var(--fg)}
+@media (max-width:420px){.floating{left:-4%}}
+
+section{padding:56px 0}
+section.alt{background:var(--surface);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+
+/* personal note */
+.note{display:grid;gap:22px;max-width:760px;margin:0 auto}
+.note blockquote{margin:0;font-size:1.15rem;line-height:1.7}
+.note blockquote p:first-child::first-letter{font-family:var(--head);font-weight:700}
+.sig{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:.95rem}
+.sig .me{width:44px;height:44px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font:700 1.2rem var(--han)}
+
+/* features */
+.feature{display:grid;gap:28px;align-items:center;padding:28px 0}
+.feature .text{max-width:30em}
+.feature .kicker{font:600 .8rem var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin-bottom:8px;display:flex;align-items:center;gap:8px}
+.feature .kicker .han{font-size:1.1rem;letter-spacing:0}
+.feature ul{padding-left:1.1em;margin:0;color:var(--muted)}
+.feature li{margin:.25em 0}
+.feature .phone{width:min(260px,70vw)}
+@media (min-width:860px){.feature{grid-template-columns:1fr 1fr;gap:64px;padding:40px 0}.feature.flip .media{order:-1}}
+
+.grid3{display:grid;gap:14px;margin-top:22px}
+@media (min-width:700px){.grid3{grid-template-columns:repeat(3,1fr)}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:20px}
+section.alt .card{background:var(--bg)}
+.card .ico{font:700 1.6rem var(--han);color:var(--accent);margin-bottom:6px}
+.card p{margin:0;color:var(--muted);font-size:.97rem}
+
+/* not-for list */
+.split{display:grid;gap:16px;margin-top:20px}
+@media (min-width:700px){.split{grid-template-columns:1fr 1fr}}
+.split .card h3{display:flex;gap:8px;align-items:center}
+.split ul{margin:0;padding-left:1.1em;color:var(--muted)}
+.split li{margin:.3em 0}
+
+/* beta */
+.beta{display:grid;gap:22px}
+.beta .big{font:700 clamp(2rem,6vw,3rem) var(--head);color:var(--accent);line-height:1}
+@media (min-width:860px){.beta{grid-template-columns:1fr 1fr;gap:48px;align-items:start}}
+
+/* roadmap */
+.road{list-style:none;margin:24px 0 0;padding:0;position:relative}
+.road::before{content:"";position:absolute;left:11px;top:6px;bottom:6px;width:2px;background:var(--line)}
+.road li{position:relative;padding:0 0 26px 40px}
+.road li::before{content:"";position:absolute;left:4px;top:5px;width:16px;height:16px;border-radius:50%;background:var(--surface);border:2px solid var(--line)}
+.road li.now::before{background:var(--accent);border-color:var(--accent);box-shadow:0 0 0 5px var(--accent-soft)}
+.road li.done::before{background:var(--accent-soft);border-color:var(--accent)}
+.road .when{font-size:.8rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.road li.now .when{color:var(--accent)}
+.road h3{margin:2px 0 4px}
+.road p{margin:0;color:var(--muted)}
+
+/* hsk */
+.levels{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0}
+.levels span{border:1px dashed var(--line);border-radius:10px;padding:6px 12px;color:var(--muted);font-weight:600;font-size:.92rem}
+
+/* community */
+.community{text-align:center;max-width:640px;margin:0 auto}
+.community .cta{justify-content:center}
+
+/* final */
+.final{text-align:center;padding:72px 0}
+.final h2{font-size:clamp(1.8rem,5.5vw,2.8rem)}
+.final .cta{justify-content:center}
+
+footer{border-top:1px solid var(--line);padding:28px 0 calc(28px + env(safe-area-inset-bottom));font-size:.9rem;color:var(--muted)}
+footer .wrap{display:flex;flex-wrap:wrap;gap:10px 22px;justify-content:space-between}
+footer a{color:var(--muted)}
+.soon{font-size:.8rem;font-weight:600;color:var(--muted);background:var(--sunk);border-radius:999px;padding:2px 8px;margin-left:6px;vertical-align:middle}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn{transition:none}}
+</style>
+</head>
+<body>
+<header class="top" id="top">
+  <div class="wrap">
+    <a class="brand" href="#"><img src="icon.svg" alt="">Mandapp</a>
+    <nav aria-label="Sections">
+      <a href="#how">How it works</a>
+      <a href="#beta">Free beta</a>
+      <a href="#roadmap">Roadmap</a>
+      <a href="#hsk">HSK 3.0</a>
+    </nav>
+    <a class="signin" data-app href="app">Sign in</a>
+  </div>
+</header>
+
+<main>
+<section class="hero">
+  <div class="wrap">
+    <div>
+      <div class="badge"><i></i>Beta · built in public</div>
+      <h1>Learn to <em>speak</em> Chinese for real.</h1>
+      <p class="lead">Mandapp is built around shadowing: hear a natural voice, say it back, compare your pitch with theirs. Plus listening, review, real-life scenes and an AI teacher that knows your words.</p>
+      <div class="cta">
+        <a class="btn" data-app href="app">Get started, it's free</a>
+        <a class="btn ghost" href="#how">See how it works</a>
+      </div>
+      <p class="fine"><b>Free during the beta.</b> No card, no ads. Your words stay in your browser.</p>
+    </div>
+    <div class="media" style="position:relative">
+      <div class="phone"><img src="landing/shot-shadow.webp" width="390" height="844" alt="The shadowing player in Mandapp: the sentence 你想吃什么? with pinyin above each character, a pitch chart, and a big microphone button."></div>
+      <div class="floating"><b>你想吃什么？</b>Tap once: the voice plays, a beep, you speak.</div>
+    </div>
+  </div>
+</section>
+
+<section class="alt" id="why">
+  <div class="wrap note">
+    <h2>Why I'm building this</h2>
+    <blockquote>
+      <!-- Mattias: rewrite this in your own words; it is a draft, not your real story. -->
+      <p>I'm learning Chinese myself, and I wanted to learn it for real: to speak and to understand people, not just to tap the right answer. Most apps I tried kept me busy, but rarely got me to open my mouth.</p>
+      <p>So I started building the tool I wanted. It began as a shadowing player for my own practice and grew from there, one exercise at a time, each one checked against what language research says works. Now I'm opening it up to other learners who want the same thing.</p>
+      <p class="muted">It's a one-person project. That means things will change quickly, some things will break, and what you tell me really does shape what gets built next.</p>
+    </blockquote>
+    <div class="sig"><span class="me">我</span><span>Mattias, Sweden · learner and builder</span></div>
+  </div>
+</section>
+
+<section id="how">
+  <div class="wrap">
+    <h2>How it works</h2>
+    <p class="muted" style="max-width:36em">Short, focused practice that you can do on the bus. Everything adapts to your level after a three-minute placement test.</p>
+
+    <div class="feature">
+      <div class="text">
+        <div class="kicker"><span class="han">声</span>Shadow</div>
+        <h3>Say it back, sentence by sentence</h3>
+        <p>One tap plays a natural voice, a beep, and records you until you go quiet. Then you hear the voice and yourself back to back, with both pitch curves drawn on top of each other.</p>
+        <ul>
+          <li>Sentences at your level, your own texts, or texts written for a topic</li>
+          <li>Hands-free mode for walks and commutes</li>
+          <li>No made-up pronunciation scores: you see and hear the difference yourself</li>
+        </ul>
+      </div>
+      <div class="media"><div class="phone"><img src="landing/shot-shadow2.webp" width="390" height="844" loading="lazy" alt="Shadow player with the sentence, pitch chart and record button."></div></div>
+    </div>
+
+    <div class="feature flip">
+      <div class="text">
+        <div class="kicker"><span class="han">家</span>Your week</div>
+        <h3>A plan that fits the time you have</h3>
+        <p>Tell the app how many minutes a day you have and what you want to focus on. It sets up the week for you: shadowing, listening, tone pairs, review, reading, scenes and grammar, in the right amounts.</p>
+        <ul>
+          <li>Listen first: hear a sentence before you see it, with over 90 % words you know</li>
+          <li>Review with spaced repetition that also asks you to produce the word</li>
+          <li>Stories in episodes, written for the words you have</li>
+        </ul>
+      </div>
+      <div class="media"><div class="phone"><img src="landing/shot-week.webp" width="390" height="844" loading="lazy" alt="The start screen with this week's exercises: shadow sentences, listen first, tone pairs, review cards and more."></div></div>
+    </div>
+
+    <div class="feature">
+      <div class="text">
+        <div class="kicker"><span class="han">调</span>Tones</div>
+        <h3>Train your ear for the four tones</h3>
+        <p>Tone pairs, minimal pairs and many different voices, so you learn to hear tones in real speech and not just in one teacher's recordings.</p>
+        <ul>
+          <li>Rounds of ten with a result and "practise what I missed"</li>
+          <li>Pinyin above each character, coloured by tone, and hidden when you're ready</li>
+        </ul>
+      </div>
+      <div class="media"><div class="phone"><img src="landing/shot-tones.webp" width="390" height="844" loading="lazy" alt="The tone pairs exercise with drawn tone shapes to choose from for each syllable."></div></div>
+    </div>
+
+    <div class="grid3">
+      <div class="card"><div class="ico">场</div><h3>Scenes</h3><p>Mini courses for real situations, like ordering food or taking a taxi: words, phrases, customs, a dialogue and a role-play where the AI answers you.</p></div>
+      <div class="card"><div class="ico">师</div><h3>A teacher that knows you</h3><p>Ask anything about Chinese or about your progress. The teacher can see your words and results, suggest what to practise, and add words for you.</p></div>
+      <div class="card"><div class="ico">文</div><h3>Grammar in use</h3><p>Patterns from HSK 1 to 6: understand the pattern, hear it in sentences, then build new sentences with it yourself.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="wrap">
+    <h2>Who it's for</h2>
+    <div class="split">
+      <div class="card">
+        <h3>Good fit</h3>
+        <ul>
+          <li>You want to actually speak and understand Chinese, not collect streaks</li>
+          <li>You have 15 to 60 minutes a day and want them well spent</li>
+          <li>You're a beginner or somewhere around HSK 1 to 5</li>
+          <li>You like seeing why an exercise works (every one has an <b>i</b> with the research)</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Probably not for you (yet)</h3>
+        <ul>
+          <li>You want a game with characters, leagues and gems</li>
+          <li>You need a polished app with nothing unfinished</li>
+          <li>You're looking for Cantonese or a human tutor</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="beta">
+  <div class="wrap beta">
+    <div>
+      <h2>Free during the beta</h2>
+      <div class="big">0 kr · $0</div>
+      <p class="muted" style="margin-top:12px">No card, no trial that turns into a subscription, no ads. I'm building a community of learners first; that's what the beta is for.</p>
+      <div class="cta"><a class="btn" data-app href="app">Get started</a></div>
+    </div>
+    <div class="grid3" style="grid-template-columns:1fr;margin-top:0">
+      <div class="card"><h3>What you get</h3><p>The whole app, with a free daily AI quota for generated texts, example sentences, scenes, the teacher and natural voices.</p></div>
+      <div class="card"><h3>What I store</h3><p>Only your e-mail address and how much AI you use. Your words, progress and recordings stay in your browser.</p></div>
+      <div class="card"><h3>What I ask</h3><p>Use it, and tell me what's confusing, what's missing and what you love. The feedback button is inside the app.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="alt" id="roadmap">
+  <div class="wrap">
+    <h2>Open roadmap</h2>
+    <p class="muted" style="max-width:36em">Where Mandapp is heading. Dates are plans, not promises, and the order changes when learners tell me something matters more.</p>
+    <ol class="road">
+      <li class="done"><div class="when">Autumn 2026</div><h3>The app takes shape</h3><p>Shadowing, listening, tones, review, scenes, stories, grammar and the teacher, used daily by me and a few testers.</p></li>
+      <li class="now"><div class="when">Now · winter 2026–27</div><h3>Getting ready for others</h3><p>Accounts, the free AI quota, a shared bank of sentences and this page. Then a small private beta.</p></li>
+      <li><div class="when">Spring 2027</div><h3>Open to everyone, free</h3><p>Anyone can sign up. Community, weekly challenges and the HSK 3.0 track.</p></li>
+      <li><div class="when">Later in 2027</div><h3>Apps for Android and iPhone</h3><p>The same app in the app stores, so it's easier to keep on your home screen.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section id="hsk">
+  <div class="wrap">
+    <h2>HSK 3.0 <span class="soon">coming</span></h2>
+    <p class="muted" style="max-width:38em">The new HSK standard has nine levels instead of six, with more words and characters per level. Free guides are on the way: word lists, what changed from the old HSK, and how to practise each level in Mandapp.</p>
+    <div class="levels" aria-label="HSK 3.0 levels">
+      <span>HSK 1</span><span>HSK 2</span><span>HSK 3</span><span>HSK 4</span><span>HSK 5</span><span>HSK 6</span><span>HSK 7–9</span>
+    </div>
+  </div>
+</section>
+
+<section class="alt" id="community">
+  <div class="wrap community">
+    <h2>Learn together</h2>
+    <p class="muted">A place for learners to share progress, ask questions and tell me what to build next is coming. Until then, the feedback button inside the app reaches me directly, and I read everything.</p>
+    <div class="cta">
+      <a class="btn ghost" id="discord" href="#community" aria-disabled="true">Discord <span class="soon">soon</span></a>
+      <a class="btn" data-app href="app">Open the app</a>
+    </div>
+  </div>
+</section>
+
+<section class="final">
+  <div class="wrap">
+    <h2>Start with one sentence.</h2>
+    <p class="muted">Three minutes for the placement test, then your first shadowing session.</p>
+    <div class="cta"><a class="btn" data-app href="app">Get started, it's free</a></div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Mandapp · made in Sweden by one learner</span>
+    <span><a href="#roadmap">Roadmap</a> · <a href="#hsk">HSK 3.0</a> · <a data-app href="app">Sign in</a></span>
+  </div>
+</footer>
+
+<script>
+(function () {
+  // where the app lives (app on the published site, index.html in the personal copy)
+  var APP = window.MANDAPP_APP_URL || "app";
+  document.querySelectorAll("a[data-app]").forEach(function (a) { a.setAttribute("href", APP); });
+  // set when the community exists; until then the button stays a "soon" placeholder
+  var DISCORD_URL = "";
+  var d = document.getElementById("discord");
+  if (DISCORD_URL) { d.href = DISCORD_URL; d.removeAttribute("aria-disabled"); d.querySelector(".soon").remove(); }
+  var top = document.getElementById("top");
+  var onScroll = function () { top.classList.toggle("scrolled", window.scrollY > 8); };
+  window.addEventListener("scroll", onScroll, { passive: true }); onScroll();
+})();
+</script>
+</body>
+</html>

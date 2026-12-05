@@ -18,9 +18,12 @@
     { name: "Fonts", what: "Bricolage Grotesque, Figtree, JetBrains Mono, Noto Sans SC and Noto Serif SC, served by Google Fonts.", lic: "SIL Open Font License 1.1", url: "https://fonts.google.com/" }
   ];
   const SERVICES = [
-    { name: "Anthropic Claude", what: "Generated texts, sentences, scenes and the teacher, with your own key." },
+    { name: "Anthropic Claude", what: "Generated texts, sentences, scenes and the teacher, through your Mandapp account (or with your own key)." },
     { name: "Alibaba Cloud Model Studio (Qwen)", what: "Optional text model and Chinese voices, with your own key." },
-    { name: "Microsoft Azure AI Speech", what: "Optional Chinese voices, with your own key." }
+    { name: "Microsoft Azure AI Speech", what: "Chinese voices, through your Mandapp account (or with your own key)." },
+    { name: "Supabase (EU, Frankfurt)", what: "Accounts, sign-in by e-mail code and the AI quota, in the published app only." },
+    { name: "PostHog (EU)", what: "Anonymous usage statistics without cookies, in the published app only." },
+    { name: "Cloudflare Pages", what: "Hosting of the published app." }
   ];
   const DEV = [
     { name: "Syllable model", what: "Exact syllable boundaries in Shadow (align.js). Built from snu-nia-12/wav2vec2-large-xlsr-53_nia12_phone-pinyin_chinese, which has no stated licence, so the model files are not published." },

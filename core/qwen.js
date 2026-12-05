@@ -163,7 +163,15 @@
     let r;
     try { r = await post(path, k, { "X-DashScope-SSE": "enable" }, JSON.stringify(body)); }
     catch (e) { if (e && e.code) throw e; throw { code: "qwen_net" }; }
-    if (!r.ok) { let j = null; try { j = await r.json(); } catch { } console.warn("Qwen TTS", r.status, j); const e = errCode(r.status, j); throw { code: e.code === "bad_key" ? (r.wsBlocked ? "qwen_ws_blocked" : "qwen_key") : e.code === "rate_limited" ? "qwen_quota" : "qwen_http", status: r.status, detail: e.detail }; }
+    if (!r.ok) {
+      // the error body may be JSON or SSE ("data:{...}"); show Alibaba's own code and message
+      let raw = "", j = null; try { raw = await r.text(); } catch { }
+      try { j = JSON.parse(raw); } catch { const m = /data:\s*(\{.*\})/.exec(raw); if (m) { try { j = JSON.parse(m[1]); } catch { } } }
+      console.warn("Qwen TTS", r.status, raw);
+      const e = errCode(r.status, j); const det = [j && (j.code || (j.error && j.error.code)), e.detail].filter(Boolean).join(": ") || raw.slice(0, 200);
+      const sent = body.model + ", voice " + voice + (body.input.instruction ? ", instruction" : "") + (body.input.rate ? ", rate " + body.input.rate : "") + (body.input.language_hints ? ", " + body.input.language_hints[0] : "");
+      throw { code: e.code === "bad_key" ? (r.wsBlocked ? "qwen_ws_blocked" : "qwen_key") : e.code === "rate_limited" ? "qwen_quota" : "qwen_http", status: r.status, detail: (det ? det + " · " : "") + "sent: " + sent };
+    }
     // SSE: lines "data:{json}", each with output.audio.data (base64 pcm16, 24 kHz); the last one may carry output.audio.url instead
     const raw = await r.text(); const chunks = []; let url = "";
     const take = j => { const a = j.output && j.output.audio; if (!a) return; if (a.data) chunks.push(b64(a.data)); if (a.url) url = a.url; };
