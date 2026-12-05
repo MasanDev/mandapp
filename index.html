@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <script>/* The interface does not zoom: no pinch or double-tap zoom (tester feedback, mandapp-tester#1). iOS ignores user-scalable=no, so the gesture events are stopped too. */
 ["gesturestart","gesturechange","gestureend"].forEach(function(n){document.addEventListener(n,function(e){e.preventDefault()},{passive:false})});document.addEventListener("touchmove",function(e){if(e.touches.length>1)e.preventDefault()},{passive:false});document.documentElement.style.touchAction="manipulation";</script>
 <title>Mandapp</title>
-<meta name="theme-color" content="#F4EDD6">
+<meta name="theme-color" content="#F6F1E3">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -2096,8 +2096,8 @@ function openSettings() {
   const npd = h("input", { type: "number", id: "sNew", value: p.newPerDay || 15, min: 0, max: 100 });
   const tier = h("select", { id: "sTier" }, h("option", { value: "quick" }, "Fast and cheap (Haiku / Qwen Flash)"), h("option", { value: "default" }, "Better, slower (Sonnet / Qwen Plus)"));
   tier.value = p.tierSentences || "quick";
-  const theme = h("select", { id: "sTheme" }, h("option", { value: "" }, "Follow the system"), h("option", { value: "light" }, "Light"), h("option", { value: "dark" }, "Dark"));
-  try { theme.value = localStorage.getItem("mandapp-theme") || ""; } catch { }
+  const theme = h("select", { id: "sTheme" }, h("option", { value: "light" }, "Light"), h("option", { value: "dark" }, "Dark"), h("option", { value: "system" }, "Follow the system"));
+  try { theme.value = localStorage.getItem("mandapp-theme") || "light"; } catch { }
   const langSel = h("select", { id: "sLang" }, Object.entries(I18N.LANGS).map(([k, l]) => h("option", { value: k }, l)));
   langSel.value = I18N.lang();
   langSel.onchange = () => { I18N.setLang(langSel.value); explainRow.hidden = langSel.value !== "zh"; };
@@ -2223,7 +2223,8 @@ async function importFile(f) {
   } catch (e) { toast(t("The import failed")); console.warn(e); }
 }
 function saveKey(v) { v = String(v || "").trim(); try { if (v) localStorage.setItem(KEY_LS, v); else localStorage.removeItem(KEY_LS); } catch { } setupClaude(); updateSubtitle(); }
-function applyTheme() { let t = ""; try { t = localStorage.getItem("mandapp-theme") || ""; } catch { } if (t) document.documentElement.setAttribute("data-theme", t); else document.documentElement.removeAttribute("data-theme"); }
+// light is the default when the app opens (Mattias 2026-12-05); "system" follows the phone, "dark" = blackboard
+function applyTheme() { let t = ""; try { t = localStorage.getItem("mandapp-theme") || ""; } catch { } t = t || "light"; if (t === "system") document.documentElement.removeAttribute("data-theme"); else document.documentElement.setAttribute("data-theme", t); }
 $("#btnSettings").onclick = openSettings;
 window.addEventListener("mandapp-account", () => { setupClaude(); if (typeof route === "function" && !sheetEls) route(); });
 
