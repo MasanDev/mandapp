@@ -105,7 +105,7 @@
   let ctx = null, audio = null, stopCur = null, sdkLoad = null, lastError = "";
 
   const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k) || ""; if (v === null || v === "") localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { } return ""; };
-  const key = () => ls(LS_KEY).trim();
+  const key = () => ownKeys() ? ls(LS_KEY).trim() : "";   // the published app never uses an own Azure key
   const region = () => ls(LS_REGION).trim() || "swedencentral";
   // options per provider (voice ids differ); the Qwen ones also hold the dialect
   const optKey = () => provider() !== "qwen" ? LS_OPTS : qm() === "q3" ? LS_QOPTS : LS_QOPTS + "-qa31";

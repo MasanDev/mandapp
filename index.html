@@ -968,7 +968,7 @@ const MODELS = { quick: "claude-haiku-5-5", default: "claude-sonnet-5-5", comple
 const useQwen = () => window.Qwen && Qwen.textProvider() === "qwen";
 function anthropicKey() { try { return (localStorage.getItem(KEY_LS) || "").trim(); } catch { return ""; } }
 // the learner's own key for the active text provider ("" = none)
-function ownTextKey() { return useQwen() ? Qwen.key() : anthropicKey(); }
+function ownTextKey() { if (window.Mandapp && Mandapp.account && Mandapp.account.enabled) return ""; return useQwen() ? Qwen.key() : anthropicKey(); }
 // the published app: no own key, signed in → Claude through the Mandapp server with the account's quota (core/account.js)
 const ACC = () => Mandapp.account;
 function serverAI() { return !ownTextKey() && !!(ACC() && ACC().enabled && ACC().signedIn()); }

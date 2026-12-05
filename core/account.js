@@ -6,8 +6,8 @@
    the URL hash and are picked up here before the router runs).
 
    AI: every Claude call goes to the Edge Function "ai" and every Azure read-aloud call to "tts" (supabase/functions), which
-   check the quota and hold the real keys. The learner's own key is a hidden option (Settings → Account → Use your own API key),
-   and when one is saved it is used directly, as before.
+   check the quota and hold the real keys. The published app has no own-key option (Mattias 2026-12-05); own keys exist only
+   in the personal copy without a backend.
 
    Mandapp.account: enabled, signedIn(), email(), userId(), sendCode(email), verify(email, code), signOut(), token(),
    ai(body, tier, opts), tts({ text, voice, style, rate }), quota(fresh), lastQuota(), deleteAccount(), ownKeyAllowed(),
@@ -17,7 +17,7 @@
   const C = window.MANDAPP_CONFIG || {};
   const URL0 = String(C.supabaseUrl || "").replace(/\/+$/, ""), ANON = C.supabaseAnonKey || "";
   const enabled = !!(URL0 && ANON);
-  const LS = "mandapp-session", LS_EMAIL = "mandapp-signin-email", LS_OWN = "mandapp-ownkey";
+  const LS = "mandapp-session", LS_EMAIL = "mandapp-signin-email";
   const tr = (s, v) => (window.t ? window.t(s, v) : s);
   const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k) || ""; if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { } return ""; };
 
@@ -25,7 +25,7 @@
     "Account": "账户", "E-mail": "电子邮箱", "Send sign-in code": "发送登录验证码", "Code from the e-mail": "邮件里的验证码", "Sign in": "登录", "Signing in…": "正在登录…", "Sending…": "正在发送…",
     "Signed in": "已登录", "Sign out": "退出登录", "Delete account": "删除账户", "Tap again to delete the account for good": "再点一次，永久删除账户",
     "Signed in as {email}": "已登录：{email}", "AI today": "今天的 AI 额度", "AI this month": "本月的 AI 额度", "Loading your AI quota…": "正在加载 AI 额度…", "Could not load the quota.": "无法加载额度。",
-    "Your account has no AI limit.": "你的账户没有 AI 限额。", "Use your own API key (advanced)": "使用自己的 API 密钥（高级）",
+    "Your account has no AI limit.": "你的账户没有 AI 限额。",
     "Sign in to use the AI": "登录后使用 AI", "Free account: example sentences, texts, the teacher and natural voices within a daily quota.": "免费账户：在每日额度内使用例句、文章、老师和自然语音。",
     "Free account: a daily AI quota for texts, the teacher and read-aloud. We store only your e-mail address and how much AI you use.": "免费账户：每天有一定的 AI 额度，可用于文章、老师和朗读。我们只保存你的邮箱和 AI 用量。",
     "We sent a 6-digit code to {email}. Type it below (or open the link in the e-mail on this device).": "我们已把 6 位验证码发到 {email}。请在下面输入（或在这台设备上打开邮件里的链接）。",
@@ -224,16 +224,12 @@
       try { await deleteAccount(); app.toast(tr("The account is deleted. Your words stay in this browser.")); draw(); }
       catch (e) { app.toast(msg(e) || tr("Could not delete the account.")); b.disabled = false; }
     } }, tr("Delete account"));
-    const own = ownKeyAllowed() ? null : h("button", { class: "btn", type: "button", style: "font-size:.8rem", onclick: () => { ls(LS_OWN, "1"); app.closeSheet(); document.getElementById("btnSettings").click(); } }, tr("Use your own API key (advanced)"));
     return [h("div", null, tr("Signed in as {email}", { email: (ses.user && ses.user.email) || "?" })), meters,
       h("div", { class: "note" }, tr("The quota counts what the AI costs: short tasks use little, long texts and the teacher more. Your words and progress stay in this browser (export a backup now and then).")),
-      h("div", { class: "row" }, h("button", { class: "btn", type: "button", onclick: () => { signOut(); draw(); } }, tr("Sign out")), del), own].filter(Boolean);
+      h("div", { class: "row" }, h("button", { class: "btn", type: "button", onclick: () => { signOut(); draw(); } }, tr("Sign out")), del)];
   }
-  // the learner's own keys: always without a backend; with one only after "Use your own API key" (or if a key is already saved)
-  function ownKeyAllowed() {
-    if (!enabled || ls(LS_OWN) === "1") return true;
-    return ["mandapp-api-key", "mandapp-qwen-key", "mandapp-azure-key"].some(k => !!ls(k));
-  }
+  // the learner's own keys exist only in the personal copy (no backend); the published app always uses the account
+  function ownKeyAllowed() { return !enabled; }
 
   // a card at the top of Home while signed out, so a new learner finds the sign-in on the phone
   if (enabled && window.Mandapp && Mandapp.modules) {

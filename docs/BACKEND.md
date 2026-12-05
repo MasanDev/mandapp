@@ -15,8 +15,8 @@ working without any of this: when `core/config.js` names no backend, the app use
 | Deploys | `.github/workflows/supabase.yml` | PR → migrations + functions to test; `main` → prod |
 
 Client side: `core/config.js` (written at build time by `tools/write-config.mjs`), `core/account.js` (sign-in, quota meter,
-`Mandapp.account.ai/tts`), `index.html` `claudeCall` (goes through the server when signed in and no own key),
-`modules/voice.js` (Azure through the server when signed in and no own Azure key).
+`Mandapp.account.ai/tts`), `index.html` `claudeCall` (goes through the server when signed in),
+`modules/voice.js` (Azure through the server when signed in). The published app has no own-key option; own keys only work in the personal copy.
 
 ## How the quota works
 
