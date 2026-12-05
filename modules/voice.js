@@ -103,7 +103,10 @@
     ["zh-zj", /zhejiang|hangzhou|wenzhou|shaoxing|浙江|杭州|温州|绍兴/i], ["zh-yue", /guangdong|guangzhou|shenzhen|hong ?kong|macau|cantonese|广东|广州|深圳|香港|澳门|粤/i]];
   const dialectOf = place => { const p = String(place || ""); if (!p) return ""; const m = PLACE_DIA.find(([, r]) => r.test(p)); return m ? m[0] : ""; };
   const dialectName = code => { const d = QA_DIALECTS.find(x => x[0] === code); return d ? d[1] : ""; };
-  const provider = () => ls(LS_PROV) === "qwen" ? "qwen" : "azure";
+  // the published app (core/account.js): without own keys, Azure voices come through the Mandapp server and count in the AI quota
+  const ACC = () => window.Mandapp && Mandapp.account;
+  const ownKeys = () => !ACC() || ACC().ownKeyAllowed();
+  const provider = () => ls(LS_PROV) === "qwen" && ownKeys() ? "qwen" : "azure";
   const qm = () => ls(LS_QMODEL) === "q3" ? "q3" : "qa31";
   const qwenOn = () => provider() === "qwen" && !!(window.Qwen && Qwen.key());
   // Outside Beijing, Qwen-Audio 3.1 only has the multilingual/dialect voices (the standard Mandarin system voices give
@@ -117,7 +120,7 @@
   let ctx = null, audio = null, stopCur = null, sdkLoad = null, lastError = "";
 
   const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k) || ""; if (v === null || v === "") localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { } return ""; };
-  const key = () => ls(LS_KEY).trim();
+  const key = () => ownKeys() ? ls(LS_KEY).trim() : "";   // the published app never uses an own Azure key
   const region = () => ls(LS_REGION).trim() || "swedencentral";
   // options per provider (voice ids differ); the Qwen ones also hold the dialect
   const optKey = () => provider() !== "qwen" ? LS_OPTS : qm() === "q3" ? LS_QOPTS : LS_QOPTS + "-qa31";
@@ -125,7 +128,8 @@
   const opts = () => { try { const o = Object.assign(defOpts(), JSON.parse(ls(optKey()) || "{}")); if (!byId(o.narrator)) o.narrator = defOpts().narrator; return o; } catch { return defOpts(); } };
   const setOpts = o => ls(optKey(), JSON.stringify(Object.assign(opts(), o)));
   const available = () => { if (provider() === "qwen") return QV(); try { const l = JSON.parse(ls(LS_LIST) || "null"); return Array.isArray(l) && l.length ? AZ_VOICES.filter(v => l.includes(v.id)) : AZ_VOICES; } catch { return AZ_VOICES; } };
-  const on = () => provider() === "qwen" ? qwenOn() : !!key();
+  const server = () => provider() === "azure" && !key() && !!(ACC() && ACC().enabled && ACC().signedIn());
+  const on = () => provider() === "qwen" ? qwenOn() : !!key() || server();
   // dialect voices for the current setting (empty = standard Mandarin)
   // Dialects are switched off for now (Mattias 2026-12-05: not good enough yet); everything is read in standard Mandarin.
   // Set to true to bring back the dialect settings, "Use local dialect" in scenes and the regional voices.
@@ -229,9 +233,10 @@
     const hit = await ctx.kv.get(k); if (hit && hit.byteLength) { touch(k); return hit; }
     let buf;
     try {
-      if (!useSdk) { try { buf = await viaRest(doc); } catch (e) { if (e && e.code) throw e; useSdk = true; } }   // TypeError = CORS/network → SDK
+      if (server()) buf = await ACC().tts({ text, voice, style, rate });
+      else if (!useSdk) { try { buf = await viaRest(doc); } catch (e) { if (e && e.code) throw e; useSdk = true; } }   // TypeError = CORS/network → SDK
       if (!buf) buf = await viaSdk(doc);
-    } catch (e) { if (style && e && e.code === "azure_http") return synth(text, voice, "", rate); throw e; }   // a style the voice lacks: try plain
+    } catch (e) { if (style && e && e.code === "azure_http" && e.status !== 502) return synth(text, voice, "", rate); throw e; }   // a style the voice lacks: try plain
     await ctx.kv.set(k, buf); touch(k); return buf;
   }
   let idx = null;
@@ -341,7 +346,7 @@
       const diaNote = h("div", { class: "note" });
       const showDia = () => { const p = dialectPool(); diaNote.textContent = qa ? (!dia.value ? t("Texts, Listen first and the people in dialogues speak standard Mandarin.") : t("Texts, Listen first and the people in dialogues are read by four dialect voices ({v}). Your own lines stay in standard Mandarin.", { v: p.map(v => v.n.replace(/ \(.*\)$/, "")).join(", ") }) + (/sh$|yue|nb|zj|jx|hn|shuffle-all/.test(dia.value) ? " " + t("Cantonese, Shanghainese, Ningbo, Zhejiang, Jiangxi and Hunan speech are not Mandarin: good for the ear, not as a model to copy.") : "")) : !dia.value ? t("Texts, Listen first and the people in dialogues speak standard Mandarin.") : t("Texts, Listen first and the people in dialogues speak: {v}. Your own lines stay in standard Mandarin.", { v: p.map(v => v.n.replace(/ \(.*\)$/, "")).join(", ") }) + (/shanghai|minnan|cantonese|shuffle-all/.test(dia.value) ? " " + t("Shanghainese, Minnan and Cantonese are separate Chinese languages, not Mandarin: good for the ear, not as a model to copy.") : ""); };
       const note = h("div", { class: "note" });
-      const status = () => { note.textContent = q ? (on() ? t("Qwen voices are on. They use the Qwen key and region from \"AI for texts and the teacher\" above.") : t("Qwen voices need a Qwen key: choose Qwen above, paste the key, then you can switch text back to Claude if you like.")) : (on() ? t("Azure voices are on. The key is only stored in this browser and only sent to Microsoft (Azure).") : t("Without a key the device voice is used. Create a free Azure Speech resource and paste its key and region here.")); };
+      const status = () => { note.textContent = !ownKeys() ? "" : q ? (on() ? t("Qwen voices are on. They use the Qwen key and region from \"AI for texts and the teacher\" above.") : t("Qwen voices need a Qwen key: choose Qwen above, paste the key, then you can switch text back to Claude if you like.")) : (on() ? t("Azure voices are on. The key is only stored in this browser and only sent to Microsoft (Azure).") : t("Without a key the device voice is used. Create a free Azure Speech resource and paste its key and region here.")); };
       const saveAll = () => { if (!q) { ls(LS_KEY, keyIn.value.trim()); ls(LS_REGION, reg.value); } setOpts(Object.assign({ narrator: narr.value, learner: lrn.value, rate: +rate.value, accents: acc.checked, dialect: q ? dia.value : "" }, q ? { instruct: insOn.checked, instr: insTxt.value.trim() } : {})); useSdk = false; };
       [narr, lrn, rate, acc, reg, keyIn, insOn, insTxt].forEach(x => x.onchange = saveAll);
       // Qwen-Audio: ▶ plays a sample in the dialect selected in the list (dialect voice 龙安欢, or 许南川)
@@ -351,7 +356,7 @@
         try { await speak("你好！你今天吃饭了吗？我们一起去外面走走吧。", { voice: QA_MULTI[0].id, lang: diaVoice.value }); note.textContent = t("That was {v}.", { v: t(l) }); } catch (e) { note.textContent = err(e); } finally { b.disabled = false; }
       } }, "▶");
       dia.onchange = () => { saveAll(); showDia(); };
-      const err = e => t(MSG[e && e.code] || (q ? MSG.qwen_http : MSG.azure_http)) + (e && e.status ? " (HTTP " + e.status + ")" : "") + (e && e.detail ? " (" + String(e.detail).slice(0, 200) + ")" : "");
+      const err = e => (ACC() && ACC().msg(e)) || t(MSG[e && e.code] || (q ? MSG.qwen_http : MSG.azure_http)) + (e && e.status ? " (HTTP " + e.status + ")" : "") + (e && e.detail ? " (" + String(e.detail).slice(0, 200) + ")" : "");
       const test = h("button", { class: "btn", type: "button", onclick: async () => {
         saveAll(); if (!on()) { note.textContent = t("No key saved."); return; }
         note.textContent = t("Testing…");
@@ -361,14 +366,15 @@
       const del = h("button", { class: "btn", type: "button", onclick: () => { keyIn.value = ""; ls(LS_KEY, null); note.textContent = t("The Azure key is removed. The device voice is used."); } }, "Remove");
       // ▶ next to a voice list plays a sample in the voice that is selected there
       const tryBtn = (sel, label) => h("button", { class: "ib", type: "button", "aria-label": t("Listen to {v}", { v: label }), title: t("Listen to the selected voice"), onclick: async ev => {
-        saveAll(); const b = ev.currentTarget; if (!on()) { note.textContent = q ? t("Add a Qwen key first to hear the voices.") : t("Add an Azure key first to hear the voices."); return; }
+        saveAll(); const b = ev.currentTarget; if (!on()) { note.textContent = !ownKeys() ? t("Sign in (Account above) to get natural voices. Until then the device voice is used.") : q ? t("Add a Qwen key first to hear the voices.") : t("Add an Azure key first to hear the voices."); return; }
         const id = sel.value || learnerVoice([]); b.disabled = true; note.textContent = t("Playing {v}…", { v: name(id) });
         try { await preview(id); note.textContent = t("That was {v}.", { v: name(id) }); } catch (e) { note.textContent = err(e); } finally { b.disabled = false; }
       } }, "▶");
       const withTry = (sel, label) => h("div", { class: "row", style: "gap:8px;align-items:center;flex-wrap:nowrap" }, (sel.style.cssText = "flex:1;min-width:0", sel), tryBtn(sel, label));
       status(); showDia();
       inner.replaceChildren(
-        ...(q ? [h("label", { class: "small" }, t("Voice model")), model, h("div", { class: "row" }, test), note] : [keyIn, h("div", { class: "row", style: "gap:8px;align-items:center" }, h("span", { class: "small" }, t("Region")), reg), h("div", { class: "row" }, test, del), note]),
+        ...(!ownKeys() ? [h("div", { class: "note" }, server() ? t("Natural Azure voices come with your account and count in the AI quota.") : t("Sign in (Account above) to get natural voices. Until then the device voice is used.")), note]
+          : q ? [h("label", { class: "small" }, t("Voice model")), model, h("div", { class: "row" }, test), note] : [keyIn, h("div", { class: "row", style: "gap:8px;align-items:center" }, h("span", { class: "small" }, t("Region")), reg), h("div", { class: "row" }, test, del), note]),
         h("label", { class: "small" }, t("Voice for texts and shadowing")), withTry(narr, t("Voice for texts and shadowing")),
         h("label", { class: "small" }, t("Voice for your own lines")), withTry(lrn, t("Voice for your own lines")),
         ...(q && DIA_ON ? [h("label", { class: "small" }, t("Dialect")), dia, diaNote, h("label", { class: "small" }, qa ? t("Listen to a dialect") : t("Listen to a dialect voice")),
@@ -380,12 +386,12 @@
         q && !DIA_ON ? null : h("label", { class: "row small" }, acc, " ", qa ? t("Northeast voice (龙老铁) for people from the Northeast") : q ? t("Regional voices for people from Beijing, Tianjin, Nanjing, Shaanxi, Sichuan, Shanghai, Fujian or Guangdong/Hong Kong") : t("Regional accents for people from those regions (Northeast, Sichuan, Shaanxi, Henan, Shandong)")));
     }
     draw();
-    wrap.append(h("label", { class: "lbl" }, "Chinese voice (optional)"), prov, inner);
+    wrap.append(h("label", { class: "lbl" }, "Chinese voice (optional)"), ownKeys() ? prov : null, inner);
     return wrap;
   }
 
   const name = id => (byId(id) || { n: id }).n;
-  Mandapp.voice = { on, speak, blob, varied, preview, stop, pauseToggle, isPaused, cast, learnerVoice, settings, choose, msg: e => t(MSG[e && e.code] || MSG.azure_http), name, narrator: () => opts().narrator, STYLES, VOICES: AZ_VOICES, QW_VOICES, QA_VOICES, QA_MULTI, DIALECTS, QA_DIALECTS, qwenModel: qm, dialectOf, dialectName, canDialect: () => DIA_ON && provider() === "qwen" && qm() === "qa31" && on(), provider, label: () => provider() === "qwen" ? "Qwen" : "Azure", refresh: () => { } };
+  Mandapp.voice = { on, speak, blob, varied, preview, stop, pauseToggle, isPaused, cast, learnerVoice, settings, choose, msg: e => (ACC() && ACC().msg(e)) || t(MSG[e && e.code] || MSG.azure_http), name, narrator: () => opts().narrator, STYLES, VOICES: AZ_VOICES, QW_VOICES, QA_VOICES, QA_MULTI, DIALECTS, QA_DIALECTS, qwenModel: qm, dialectOf, dialectName, canDialect: () => DIA_ON && provider() === "qwen" && qm() === "qa31" && on(), provider, label: () => provider() === "qwen" ? "Qwen" : "Azure", refresh: () => { } };
   Mandapp.modules.register({ id: "voice", init(c) { ctx = c; } });
   I18N.add("zh", {
     "Chinese voice (Azure, optional)": "中文朗读声音（Azure，可选）", "Azure Speech key": "Azure 语音密钥", "Region": "区域", "Voice for texts": "短文的声音", "Voice for your own lines": "你自己台词的声音",

@@ -701,6 +701,9 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 8px);background:var(--
 <script src="core/i18n.js"></script>
 <script src="lang/zh.js"></script>
 <script src="core/modules.js"></script>
+<script src="core/config.js"></script>
+<script src="core/account.js"></script>
+<script src="core/telemetry.js"></script>
 <script src="vendor/ts-fsrs-5.4.2.umd.js"></script>
 <script src="analysis.js"></script>
 <script src="core/ruby.js"></script>
@@ -964,9 +967,14 @@ const KEY_LS = "mandapp-api-key";
 const MODELS = { quick: "claude-haiku-5-5", default: "claude-sonnet-5-5", complex: "claude-opus-5-5" };
 const useQwen = () => window.Qwen && Qwen.textProvider() === "qwen";
 function anthropicKey() { try { return (localStorage.getItem(KEY_LS) || "").trim(); } catch { return ""; } }
-// the key of the active text provider ("" = AI is off); skugga.js uses this as "is AI on"
-function apiKey() { return useQwen() ? Qwen.key() : anthropicKey(); }
-const aiName = () => useQwen() ? "Qwen" : "Claude";
+// the learner's own key for the active text provider ("" = none)
+function ownTextKey() { if (window.Mandapp && Mandapp.account && Mandapp.account.enabled) return ""; return useQwen() ? Qwen.key() : anthropicKey(); }
+// the published app: no own key, signed in → Claude through the Mandapp server with the account's quota (core/account.js)
+const ACC = () => Mandapp.account;
+function serverAI() { return !ownTextKey() && !!(ACC() && ACC().enabled && ACC().signedIn()); }
+// truthy when AI is on (own key, or signed in); skugga.js uses this as "is AI on"
+function apiKey() { return ownTextKey() || (serverAI() ? "server" : ""); }
+const aiName = () => useQwen() && !serverAI() ? "Qwen" : "Claude";
 function setupClaude() {
   STATE.sample = apiKey() ? { json: (p, o) => { countCall(); return claudeJson(p, o || {}); }, limits: async () => ({ images: { mediaTypes: ["image/jpeg", "image/png", "image/webp", "image/gif"] } }) } : null;
   STATE.canImages = !!STATE.sample;
@@ -997,6 +1005,7 @@ function parseJsonText(t) {
 // raw response. Used by claudeJson and by modules that need tool use (the teacher).
 // opts.betas: beta names the body needs (sent as anthropic-beta on every attempt).
 async function claudeCall(body, tier, opts) {
+  if (serverAI()) return ACC().ai(body, tier, opts);
   if (useQwen()) return Qwen.call(body, tier);
   const key = anthropicKey(); if (!key) throw { code: "no_key" };
   const betas = (opts && opts.betas) || [];
@@ -1048,6 +1057,8 @@ async function claudeJson(prompt, opts) {
   return parseJsonText(text);
 }
 const NEED_KEY = "Add your Anthropic API key under Settings (我 at the top right) to use Claude here.";
+// with a backend the learner signs in instead of pasting a key
+const needKey = () => ACC() && ACC().enabled && !ownTextKey() ? "Sign in again to use the AI." : NEED_KEY;
 const SAMPLE_MSG = {
   not_granted: NEED_KEY, no_key: NEED_KEY,
   bad_key: "The API key does not work. Check it under Settings.",
@@ -1085,6 +1096,10 @@ function callStats() { try { return JSON.parse(localStorage.getItem("mandapp-cal
 function countCall() { const c = callStats(); const k = dayKey(); c[k] = (c[k] || 0) + 1; for (const d of Object.keys(c)) if (now() - new Date(d).getTime() > 60 * DAY) delete c[d]; try { localStorage.setItem("mandapp-calls", JSON.stringify(c)); } catch { } }
 // The API's own error text is added when there is one, so a rejected request says why.
 function sampleMsg(e) {
+  if (ACC() && ACC().enabled && !ownTextKey()) {
+    if (e && (e.code === "no_key" || e.code === "not_granted")) return t(needKey());
+    const am = ACC().msg(e); if (am) return am;
+  }
   const m = (useQwen() && QWEN_MSG[e && e.code]) || SAMPLE_MSG[e && e.code]; const base = m ? t(m) : t("Something went wrong ({code}).", { code: e && e.code || "unknown" });
   const d = e && e.detail ? String(e.detail).slice(0, 300) : "";
   return d ? base + " (" + d + ")" : base;
@@ -1544,7 +1559,7 @@ $("#photoInput").addEventListener("change", async ev => {
   const file = ev.target.files && ev.target.files[0]; ev.target.value = "";
   const out = $("#photoOut"); const note = $("#photoNote"); out.replaceChildren();
   if (!file) return;
-  if (!STATE.sample) { note.textContent = t(NEED_KEY); return; }
+  if (!STATE.sample) { note.textContent = t(needKey()); return; }
   if (!STATE.canImages) { note.textContent = t(SAMPLE_MSG.images_unavailable); return; }
   const url = URL.createObjectURL(file);
   out.append(h("img", { src: url, alt: "Your photo", style: "border-radius:12px;max-height:220px;object-fit:cover;width:100%" }));
@@ -1620,7 +1635,7 @@ Answer only with JSON: {"genre":"short English name of the genre, e.g. news arti
 $("#btnGen").onclick = async () => {
   const text = $("#topicText").value.trim(); const note = $("#genNote");
   if (!text) { note.textContent = t("Write what you will do or read about first."); return; }
-  if (!STATE.sample) { note.textContent = t(NEED_KEY); return; }
+  if (!STATE.sample) { note.textContent = t(needKey()); return; }
   if (!AM.want.size) { note.textContent = t("Choose at least one thing to get back."); return; }
   Object.assign(AM, { topic: text, words: [], phrases: [], dialogue: [], people: [], text: null, rejected: new Set() });
   $("#btnGen").disabled = true; note.textContent = t("Generating the content… (can take up to a minute)"); $("#genOut").replaceChildren();
@@ -1646,7 +1661,7 @@ function saveTopicWords() {
 }
 async function regenWord(i) {
   const old = AM.words[i]; if (!old || old.loading) return;
-  if (!STATE.sample) { toast(t(NEED_KEY)); return; }
+  if (!STATE.sample) { toast(t(needKey())); return; }
   AM.rejected.add(old.hanzi); AM.words[i] = { loading: true, hanzi: old.hanzi }; renderGen();
   try {
     const r = await STATE.sample.json(
@@ -1661,7 +1676,7 @@ Answer only with JSON: {"hanzi":"...","pinyin":"with tone marks","gloss":"short 
   renderGen();
 }
 async function moreWords(n) {
-  if (!STATE.sample) { toast(t(NEED_KEY)); return; }
+  if (!STATE.sample) { toast(t(needKey())); return; }
   const start = AM.words.length; for (let k = 0; k < n; k++) AM.words.push({ loading: true, hanzi: "" }); renderGen();
   try {
     const r = await STATE.sample.json(
@@ -1676,7 +1691,7 @@ Answer only with JSON: {"words":[{"hanzi":"...","pinyin":"with tone marks","glos
 }
 async function regenLine(kind, i) {
   const arr = AM[kind]; const old = arr[i]; if (!old || old.loading) return;
-  if (!STATE.sample) { toast(t(NEED_KEY)); return; }
+  if (!STATE.sample) { toast(t(needKey())); return; }
   arr[i] = Object.assign({}, old, { loading: true }); renderGen();
   const prompt = kind === "phrases"
     ? `Someone learning Mandarin Chinese is preparing for: «${AM.topic}». ${profileSummary()}.
@@ -2085,11 +2100,13 @@ function openSettings() {
   const explainEn = h("input", { type: "checkbox", id: "sExplainEn" }); try { explainEn.checked = localStorage.getItem("mandapp-explain-en") === "1"; } catch { }
   explainEn.onchange = () => { try { localStorage.setItem("mandapp-explain-en", explainEn.checked ? "1" : "0"); } catch { } };
   const explainRow = h("label", { class: "row small", hidden: I18N.lang() !== "zh" }, explainEn, " ", t("Explain grammar in English"));
-  const ai = aiSettings();
+  const ai = !Mandapp.account || Mandapp.account.ownKeyAllowed() ? aiSettings() : { save() { }, box: null };
+  const acct = Mandapp.account && Mandapp.account.enabled ? [h("h2", null, "Account"), Mandapp.account.settingsBox(Mandapp.app)] : null;
   const fileIn = h("input", { type: "file", accept: ".json,.txt,.tsv,.csv,text/plain,application/json", hidden: true });
   fileIn.onchange = () => { const f = fileIn.files[0]; if (f) importFile(f); };
   const box = h("div", { class: "stack" },
     h("h2", { style: "margin-top:0" }, "Settings and memory"),
+    acct,
     h("a", { class: "btn", href: "#statistik", style: "text-decoration:none;text-align:center", onclick: () => closeSheet() }, "统 Progress: words, tones, speaking, trends"),
     h("label", { class: "lbl", for: "sLang" }, "Language / 语言"), langSel, explainRow,
     window.Ruby ? Ruby.settings() : null,
@@ -2204,6 +2221,7 @@ async function importFile(f) {
 function saveKey(v) { v = String(v || "").trim(); try { if (v) localStorage.setItem(KEY_LS, v); else localStorage.removeItem(KEY_LS); } catch { } setupClaude(); updateSubtitle(); }
 function applyTheme() { let t = ""; try { t = localStorage.getItem("mandapp-theme") || ""; } catch { } if (t) document.documentElement.setAttribute("data-theme", t); else document.documentElement.removeAttribute("data-theme"); }
 $("#btnSettings").onclick = openSettings;
+window.addEventListener("mandapp-account", () => { setupClaude(); if (typeof route === "function" && !sheetEls) route(); });
 
 /* ============ modules + routing ============ */
 // The built-in parts register as modules too, so the tab bar and the router come from one registry (core/modules.js).

@@ -1,0 +1,6 @@
+<h2>Sign in to Mandapp</h2>
+<p>Your code: <strong style="font-size:24px;letter-spacing:4px">{{ .Token }}</strong></p>
+<p>Type the code in the app, or open this link on the same device: <a href="{{ .ConfirmationURL }}">Sign in</a></p>
+<p>The code works for one hour. If you did not ask for it, you can ignore this e-mail.</p>
+<hr>
+<p>登录 Mandapp：验证码 <strong>{{ .Token }}</strong>（一小时内有效）。</p>
