@@ -30,7 +30,7 @@ jobs:
       - uses: supabase/setup-cli@v1
         if: steps.chk.outputs.ok == '1'
         with:
-          version: latest
+          version: 3.5.0   # pinned: newer CLIs change the config format; bump deliberately
       - name: Link project
         if: steps.chk.outputs.ok == '1'
         run: supabase link --project-ref "$REF"
