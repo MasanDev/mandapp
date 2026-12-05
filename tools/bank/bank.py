@@ -3,7 +3,7 @@
 sentence with a second model, tag it locally (pinyin, words, HSK level, grammar patterns, topic) and export it.
 
   pip install anthropic pypinyin
-  export ANTHROPIC_API_KEY=...            # or `ant auth login`; never commit a key
+  export ANTHROPIC_API_KEY=...            # or `ant auth login`, or MANDAPP_ANTHROPIC_KEY; never commit a key
 
   python3 tools/bank/bank.py plan   --run trial1 --n 1000    # write the generation requests (no API call)
   python3 tools/bank/bank.py run    --run trial1             # submit → wait → check → wait → accept (resumable)
@@ -201,8 +201,11 @@ def gen_requests(run):
 # ---------------------------------------------------------------- batches
 
 def client():
+    """MANDAPP_ANTHROPIC_KEY first: in a Claude Code cloud environment a variable named ANTHROPIC_API_KEY would also be
+    picked up by Claude Code itself, so the bank uses its own name there. Elsewhere ANTHROPIC_API_KEY / ant auth login."""
     import anthropic
-    return anthropic.Anthropic()
+    key = os.environ.get("MANDAPP_ANTHROPIC_KEY")
+    return anthropic.Anthropic(api_key=key) if key else anthropic.Anthropic()
 
 
 def submit(run, stage, requests):
