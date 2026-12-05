@@ -68,7 +68,7 @@
   ];
   const FOCUS = [["listening", "Listening"], ["speaking", "Speaking and pronunciation"], ["reading", "Reading"], ["vocabulary", "Vocabulary"], ["tones", "Tones"], ["characters", "Characters"], ["grammar", "Grammar"]];
   const BAND_WORDS = { 1: 150, 2: 149, 3: 295, 4: 598, 5: 1300, 6: 2499 };
-  const PACKS = new Set(["tatoeba", "stcmds", "rost", "aishell"]);   // sentence packs in Shadow, the sentence bank (kept by Start clean)
+  const PACKS = new Set(["bank", "tatoeba", "stcmds", "rost", "aishell"]);   // sentence packs in Shadow, the sentence bank (kept by Start clean)
   const hanCount = s => [...s].filter(c => /[一-鿿]/.test(c)).length;
   const shuffle = a => a.map(x => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
   const pick = (a, n) => shuffle(a).slice(0, n);

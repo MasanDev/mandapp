@@ -24,10 +24,6 @@ tillåter kommersiell användning). Stödet i koden finns kvar:
 `tonpar.json` listar ord per tonpar (skriven ton för första och andra stavelsen, 5 = neutral).
 Pinyin och engelsk betydelse från CC-CEDICT (CC BY-SA 4.0).
 
-Meningarna nedan är bara text (inget ljud) och **ersätts av appens egen innehållsbank före den publika lanseringen**,
-eftersom ST-CMDS och Tatoeba-urvalet bara får användas icke-kommersiellt:
-
-`stcmds.json` och `rost.json`: vardagsmeningar ur Free ST Chinese Mandarin Corpus (ST-CMDS-20170001_1, Surfingtech,
-[OpenSLR 38](https://openslr.org/38)), licens CC BY-NC-ND 4.0. Pinyin genererat med pypinyin (kan innehålla enstaka fel).
-`aishell.json`: AISHELL-3 (OpenSLR 93), Apache 2.0. `tatoeba.json`: 83 meningar från Tatoeba, CC BY-NC 4.0, författare
-per mening i filen. `../skuggmeningar.json` är ett urval ur samma källor.
+Meningarna från ST-CMDS, AISHELL-3 och Tatoeba (`stcmds.json`, `rost.json`, `aishell.json`, `tatoeba.json` och
+`../skuggmeningar.json`) togs bort 2026-12-05. De ersattes av Mandapps egen meningsbank, `../bank/sentences.json`
+(se `../bank/README.md`), eftersom licenserna inte tillät kommersiell användning.
