@@ -26,18 +26,19 @@
 Build a short course that makes them able to get through this situation for real. ${lvl()} It is fine to go a bit above that for the words that the situation needs.
 - title: short English name; zh: short Chinese name; goal: one sentence, what they will be able to do.
 - words: the 12 most useful words for this situation that they probably do not know yet${mine.length ? " (they already have: " + mine.join("、") + ")" : ""}; note = short tip in ${ctx.explainIn()} or empty.
+- place: the city or province in China where this happens, in English, if the situation names or clearly implies one (e.g. "Chengdu"), otherwise "". People who live there are from there ("region").
 - people: ${Mandapp.style.PEOPLE_ASK}
 - phrases: 10 phrases, a mix of what the learner will say (role "say") and what they will hear from others (role "hear"), in the order the situation usually goes. Phrases are spoken language: what people really say there, not textbook sentences.
 - customs: 3 or 4 cultural norms or practical customs for this situation in China (short title, 1–3 sentences in ${ctx.explainIn()}).
 - dialogue: a realistic dialogue of 8–12 lines between A (the learner) and the people (who = their id), using the words and phrases. ${Mandapp.style.DIALOGUE}
 ${Mandapp.style.examples(4)}
 - realLife: one concrete suggestion for trying this situation for real (or as close as possible), in ${ctx.explainIn()}.
-Answer only with JSON: {"title":"...","zh":"...","goal":"...","words":[{"hanzi":"...","pinyin":"with tone marks","gloss":"short English meaning","note":"..."}],"phrases":[{"zh":"...","pinyin":"with tone marks","sv":"English","role":"say"}],"customs":[{"title":"...","text":"..."}],${Mandapp.style.PEOPLE},"dialogue":[{"who":"A","zh":"...","sv":"English","style":"optional"}],"realLife":"..."}`, { modelTier: "default" });
+Answer only with JSON: {"title":"...","zh":"...","goal":"...","place":"...","words":[{"hanzi":"...","pinyin":"with tone marks","gloss":"short English meaning","note":"..."}],"phrases":[{"zh":"...","pinyin":"with tone marks","sv":"English","role":"say"}],"customs":[{"title":"...","text":"..."}],${Mandapp.style.PEOPLE},"dialogue":[{"who":"A","zh":"...","sv":"English","style":"optional"}],"realLife":"..."}`, { modelTier: "default" });
     const words = (Array.isArray(j && j.words) ? j.words : []).filter(x => x && x.hanzi).slice(0, 16).map(x => ({ hanzi: str(x.hanzi, 12).trim(), pinyin: str(x.pinyin, 60), sv: str(x.gloss || x.sv, 120), note: str(x.note, 200) }));
     if (!words.length) throw { code: "invalid_json" };
     const people = Mandapp.style.people(j.people); if (Mandapp.voice) Mandapp.voice.cast(people);
     return {
-      id: "sc" + Date.now().toString(36), situation: str(situation, 200), title: str(j.title, 60) || str(situation, 60), zh: str(j.zh, 30), goal: str(j.goal, 200), created: Mandapp.activity.day(), status: "active",
+      id: "sc" + Date.now().toString(36), situation: str(situation, 200), title: str(j.title, 60) || str(situation, 60), zh: str(j.zh, 30), place: str(j.place, 40), goal: str(j.goal, 200), created: Mandapp.activity.day(), status: "active",
       words, phrases: (Array.isArray(j.phrases) ? j.phrases : []).filter(x => x && x.zh).slice(0, 14).map(x => ({ zh: str(x.zh, 80), pinyin: str(x.pinyin, 160), sv: str(x.sv, 160), role: x.role === "hear" ? "hear" : "say" })),
       customs: (Array.isArray(j.customs) ? j.customs : []).filter(x => x && x.text).slice(0, 5).map(x => ({ title: str(x.title, 80), text: str(x.text, 500) })),
       people, dialogue: (Array.isArray(j.dialogue) ? j.dialogue : []).filter(x => x && x.zh).slice(0, 16).map(x => ({ who: Mandapp.style.whoOf(x.who, people), zh: str(x.zh, 140), sv: str(x.sv, 200), style: Mandapp.voice && Mandapp.voice.STYLES.includes(x.style) ? x.style : "" })),
@@ -138,6 +139,13 @@ Answer only with JSON: {"hanzi":"...","pinyin":"with tone marks","gloss":"short 
     });
     const ppl = s.people || [];   // personas (older scenes have none: the other person then gets a default voice)
     const personOf = who => ppl.find(p => p.id === who);
+    // "Use local dialect" (Qwen-Audio): the scene's place (or the situation text) gives a dialect; a person from somewhere else keeps their own
+    const V = Mandapp.voice; const canDia = !!(V && V.canDialect && V.canDialect());
+    const placeDia = V && V.dialectOf ? (V.dialectOf(s.place) || V.dialectOf(s.situation)) : "";
+    const diaOf = p => (V && V.dialectOf(p.region)) || placeDia;
+    const anyDia = canDia && ppl.some(p => diaOf(p));
+    const applyDia = () => { for (const p of ppl) p.lang = anyDia && s.localDialect ? diaOf(p) : ""; if (V) V.cast(ppl); };
+    applyDia();
     const phraseRows = s.phrases.map(p => h("div", { class: "wrow" },
       h("div", { style: "min-width:0" }, h("div", { class: "lbl" }, p.role === "hear" ? "You hear" : "You say"), h("div", { "data-noi18n": "" }, c.zhText(p.zh, null, p.pinyin)), h("small", { "data-noi18n": "" }, p.sv)),
       h("button", { class: "ib", type: "button", "aria-label": t("Read aloud"), onclick: () => Mandapp.style.speakLine(c, { who: p.role === "hear" ? ((ppl[0] || {}).id || "B") : "A", zh: p.zh }, ppl) }, "▶")));
@@ -160,11 +168,13 @@ Answer only with JSON: {"hanzi":"...","pinyin":"with tone marks","gloss":"short 
     drawLines();
     const playAll = async ev => { const b = ev.currentTarget; b.disabled = true; for (const d of s.dialogue) { if (!(hide && d.who === "A")) await Mandapp.style.speakLine(c, d, ppl); await new Promise(r => setTimeout(r, hide && d.who === "A" ? 3500 : 400)); } b.disabled = false; };
     const cast = ppl.length ? h("div", { class: "ctx", style: "margin-top:6px" }, h("div", { class: "lbl" }, "Who you will meet"),
-      ...ppl.map(p => h("div", { class: "small", "data-noi18n": "" }, Mandapp.style.describe(p) + (Mandapp.voice && Mandapp.voice.on() && p.voice ? " · 🔊 " + Mandapp.voice.name(p.voice) : "")))) : null;
+      ...ppl.map(p => h("div", { class: "small", "data-noi18n": "" }, Mandapp.style.describe(p) + (Mandapp.voice && Mandapp.voice.on() && p.voice ? " · 🔊 " + Mandapp.voice.name(p.voice) : "") + (p.lang ? " · " + t(V.dialectName(p.lang)) : ""))),
+      anyDia ? h("label", { class: "row small", style: "margin-top:6px" }, (() => { const cb = h("input", { type: "checkbox" }); cb.checked = !!s.localDialect; cb.onchange = async () => { s.localDialect = cb.checked; applyDia(); await save(); redraw(); }; return cb; })(), " ", t("Use local dialect"), placeDia ? " (" + t(V.dialectName(placeDia)) + ")" : "") : null,
+      anyDia && s.localDialect && ppl.some(p => /yue|sh$|nb|zj|jx|hn/.test(p.lang || "")) ? h("div", { class: "note" }, t("This dialect is not Mandarin: good for the ear, not as a model to copy. Your own lines stay in standard Mandarin.")) : null) : null;
     const dialogue = step("dialogue", 2, STEPS[2][1], [cast,
       h("div", { class: "row", style: "margin:6px 0;flex-wrap:wrap" }, h("button", { class: "btn", type: "button", onclick: playAll }, "▶ Play the dialogue"),
         h("button", { class: "chip", type: "button", onclick: ev => { hide = !hide; ev.currentTarget.classList.toggle("on", hide); drawLines(); } }, "Role-play: hide my lines"),
-        c.SK() && c.SK().shadowTexts ? h("button", { class: "chip", type: "button", onclick: () => { const V = Mandapp.voice; const others = V ? V.cast(ppl) : ppl; c.SK().shadowTexts(s.dialogue.map(d => { const o = { zh: d.zh, sv: d.sv }; if (V) { const ch = d.who === "A" ? V.choose({ role: "learner", others, style: d.style }) : V.choose({ person: others.find(p => p.id === d.who) || others[0] || { gender: "" }, style: d.style }); o.voice = ch.voice; o.style = ch.style; } return o; }), { title: s.zh || s.title, source: "gen" }); } }, "说 Shadow the dialogue") : null),
+        c.SK() && c.SK().shadowTexts ? h("button", { class: "chip", type: "button", onclick: () => { const V = Mandapp.voice; const others = V ? V.cast(ppl) : ppl; c.SK().shadowTexts(s.dialogue.map(d => { const o = { zh: d.zh, sv: d.sv }; if (V) { const ch = d.who === "A" ? V.choose({ role: "learner", others, style: d.style }) : V.choose({ person: others.find(p => p.id === d.who) || others[0] || { gender: "" }, style: d.style }); o.voice = ch.voice; o.style = ch.style; o.lang = ch.lang; o.ins = ch.ins; } return o; }), { title: s.zh || s.title, source: "gen" }); } }, "说 Shadow the dialogue") : null),
       lines,
       h("div", { class: "note" }, "In role-play your lines are hidden and the player pauses so you can say them."),
       nNative ? h("button", { class: "btn block", type: "button", style: "margin-top:6px", onclick: () => c.SK().startTopic(s.words.map(w => w.hanzi), s.title) }, t("Shadow {n} sentences with these words", { n: Math.min(15, nNative) })) : null], t("I practised the dialogue"));
@@ -368,7 +378,7 @@ Answer only with JSON: {"goal":"one sentence in ${c.explainIn()}","secret":"what
     "New scene: which situation do you want to handle?": "新场景：你想应付哪个场景？", "In progress": "进行中", "Situations you can handle ({n})": "你能应付的场景（{n}）", "Tried for real": "已实际试过", "Shares words:": "共同词语：", "{n} with {s}": "与{s}共 {n} 个", "{n} words": "{n} 个词",
     "Use your Chinese": "用你的中文", "Write and rewrite": "写作和重写", "Write, compare with a model, rewrite": "写、和范文比较、重写", "4/3/2 talk and retelling": "4/3/2 说话和复述", "Quick topic: words, a dialogue or a text for anything": "快速主题：任何话题的词语、对话或短文", "This scene was not found.": "找不到这个场景。", "You can handle this situation.": "你能应付这个场景了。",
     "Words ({n})": "词语（{n}）", "Phrases ({n})": "句子（{n}）", "You hear": "你会听到", "You say": "你说", "Add all to Review and Shadow": "全部加入复习和跟读", "Add any new ones again": "再加入新的", "Tap a word to hear it. The words become cards in Review; phrases and dialogue lines go to the shadow library.": "点词语可以听发音。词语会成为复习卡片；句子和对话会加入跟读素材库。",
-    "Added {a} words to Review and {b} phrases to the shadow library": "已把 {a} 个词加入复习，{b} 个句子加入跟读素材库", "Got it": "明白了", "The other person": "对方", "You": "你", "Say it, then check": "先说，再看", "▶ Play the dialogue": "▶ 播放对话", "Role-play: hide my lines": "角色扮演：隐藏我的台词",
+    "Added {a} words to Review and {b} phrases to the shadow library": "已把 {a} 个词加入复习，{b} 个句子加入跟读素材库", "Got it": "明白了", "The other person": "对方", "Use local dialect": "使用当地方言", "This dialect is not Mandarin: good for the ear, not as a model to copy. Your own lines stay in standard Mandarin.": "这种方言不是普通话：适合练耳朵，不适合模仿。你自己的台词仍然是标准普通话。", "You": "你", "Say it, then check": "先说，再看", "▶ Play the dialogue": "▶ 播放对话", "Role-play: hide my lines": "角色扮演：隐藏我的台词",
     "In role-play your lines are hidden and the player pauses so you can say them.": "角色扮演时你的台词会被隐藏，播放会暂停让你说出来。", "Shadow {n} sentences with these words": "跟读 {n} 个含这些词的句子", "I practised the dialogue": "我练过这段对话了",
     "Ten quick questions on the words and phrases. 8 right completes the step.": "关于词语和句子的十道小题。答对 8 道即完成这一步。", "Best so far: {n}/10": "最好成绩：{n}/10", "Try again": "再试一次", "Start": "开始",
     "Now try it for real": "现在去现实里试试", "I tried it for real": "我已经实际试过了", "Tried for real on {d}": "{d} 已实际试过", "Finish the scene": "完成场景", "All steps are done. Can you handle this situation now?": "所有步骤都完成了。你现在能应付这个场景吗？", "Do the steps above first ({a} of {b} done).": "请先完成上面的步骤（已完成 {a}/{b}）。", "I can handle this": "我能应付了", "Scene done: {s}": "完成场景：{s}",
